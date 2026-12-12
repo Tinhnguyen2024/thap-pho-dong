@@ -3,46 +3,87 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Tháp Phổ Đồng - Tra Cứu Hồ Sơ</title>
-  <meta property="og:title" content="Cổng Thông Tin & Tra Cứu Hồ Sơ Tháp Phổ Đồng">
-  <meta property="og:description" content="Tra cứu nhanh vị trí Tầng - Cửa - Kệ - Số và lịch sinh hoạt trực tuyến.">
+  <title>Tháp Phổ Đồng - Tra Cứu & Sơ Đồ 2D</title>
+  <meta property="og:title" content="Cổng Thông Tin, Tra Cứu & Sơ Đồ 2D Tháp Phổ Đồng">
+  <meta property="og:description" content="Tra cứu nhanh vị trí Tầng - Cửa - Kệ - Số và xem sơ đồ Tháp 6 tầng trực tuyến.">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/tower.css">
 </head>
 <body>
   <header class="site-header">
     <h1 id="siteTitle">THÁP PHỔ ĐỒNG</h1>
-    <p id="siteSubtitle">Cổng Thông Tin & Tra Cứu Hồ Sơ Trực Tuyến</p>
+    <p id="siteSubtitle">Cổng Thông Tin, Tra Cứu & Sơ Đồ 2D Trực Tuyến</p>
   </header>
 
   <nav class="tabs" aria-label="Điều hướng chính">
-    <button type="button" class="tab-btn active" data-tab="tracuu">Tra cứu hồ sơ</button>
+    <button type="button" class="tab-btn active" data-tab="tracuu">Tra cứu & Sơ đồ 2D</button>
     <button type="button" class="tab-btn" data-tab="tintuc">Thông báo</button>
   </nav>
 
-  <main class="container">
+  <main class="workspace-container">
+    <!-- TAB 1: TÌM KIẾM (TRÁI) + THÁP 6 TẦNG 2D (PHẢI) -->
     <section id="tracuu" class="section active">
-      <div class="card">
-        <form id="searchForm">
-          <label for="tuKhoa">Họ và tên (hoặc Mã vị trí / SĐT)</label>
-          <input type="text" id="tuKhoa" placeholder="VD: nguyen quang truong hoặc VII.C5" required>
-          <div class="hint">Không cần gõ dấu tiếng Việt, không phân biệt chữ hoa hay thường.</div>
+      <div class="workspace-grid">
+        <!-- Cột trái: Ô tìm kiếm & Kết quả -->
+        <div class="search-column">
+          <div class="card">
+            <form id="searchForm">
+              <label for="tuKhoa">Họ và tên (hoặc Mã vị trí / SĐT)</label>
+              <input type="text" id="tuKhoa" placeholder="VD: nguyen quang truong hoặc VII.C5" required>
+              <div class="hint">Không cần gõ dấu tiếng Việt, không phân biệt chữ hoa hay thường.</div>
 
-          <label for="locThem">Lọc thêm khi trùng tên <span class="opt-tag">(Không bắt buộc)</span></label>
-          <input type="text" id="locThem" placeholder="VD: 1979, Tang 3 hoặc SĐT liên hệ...">
-          <div class="hint">Để trống nếu chỉ nhớ Họ và tên.</div>
+              <label for="locThem">Lọc thêm khi trùng tên <span class="opt-tag">(Không bắt buộc)</span></label>
+              <input type="text" id="locThem" placeholder="VD: 1979, Tang 3 hoặc SĐT liên hệ...">
+              <div class="hint">Để trống nếu chỉ nhớ Họ và tên.</div>
 
-          <button type="submit" class="btn-primary" id="btnSubmit">Tra cứu thông tin</button>
-        </form>
-        <div id="errorBox" role="alert"></div>
+              <button type="submit" class="btn-primary" id="btnSubmit">Tra cứu thông tin</button>
+            </form>
+            <div id="errorBox" role="alert"></div>
+          </div>
+
+          <div id="resultArea"></div>
+        </div>
+
+        <!-- Cột phải: Mô hình Tháp 6 tầng 2D -> 11 Cửa -> Tủ Kệ A-S -->
+        <div class="tower-column" id="towerPanel">
+          <div class="tower-card">
+            <div class="tower-toolbar">
+              <div class="breadcrumb" id="mapBreadcrumb"></div>
+              <div class="toolbar-actions" id="mapToolbarActions"></div>
+            </div>
+
+            <div class="legend-bar" id="mapLegend" hidden>
+              <span class="lg-item"><span class="lg c-green"></span>Trống</span>
+              <span class="lg-item"><span class="lg c-red"></span>Đã ĐK</span>
+              <span class="lg-item"><span class="lg c-blue"></span>Sinh phần</span>
+              <span class="lg-item"><span class="lg c-yellow"></span>Thủy táng</span>
+              <span class="lg-item"><span class="lg c-gray"></span>Khác</span>
+              <span class="lg-item"><span class="lg lg-hi"></span>Khớp tìm kiếm</span>
+            </div>
+
+            <div class="tower-stage" id="towerStage"></div>
+          </div>
+        </div>
       </div>
-
-      <div id="resultArea"></div>
     </section>
 
+    <!-- TAB 2: THÔNG BÁO -->
     <section id="tintuc" class="section">
-      <div id="newsArea"></div>
+      <div class="news-wrapper" id="newsArea"></div>
     </section>
   </main>
+
+  <!-- MODAL HIỂN THỊ THẺ LINH CỐT KHI NHẤN VÀO TỪNG Ô TRÊN TỦ -->
+  <div class="slot-modal" id="slotModal" hidden aria-modal="true" role="dialog">
+    <div class="slot-modal-backdrop" data-close-modal="true"></div>
+    <div class="slot-modal-dialog">
+      <div class="slot-modal-head">
+        <span id="slotModalTitle">Thông tin vị trí</span>
+        <button type="button" class="slot-modal-close" id="btnCloseModal" aria-label="Đóng">✕</button>
+      </div>
+      <div class="slot-modal-body" id="slotModalBody"></div>
+    </div>
+  </div>
 
   <script type="module" src="js/main.js"></script>
 </body>

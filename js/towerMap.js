@@ -1,0 +1,456 @@
+import { ALL_ZONES, CONFIG, DEFAULT_SHELVES } from "./config.js";
+import { clearFloorCache, fetchFloorMap, fetchSlotDetail } from "./api.js";
+import { COLOR_MAP, normalizeSlotKey, parseLocation } from "./locationParser.js";
+import { escapeHtml, renderEmptySlotCard, renderUrnCard } from "./ui.js";
+
+const ZONE_COORDS = {
+  I:    "left:15px; top:12px; width:158px; height:64px;",
+  II:   "left:177px; top:12px; width:158px; height:64px;",
+  III:  "left:339px; top:12px; width:158px; height:64px;",
+  IV:   "left:501px; top:12px; width:102px; height:120px;",
+  V:    "left:501px; top:136px; width:102px; height:120px;",
+  VI:   "left:501px; top:260px; width:102px; height:126px;",
+  VII:  "left:339px; top:322px; width:158px; height:64px;",
+  VIII: "left:177px; top:322px; width:158px; height:64px;",
+  IX:   "left:15px; top:322px; width:158px; height:64px;",
+  X:    "left:15px; top:250px; width:112px; height:68px;",
+  XI:   "left:15px; top:176px; width:136px; height:70px;"
+};
+
+export function createTowerMapController({
+  breadcrumbEl,
+  toolbarActionsEl,
+  legendEl,
+  stageEl,
+  modalEl,
+  modalTitleEl,
+  modalBodyEl,
+  closeModalBtn
+}) {
+  const state = {
+    view: "TOWER",       // "TOWER" | "FLOOR" | "DOOR"
+    floor: null,         // "1".."6"
+    sheetName: "",
+    zone: null,          // "I".."XI"
+    zoom: 100,
+    zoneMap: new Map(),  // zone -> { maxCol, shelves: Map(ke -> Map(soNum -> { stt, colorCode })) }
+    highlightKeys: new Set(),
+    highlightFloors: new Map() // floorStr -> count
+  };
+
+  // --- Đóng/Mở Modal chi tiết 1 ô ---
+  function openModal(title, htmlContent) {
+    modalTitleEl.textContent = title;
+    modalBodyEl.innerHTML = htmlContent;
+    modalEl.hidden = false;
+  }
+
+  function closeModal() {
+    modalEl.hidden = true;
+  }
+
+  closeModalBtn.addEventListener("click", closeModal);
+  modalEl.addEventListener("click", (e) => {
+    if (e.target.dataset.closeModal === "true") closeModal();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !modalEl.hidden) closeModal();
+  });
+
+  // --- Xây dựng cấu trúc lưới theo từng Cửa từ danh sách slots API ---
+  function buildZoneMap(sheetName, slots) {
+    const zMap = new Map();
+    ALL_ZONES.forEach((z) => zMap.set(z, { maxCol: 0, shelves: new Map() }));
+
+    slots.forEach((slot) => {
+      const loc = parseLocation(sheetName, slot.s);
+      if (!loc.isParsed || !zMap.has(loc.cua) || !loc.soNum) return;
+
+      const zEntry = zMap.get(loc.cua);
+      if (loc.soNum > zEntry.maxCol) zEntry.maxCol = loc.soNum;
+
+      if (!zEntry.shelves.has(loc.ke)) {
+        zEntry.shelves.set(loc.ke, new Map());
+      }
+      zEntry.shelves.get(loc.ke).set(loc.soNum, {
+        stt: slot.s,
+        colorCode: slot.c || "o"
+      });
+    });
+
+    return zMap;
+  }
+
+  function getZoneStats(z) {
+    const res = { total: 0, g: 0, r: 0, b: 0, y: 0, o: 0, hi: 0 };
+    const zEntry = state.zoneMap.get(z);
+    if (!zEntry) return res;
+
+    zEntry.shelves.forEach((slotMap) => {
+      slotMap.forEach((item) => {
+        res.total++;
+        if (res[item.colorCode] !== undefined) res[item.colorCode]++;
+        if (state.highlightKeys.has(normalizeSlotKey(state.floor, item.stt))) {
+          res.hi++;
+        }
+      });
+    });
+    return res;
+  }
+
+  // --- Cập nhật thanh Breadcrumb & Nút công cụ ---
+  function renderToolbar() {
+    const crumbs = [];
+    if (state.view === "TOWER") {
+      crumbs.push(`<span class="crumb-current">🏯 Tháp Phổ Đồng (${CONFIG.TOTAL_FLOORS} Tầng)</span>`);
+    } else if (state.view === "FLOOR") {
+      crumbs.push(`<button type="button" class="crumb-btn" data-nav="TOWER">⬅ Tháp ${CONFIG.TOTAL_FLOORS} tầng</button>`);
+      crumbs.push(`<span class="crumb-sep">›</span>`);
+      crumbs.push(`<span class="crumb-current">${escapeHtml(state.sheetName || ("Tầng " + state.floor))}</span>`);
+    } else if (state.view === "DOOR") {
+      crumbs.push(`<button type="button" class="crumb-btn" data-nav="TOWER">🏯 Tháp</button>`);
+      crumbs.push(`<span class="crumb-sep">›</span>`);
+      crumbs.push(`<button type="button" class="crumb-btn" data-nav="FLOOR">⬅ ${escapeHtml(state.sheetName || ("Tầng " + state.floor))}</button>`);
+      crumbs.push(`<span class="crumb-sep">›</span>`);
+      crumbs.push(`<span class="crumb-current">Cửa ${escapeHtml(state.zone)}</span>`);
+    }
+    breadcrumbEl.innerHTML = crumbs.join("");
+
+    if (state.view === "TOWER") {
+      toolbarActionsEl.innerHTML = "";
+      legendEl.hidden = true;
+    } else {
+      legendEl.hidden = false;
+      toolbarActionsEl.innerHTML = `
+        <button type="button" class="tool-btn" data-zoom="out" title="Thu nhỏ">➖</button>
+        <button type="button" class="tool-btn" data-zoom="reset" title="Mặc định">${state.zoom}%</button>
+        <button type="button" class="tool-btn" data-zoom="in" title="Phóng to">➕</button>
+        <button type="button" class="tool-btn" data-refresh="floor" title="Tải lại dữ liệu từ Google Sheets">🔄</button>
+      `;
+    }
+  }
+
+  // --- Chế độ 1: Vẽ Mô hình Tháp 6 tầng 2D ---
+  function renderTowerView() {
+    renderToolbar();
+
+    const tiersHtml = [];
+    for (let f = CONFIG.TOTAL_FLOORS; f >= 1; f--) {
+      // Bề rộng mở rộng dần từ tầng 6 (trên cùng) xuống tầng 1 (dưới cùng)
+      const widthPct = 64 + (CONFIG.TOTAL_FLOORS - f) * 6;
+      const hiCount = state.highlightFloors.get(String(f)) || 0;
+      const hiBadge = hiCount > 0
+        ? `<div class="tier-badge-hi">★ ${hiCount} hồ sơ tìm thấy</div>`
+        : `<div class="tier-sub">11 Cửa (I – XI) • Nhấn để xem</div>`;
+
+      tiersHtml.push(`
+        <button type="button" class="pagoda-tier-btn" style="--tier-w:${widthPct}%;" data-open-floor="${f}">
+          <div class="tier-roof"></div>
+          <div class="tier-body">
+            <div class="tier-pillars"><span class="tier-window"></span><span class="tier-window"></span></div>
+            <div class="tier-center">
+              <div class="tier-title">TẦNG ${f}</div>
+              ${hiBadge}
+            </div>
+            <div class="tier-pillars"><span class="tier-window"></span><span class="tier-window"></span></div>
+          </div>
+        </button>
+      `);
+    }
+
+    stageEl.innerHTML = `
+      <div class="pagoda-wrap">
+        <p class="pagoda-intro">Nhấn vào từng tầng để mở sơ đồ 11 Cửa và xem chi tiết từng ô hũ cốt</p>
+        <div class="pagoda-spire">
+          <div class="spire-tip"></div>
+          <div class="spire-orb"></div>
+          <div class="spire-cap"></div>
+        </div>
+        <div class="pagoda-tiers">${tiersHtml.join("")}</div>
+        <div class="pagoda-base">THÁP PHỔ ĐỒNG</div>
+      </div>
+    `;
+  }
+
+  // --- Chế độ 2: Vẽ Sơ đồ 11 Cửa của 1 Tầng ---
+  function renderFloorView() {
+    renderToolbar();
+
+    const zonesHtml = ALL_ZONES.map((z) => {
+      const st = getZoneStats(z);
+      const hiClass = st.hi > 0 ? " zone-hi" : "";
+      const subTxt = st.hi > 0
+        ? `★ ${st.hi} | Trống: ${st.g}`
+        : `Trống: ${st.g} / ${st.total}`;
+      const cuaTag = z === "I" ? `<span class="cua-lbl">Cửa</span>` : "";
+
+      let barHtml = "";
+      if (st.total > 0) {
+        const pG = Math.round((st.g * 100) / st.total);
+        const pR = Math.round((st.r * 100) / st.total);
+        const pB = Math.round((st.b * 100) / st.total);
+        const pY = Math.round((st.y * 100) / st.total);
+        const pO = Math.max(0, 100 - pG - pR - pB - pY);
+        barHtml = `
+          <div class="zone-bar">
+            <span class="c-green" style="width:${pG}%"></span>
+            <span class="c-red" style="width:${pR}%"></span>
+            <span class="c-blue" style="width:${pB}%"></span>
+            <span class="c-yellow" style="width:${pY}%"></span>
+            <span class="c-gray" style="width:${pO}%"></span>
+          </div>
+        `;
+      }
+
+      return `
+        <button type="button" class="zone-btn${hiClass}" style="${ZONE_COORDS[z]}" data-open-zone="${z}" title="Nhấn để mở hình tủ Cửa ${z}">
+          ${cuaTag}
+          <div class="zone-title">${z}</div>
+          <div class="zone-sub">${subTxt}</div>
+          ${barHtml}
+        </button>
+      `;
+    }).join("");
+
+    const scaleStyle = `zoom:${state.zoom}%;`;
+    stageEl.innerHTML = `
+      <div class="zoom-viewport">
+        <div class="zoom-inner" style="${scaleStyle}">
+          <div class="map-board">
+            ${zonesHtml}
+            <div class="stairs">▓▓<br>▓▓▓▓<br>▓▓▓▓▓▓<br>CẦU THANG</div>
+            <div class="wall">VÁCH<br>TƯỜNG</div>
+            <div class="skywell">GIẾNG<br>TRỜI</div>
+            <div class="walk" style="left:260px; top:96px; width:140px;">LỐI ĐI</div>
+            <div class="walk" style="left:442px; top:188px; width:54px; font-size:15px;">LỐI<br>ĐI</div>
+            <div class="walk" style="left:260px; top:290px; width:140px;">LỐI ĐI</div>
+            <div class="map-footer">SƠ ĐỒ ${escapeHtml(state.sheetName || ("TẦNG " + state.floor))} (Nhấn vào từng Cửa để xem tủ Kệ A ➔ S)</div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  // --- Chế độ 3: Vẽ Hình Tủ Chi Tiết của 1 Cửa (Kệ A -> S, Số 1..N) ---
+  function renderDoorView() {
+    renderToolbar();
+
+    const z = state.zone;
+    const zEntry = state.zoneMap.get(z);
+    const st = getZoneStats(z);
+    const maxCol = zEntry ? zEntry.maxCol : 0;
+
+    let bodyHtml = "";
+    if (!zEntry || zEntry.shelves.size === 0 || maxCol === 0) {
+      bodyHtml = `<div style="padding:20px; color:#ffeaa7;">Không có dữ liệu kệ cho Cửa ${escapeHtml(z)} tại ${escapeHtml(state.sheetName)}.</div>`;
+    } else {
+      let colHdr = `<tr><th class="row-hdr">Kệ</th>`;
+      for (let n = 1; n <= maxCol; n++) {
+        colHdr += `<th>${n}</th>`;
+      }
+      colHdr += `</tr>`;
+
+      // Giữ đúng thứ tự A -> S, bổ sung thêm kệ ngoài danh sách nếu có
+      const shelfKeys = DEFAULT_SHELVES.filter((ke) => zEntry.shelves.has(ke));
+      zEntry.shelves.forEach((_, ke) => {
+        if (!shelfKeys.includes(ke)) shelfKeys.push(ke);
+      });
+
+      const rowsHtml = shelfKeys.map((ke) => {
+        const slotMap = zEntry.shelves.get(ke);
+        let cells = `<tr><th class="row-hdr">${escapeHtml(ke)}</th>`;
+
+        for (let n = 1; n <= maxCol; n++) {
+          if (slotMap.has(n)) {
+            const item = slotMap.get(n);
+            const colorInfo = COLOR_MAP[item.colorCode] || COLOR_MAP.o;
+            const hiCls = state.highlightKeys.has(normalizeSlotKey(state.floor, item.stt)) ? " c-hi" : "";
+            const tip = `${item.stt} | ${colorInfo.label} (Nhấn xem chi tiết)`;
+
+            cells += `
+              <td>
+                <button type="button"
+                  class="slot-cell ${colorInfo.cls}${hiCls}"
+                  data-open-slot="${escapeHtml(item.stt)}"
+                  title="${escapeHtml(tip)}">
+                  ${escapeHtml(ke + n)}
+                </button>
+              </td>
+            `;
+          } else {
+            cells += `<td><div class="slot-empty"></div></td>`;
+          }
+        }
+        cells += `</tr>`;
+        return cells;
+      }).join("");
+
+      bodyHtml = `<table class="grid-tbl">${colHdr}${rowsHtml}${colHdr}</table>`;
+    }
+
+    const scaleStyle = `zoom:${state.zoom}%;`;
+    stageEl.innerHTML = `
+      <div class="zoom-viewport">
+        <div class="zoom-inner" style="${scaleStyle}">
+          <div class="cabinet-wrap">
+            <div class="cabinet-hdr">
+              <span class="cabinet-title">CỬA ${escapeHtml(z)}</span>
+              <span class="cabinet-sub">${escapeHtml(state.sheetName)} | Trống: ${st.g} | Đã ĐK: ${st.r} | Sinh phần: ${st.b} | Thủy táng: ${st.y} | Khác: ${st.o}</span>
+            </div>
+            <div class="cabinet-frame">${bodyHtml}</div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  // --- Hành động chuyển Tầng / Cửa / Xem chi tiết Ô ---
+  async function openFloor(floor, { forceRefresh = false, targetZone = null, focusStt = null } = {}) {
+    state.floor = String(floor);
+    state.view = "FLOOR";
+    state.zone = null;
+    state.sheetName = "Tầng " + state.floor;
+    renderToolbar();
+
+    stageEl.innerHTML = `<div class="stage-loading">Đang tải sơ đồ Tầng ${escapeHtml(state.floor)} từ dữ liệu đồng bộ...</div>`;
+
+    try {
+      const data = await fetchFloorMap(state.floor, { forceRefresh });
+      if (!data.ok) {
+        stageEl.innerHTML = `<div class="stage-error">${escapeHtml(data.msg || "Không tải được dữ liệu tầng.")}</div>`;
+        return;
+      }
+
+      state.sheetName = data.sheetName;
+      state.zoneMap = buildZoneMap(data.sheetName, data.slots || []);
+
+      if (targetZone && ALL_ZONES.includes(targetZone)) {
+        state.view = "DOOR";
+        state.zone = targetZone;
+        renderDoorView();
+        if (focusStt) {
+          const targetEl = stageEl.querySelector(`[data-open-slot="${CSS.escape(focusStt)}"]`);
+          if (targetEl) targetEl.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+        }
+      } else {
+        state.view = "FLOOR";
+        renderFloorView();
+      }
+    } catch (err) {
+      stageEl.innerHTML = `<div class="stage-error">Không thể kết nối máy chủ để tải Tầng ${escapeHtml(state.floor)}. Vui lòng thử lại.</div>`;
+    }
+  }
+
+  function openZone(zone) {
+    state.zone = zone;
+    state.view = "DOOR";
+    renderDoorView();
+  }
+
+  async function openSlotDetail(stt) {
+    openModal(
+      `Chi tiết ô ${stt} (${state.sheetName})`,
+      `<div class="stage-loading" style="padding:28px 12px;">Đang tải thông tin hồ sơ...</div>`
+    );
+
+    try {
+      const data = await fetchSlotDetail({
+        floor: state.floor,
+        sheetName: state.sheetName,
+        stt
+      });
+
+      if (!data.ok) {
+        modalBodyEl.innerHTML = `<div class="msg-error" style="margin-top:0;">${escapeHtml(data.msg)}</div>`;
+        return;
+      }
+
+      if (data.isEmpty) {
+        modalBodyEl.innerHTML = renderEmptySlotCard(data.record);
+      } else {
+        modalBodyEl.innerHTML = renderUrnCard(data.record, { showLocateBtn: false });
+      }
+    } catch (err) {
+      modalBodyEl.innerHTML = `<div class="msg-error" style="margin-top:0;">Không kết nối được máy chủ tra cứu. Vui lòng thử lại.</div>`;
+    }
+  }
+
+  // --- Đánh dấu các ô khớp kết quả tìm kiếm từ cột trái ---
+  function setSearchHighlights(records = []) {
+    state.highlightKeys.clear();
+    state.highlightFloors.clear();
+
+    records.forEach((rec) => {
+      const loc = parseLocation(rec.khuVuc, rec.stt);
+      if (!loc.tang) return;
+      state.highlightKeys.add(normalizeSlotKey(loc.tang, rec.stt));
+      state.highlightFloors.set(loc.tang, (state.highlightFloors.get(loc.tang) || 0) + 1);
+    });
+
+    if (state.view === "TOWER") renderTowerView();
+    else if (state.view === "FLOOR") renderFloorView();
+    else if (state.view === "DOOR") renderDoorView();
+  }
+
+  // --- Bắt sự kiện click chung ---
+  breadcrumbEl.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-nav]");
+    if (!btn) return;
+    const nav = btn.dataset.nav;
+    if (nav === "TOWER") {
+      state.view = "TOWER";
+      renderTowerView();
+    } else if (nav === "FLOOR") {
+      state.view = "FLOOR";
+      state.zone = null;
+      renderFloorView();
+    }
+  });
+
+  toolbarActionsEl.addEventListener("click", (e) => {
+    const zoomBtn = e.target.closest("[data-zoom]");
+    if (zoomBtn) {
+      const action = zoomBtn.dataset.zoom;
+      if (action === "in") state.zoom = Math.min(180, state.zoom + 15);
+      else if (action === "out") state.zoom = Math.max(55, state.zoom - 15);
+      else state.zoom = 100;
+
+      if (state.view === "FLOOR") renderFloorView();
+      else if (state.view === "DOOR") renderDoorView();
+      return;
+    }
+
+    const refreshBtn = e.target.closest("[data-refresh]");
+    if (refreshBtn && state.floor) {
+      clearFloorCache(state.floor);
+      openFloor(state.floor, { forceRefresh: true, targetZone: state.zone });
+    }
+  });
+
+  stageEl.addEventListener("click", (e) => {
+    const floorBtn = e.target.closest("[data-open-floor]");
+    if (floorBtn) {
+      openFloor(floorBtn.dataset.openFloor);
+      return;
+    }
+
+    const zoneBtn = e.target.closest("[data-open-zone]");
+    if (zoneBtn) {
+      openZone(zoneBtn.dataset.openZone);
+      return;
+    }
+
+    const slotBtn = e.target.closest("[data-open-slot]");
+    if (slotBtn) {
+      openSlotDetail(slotBtn.dataset.openSlot);
+    }
+  });
+
+  // Khởi tạo giao diện Tháp 6 tầng ngay khi mở trang
+  renderTowerView();
+
+  return {
+    openFloor,
+    setSearchHighlights
+  };
+}

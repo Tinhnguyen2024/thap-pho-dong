@@ -25,10 +25,13 @@ function getCardType(item) {
   if (!hasName && (sp.includes("sinh") || sp.includes("sanh"))) {
     return "SINH PHẦN";
   }
+  if (!hasName && (sp.includes("thủy") || sp.includes("thuỷ") || sp.includes("thuy"))) {
+    return "THỦY TÁNG";
+  }
   return "LINH CỐT";
 }
 
-function renderUrnCard(item) {
+export function renderUrnCard(item, { showLocateBtn = true } = {}) {
   const loc = parseLocation(item.khuVuc, item.stt);
   const cardType = getCardType(item);
   const ageInfo = getAgeDisplay(item.tuoi);
@@ -40,6 +43,15 @@ function renderUrnCard(item) {
   const quaVangText = [item.matAL, item.matDL ? `(${item.matDL})` : ""]
     .filter(Boolean)
     .join(" ");
+
+  const locateBtnHtml = showLocateBtn && loc.isParsed
+    ? `<button type="button" class="btn-locate-map"
+         data-locate-floor="${escapeHtml(loc.tang)}"
+         data-locate-zone="${escapeHtml(loc.cua)}"
+         data-locate-stt="${escapeHtml(item.stt)}">
+         📍 Xem vị trí trên sơ đồ 2D
+       </button>`
+    : "";
 
   return `
     <article class="urn-card"
@@ -74,6 +86,22 @@ function renderUrnCard(item) {
           <span class="pill pill-neutral">${escapeHtml(viengText)}</span>
         </div>
       </div>
+      ${locateBtnHtml}
+    </article>
+  `;
+}
+
+export function renderEmptySlotCard(item) {
+  const loc = parseLocation(item.khuVuc, item.stt);
+  return `
+    <article class="urn-card urn-card-empty">
+      <div class="urn-type">TRẠNG THÁI VỊ TRÍ</div>
+      <h2 class="urn-name">Ô ĐANG TRỐNG</h2>
+      <div class="urn-location">${escapeHtml(loc.displayText)}</div>
+      <div class="urn-meta">
+        <span class="urn-submeta">Khu vực: <strong>${escapeHtml(item.khuVuc || "—")}</strong></span>
+        <span class="pill pill-ok">Sẵn sàng đăng ký</span>
+      </div>
     </article>
   `;
 }
@@ -94,7 +122,7 @@ export function renderResults(container, data) {
     `;
   }
 
-  html += data.records.map(renderUrnCard).join("");
+  html += data.records.map((item) => renderUrnCard(item, { showLocateBtn: true })).join("");
   container.innerHTML = html;
 }
 
