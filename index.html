@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tra Cứu Hồ Sơ Tháp Phổ Đồng</title>
+  <meta property="og:title" content="Cổng Thông Tin & Tra Cứu Hồ Sơ Tháp Phổ Đồng">
+  <meta property="og:description" content="Xem thông báo, lịch sinh hoạt và tra cứu vị trí hồ sơ trực tuyến.">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      background: #f5f2ed;
+      color: #2d241e;
+      -webkit-font-smoothing: antialiased;
+    }
+    header {
+      background: linear-gradient(135deg, #7c1d1d, #9b2c2c);
+      color: #fff;
+      padding: 18px 16px;
+      text-align: center;
+    }
+    header h1 { margin: 0; font-size: 19px; letter-spacing: 0.3px; }
+    header p { margin: 4px 0 0; font-size: 13px; opacity: 0.9; }
+
+    .tabs {
+      display: flex;
+      background: #fff;
+      border-bottom: 1px solid #e5ded5;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 14px 8px;
+      border: none;
+      background: none;
+      font-size: 15px;
+      font-weight: 600;
+      color: #6b5d54;
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+    }
+    .tab-btn.active { color: #8b1e1e; border-bottom-color: #8b1e1e; }
+
+    .container { max-width: 540px; margin: 16px auto 32px; padding: 0 14px; }
+    .section { display: none; }
+    .section.active { display: block; }
+
+    .card {
+      background: #fff;
+      padding: 18px;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(45, 36, 30, 0.06);
+      margin-bottom: 14px;
+      border: 1px solid #ece6dd;
+    }
+
+    label { display: block; font-size: 14px; font-weight: 600; margin: 14px 0 6px; color: #4a3f38; }
+    label:first-child { margin-top: 0; }
+    .opt-tag { font-weight: 400; font-size: 12px; color: #8c7d73; }
+    input {
+      width: 100%;
+      padding: 12px 14px;
+      font-size: 16px;
+      border: 1px solid #d1c7bc;
+      border-radius: 8px;
+      background: #fff;
+    }
+    input:focus { outline: none; border-color: #8b1e1e; box-shadow: 0 0 0 3px rgba(139, 30, 30, 0.12); }
+    .hint { font-size: 12px; color: #7a6d64; margin-top: 4px; line-height: 1.4; }
+
+    button.primary {
+      width: 100%;
+      margin-top: 18px;
+      padding: 14px;
+      font-size: 16px;
+      font-weight: 700;
+      color: #fff;
+      background: #8b1e1e;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    button.primary:disabled { background: #b5a8a0; cursor: not-allowed; }
+
+    .msg-error {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      background: #fff5f5;
+      color: #c53030;
+      border: 1px solid #feb2b2;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .msg-note {
+      margin: 10px 0 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #fffbeb;
+      color: #92400e;
+      border: 1px solid #fcd34d;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .result-count { font-size: 13px; font-weight: 600; color: #6b5d54; margin: 14px 0 8px; }
+
+    .record-card {
+      background: #fff;
+      border-radius: 12px;
+      border: 1px solid #e5ded5;
+      box-shadow: 0 2px 8px rgba(45, 36, 30, 0.05);
+      margin-bottom: 12px;
+      overflow: hidden;
+    }
+    .record-head {
+      background: #faf6f0;
+      padding: 12px 16px;
+      border-bottom: 1px solid #ece6dd;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .slot-badge {
+      background: #8b1e1e;
+      color: #fff;
+      font-weight: 700;
+      font-size: 14px;
+      padding: 4px 10px;
+      border-radius: 6px;
+    }
+    .area-text { font-size: 13px; font-weight: 600; color: #6b5d54; }
+    .record-body { padding: 14px 16px; }
+    .record-name { font-size: 18px; font-weight: 700; color: #1f1916; margin: 0 0 10px; }
+    .info-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px 12px;
+      font-size: 14px;
+    }
+    .info-item span { display: block; font-size: 12px; color: #7a6d64; margin-bottom: 2px; }
+    .info-item strong { color: #2d241e; }
+
+    .status-row {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px dashed #e5ded5;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .pill {
+      display: inline-block;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .pill-ok { background: #e6f4ea; color: #137333; }
+    .pill-warn { background: #fce8e6; color: #c5221f; }
+    .pill-neutral { background: #eef2f6; color: #3b4b5c; }
+
+    .news-date { font-size: 12px; color: #8b1e1e; font-weight: 600; margin-bottom: 6px; }
+    .news-title { margin: 0 0 8px; font-size: 17px; }
+    .news-body { margin: 0; font-size: 14px; line-height: 1.6; color: #4a3f38; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>THÁP PHỔ ĐỒNG</h1>
+    <p>Cổng Thông Tin & Tra Cứu Hồ Sơ Trực Tuyến</p>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" onclick="chuyenTab('tracuu', this)">Tra cứu hồ sơ</button>
+    <button class="tab-btn" onclick="chuyenTab('tintuc', this)">Thông báo</button>
+  </nav>
+
+  <main class="container">
+    <section id="tracuu" class="section active">
+      <div class="card">
+        <form onsubmit="traCuu(event)">
+          <label for="tuKhoa">Họ và tên (hoặc Mã vị trí / SĐT)</label>
+          <input type="text" id="tuKhoa" placeholder="VD: vuong chau thieu hoặc VIII.C1" required>
+          <div class="hint">Không cần gõ dấu tiếng Việt, không phân biệt chữ hoa hay thường.</div>
+
+          <label for="locThem">Lọc thêm khi trùng tên <span class="opt-tag">(Không bắt buộc)</span></label>
+          <input type="text" id="locThem" placeholder="VD: 1979, Tang 3 hoặc SĐT liên hệ...">
+          <div class="hint">Để trống nếu chỉ nhớ Họ và tên.</div>
+
+          <button type="submit" class="primary" id="btnSubmit">Tra cứu thông tin</button>
+        </form>
+        <div id="errorBox"></div>
+      </div>
+
+      <div id="resultArea"></div>
+    </section>
+
+    <section id="tintuc" class="section">
+      <article class="card">
+        <div class="news-date">THÔNG BÁO</div>
+        <h3 class="news-title">Hướng dẫn tra cứu & viếng cốt</h3>
+        <p class="news-body">
+          Quý Phật tử và gia đình chỉ cần nhập đầy đủ <strong>Họ và tên</strong> (không cần dấu) hoặc <strong>Mã vị trí</strong> để xem nhanh vị trí tầng/ô, năm đóng phí và năm viếng cốt gần nhất. Trường hợp nhiều hồ sơ trùng tên, có thể điền thêm năm mất hoặc số điện thoại ở ô lọc phụ.
+        </p>
+      </article>
+    </section>
+  </main>
+
+  <script>
+    // DÁN ĐÚNG LINK /exec CỦA BẠN VÀO ĐÂY (KHÔNG KÈM ?action=sync...)
+    const API_URL = "https://script.google.com/macros/s/AKfycbw0_Mlw4JHzoEFbFeYb9t86KBc4QH_5gdabE1E0xiHfFczZrFwBR2_pU_THQu0JKIVevw/exec";
+
+    function chuyenTab(id, el) {
+      document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.getElementById(id).classList.add("active");
+      el.classList.add("active");
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    async function traCuu(e) {
+      e.preventDefault();
+      const tuKhoa  = document.getElementById("tuKhoa").value.trim();
+      const locThem = document.getElementById("locThem").value.trim();
+      const btn = document.getElementById("btnSubmit");
+      const errorBox = document.getElementById("errorBox");
+      const resultArea = document.getElementById("resultArea");
+
+      btn.disabled = true;
+      btn.innerText = "Đang tra cứu hồ sơ...";
+      errorBox.innerHTML = "";
+      resultArea.innerHTML = "";
+
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ tuKhoa, locThem })
+        });
+        const data = await res.json();
+
+        if (!data.ok) {
+          errorBox.innerHTML = '<div class="msg-error">' + escapeHtml(data.msg) + '</div>';
+          return;
+        }
+
+        let html = '<div class="result-count">Tìm thấy ' + data.totalFound + ' hồ sơ phù hợp:</div>';
+        if (data.truncated) {
+          html += '<div class="msg-note">Có nhiều hồ sơ trùng tên. Đang hiển thị ' + data.count + ' kết quả gần khớp nhất — vui lòng nhập thêm năm mất, tầng hoặc SĐT vào ô <strong>Lọc thêm</strong> để thu hẹp.</div>';
+        }
+
+        data.records.forEach(item => {
+          const phiClass = item.phiHopLe ? "pill-ok" : "pill-warn";
+          const phiText = item.phi ? ("Phí: " + item.phi) : "Phí: Chưa cập nhật";
+          const viengText = item.viengCot ? ("Viếng cốt: " + item.viengCot) : "Viếng cốt: —";
+
+          html += `
+            <div class="record-card">
+              <div class="record-head">
+                <span class="slot-badge">${escapeHtml(item.stt)}</span>
+                <span class="area-text">${escapeHtml(item.khuVuc)}</span>
+              </div>
+              <div class="record-body">
+                <div class="record-name">${escapeHtml(item.hoTen)}</div>
+                <div class="info-grid">
+                  <div class="info-item"><span>Pháp danh</span><strong>${escapeHtml(item.phapDanh || "—")}</strong></div>
+                  <div class="info-item"><span>Tuổi</span><strong>${escapeHtml(item.tuoi || "—")}</strong></div>
+                  <div class="info-item"><span>Mất ngày ÂL</span><strong>${escapeHtml(item.matAL || "—")}</strong></div>
+                  <div class="info-item"><span>Mất ngày DL</span><strong>${escapeHtml(item.matDL || "—")}</strong></div>
+                  <div class="info-item"><span>Ngày gửi</span><strong>${escapeHtml(item.ngayGui || "—")}</strong></div>
+                  <div class="info-item"><span>Loại hồ sơ</span><strong>${escapeHtml(item.sinhPhan || "Hủ cốt")}</strong></div>
+                </div>
+                <div class="status-row">
+                  <span class="pill ${phiClass}">${escapeHtml(phiText)}</span>
+                  <span class="pill pill-neutral">${escapeHtml(viengText)}</span>
+                </div>
+              </div>
+            </div>
+          `;
+        });
+        resultArea.innerHTML = html;
+      } catch (err) {
+        errorBox.innerHTML = '<div class="msg-error">Không thể kết nối máy chủ tra cứu. Vui lòng kiểm tra mạng và thử lại.</div>';
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "Tra cứu thông tin";
+      }
+    }
+  </script>
+</body>
+</html>
