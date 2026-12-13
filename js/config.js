@@ -1,6 +1,6 @@
 export const CONFIG = {
   // DÁN ĐÚNG LINK /exec CỦA APPS SCRIPT VÀO ĐÂY (KHÔNG KÈM ?action=sync...)
-  API_URL: "https://script.google.com/macros/s/AKfycbw6VjXWrIQCgm_9LNhZDVo4yS03XoznZggLyFjaBdG2R7Hyqg0QKrFESXpUXrxgsOX0Qg/exec",
+  API_URL: "https://script.google.com/macros/s/AKfycbw0_Mlw4JHzoEFbFeYb9t86KBc4QH_5gdabE1E0xiHfFczZrFwBR2_pU_THQu0JKIVevw/exec",
 
   // Giá trị hiển thị dự phòng trước khi tải xong cài đặt từ Google Sheets
   SITE_TITLE: "THÁP PHỔ ĐỒNG",
