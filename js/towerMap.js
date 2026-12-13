@@ -1,5 +1,5 @@
-import { ALL_ZONES, CONFIG, DEFAULT_SHELVES } from "./config.js";
-import { clearFloorCache, fetchFloorMap, fetchSlotDetail } from "./api.js";
+import { ALL_ZONES, DEFAULT_SHELVES } from "./config.js";
+import { clearAllCaches, fetchFloorMap, fetchSlotDetail } from "./api.js";
 import { COLOR_MAP, normalizeSlotKey, parseLocation } from "./locationParser.js";
 import { escapeHtml, hydrateCardPhotos, renderEmptySlotCard, renderUrnCard } from "./ui.js";
 
@@ -26,7 +26,7 @@ export function createTowerMapController({
   modalTitleEl,
   modalBodyEl,
   closeModalBtn,
-  settingsStore
+  appStore
 }) {
   const state = {
     view: "TOWER",
@@ -39,6 +39,11 @@ export function createTowerMapController({
     highlightFloors: new Map(),
     lastModalData: null
   };
+
+  function getTotalFloors() {
+    const snap = appStore.getSnapshot();
+    return Math.max(1, Math.min(12, Number(snap.totalFloors) || 6));
+  }
 
   function openModal(title, htmlContent) {
     modalTitleEl.textContent = title;
@@ -62,13 +67,15 @@ export function createTowerMapController({
   function renderCurrentModalCard() {
     if (modalEl.hidden || !state.lastModalData) return;
     const data = state.lastModalData;
+    const snap = appStore.getSnapshot();
     if (data.isEmpty) {
       modalBodyEl.innerHTML = renderEmptySlotCard(data.record);
     } else {
-      const showPhoto = settingsStore.shouldDisplayPhoto("map");
+      const showPhoto = appStore.shouldDisplayPhoto("map");
       modalBodyEl.innerHTML = renderUrnCard(data.record, {
         showLocateBtn: false,
         showPhoto,
+        showFeeVisit: snap.showFeeVisit,
         source: "map"
       });
       if (showPhoto) {
@@ -77,7 +84,8 @@ export function createTowerMapController({
     }
   }
 
-  settingsStore.subscribe(() => {
+  appStore.subscribe(() => {
+    if (state.view === "TOWER") renderTowerView();
     renderCurrentModalCard();
   });
 
@@ -122,11 +130,14 @@ export function createTowerMapController({
   }
 
   function renderToolbar() {
+    const totalFloors = getTotalFloors();
+    const snap = appStore.getSnapshot();
     const crumbs = [];
+
     if (state.view === "TOWER") {
-      crumbs.push(`<span class="crumb-current">🏯 Tháp Phổ Đồng (${CONFIG.TOTAL_FLOORS} Tầng)</span>`);
+      crumbs.push(`<span class="crumb-current">🏯 ${escapeHtml(snap.siteTitle)} (${totalFloors} Tầng)</span>`);
     } else if (state.view === "FLOOR") {
-      crumbs.push(`<button type="button" class="crumb-btn" data-nav="TOWER">⬅ Tháp ${CONFIG.TOTAL_FLOORS} tầng</button>`);
+      crumbs.push(`<button type="button" class="crumb-btn" data-nav="TOWER">⬅ Tháp ${totalFloors} tầng</button>`);
       crumbs.push(`<span class="crumb-sep">›</span>`);
       crumbs.push(`<span class="crumb-current">${escapeHtml(state.sheetName || ("Tầng " + state.floor))}</span>`);
     } else if (state.view === "DOOR") {
@@ -154,10 +165,13 @@ export function createTowerMapController({
 
   function renderTowerView() {
     renderToolbar();
+    const totalFloors = getTotalFloors();
+    const snap = appStore.getSnapshot();
 
     const tiersHtml = [];
-    for (let f = CONFIG.TOTAL_FLOORS; f >= 1; f--) {
-      const widthPct = 64 + (CONFIG.TOTAL_FLOORS - f) * 6;
+    for (let f = totalFloors; f >= 1; f--) {
+      const step = totalFloors > 1 ? (32 / (totalFloors - 1)) : 0;
+      const widthPct = Math.round(64 + (totalFloors - f) * step);
       const hiCount = state.highlightFloors.get(String(f)) || 0;
       const hiBadge = hiCount > 0
         ? `<div class="tier-badge-hi">★ ${hiCount} hồ sơ tìm thấy</div>`
@@ -187,7 +201,7 @@ export function createTowerMapController({
           <div class="spire-cap"></div>
         </div>
         <div class="pagoda-tiers">${tiersHtml.join("")}</div>
-        <div class="pagoda-base">THÁP PHỔ ĐỒNG</div>
+        <div class="pagoda-base">${escapeHtml(snap.siteTitle)}</div>
       </div>
     `;
   }
@@ -330,8 +344,8 @@ export function createTowerMapController({
 
     try {
       const data = await fetchFloorMap(state.floor, { forceRefresh });
-      if (data && data.photoServerMode) {
-        settingsStore.setServerPhotoMode(data.photoServerMode);
+      if (data && data.settings) {
+        appStore.applyServerSettings(data.settings);
       }
       if (!data.ok) {
         stageEl.innerHTML = `<div class="stage-error">${escapeHtml(data.msg || "Không tải được dữ liệu tầng.")}</div>`;
@@ -378,8 +392,8 @@ export function createTowerMapController({
         stt
       });
 
-      if (data && data.photoServerMode) {
-        settingsStore.setServerPhotoMode(data.photoServerMode);
+      if (data && data.settings) {
+        appStore.applyServerSettings(data.settings);
       }
       if (!data.ok) {
         modalBodyEl.innerHTML = `<div class="msg-error" style="margin-top:0;">${escapeHtml(data.msg)}</div>`;
@@ -438,7 +452,7 @@ export function createTowerMapController({
 
     const refreshBtn = e.target.closest("[data-refresh]");
     if (refreshBtn && state.floor) {
-      clearFloorCache(state.floor);
+      clearAllCaches(state.floor);
       openFloor(state.floor, { forceRefresh: true, targetZone: state.zone });
     }
   });

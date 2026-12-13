@@ -1,70 +1,68 @@
-import { CONFIG } from "./config.js";
+import { CONFIG, FALLBACK_NEWS } from "./config.js";
 
-const STORAGE_KEY = "thapPhoDong_settings_v1";
-
-function loadSaved() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : {};
-  } catch (e) {
-    return {};
-  }
-}
-
-export function createSettingsStore() {
-  const saved = loadSaved();
+/**
+ * Kho lưu cấu hình tập trung đồng bộ từ máy chủ Google Sheets (sheet CAI_DAT & THONG_BAO).
+ * Người xem bình thường không có nút tự thay đổi cài đặt; chỉ Quản trị viên mới chỉnh được.
+ */
+export function createAppStateStore() {
   const listeners = new Set();
 
   const state = {
-    showPhotos: typeof saved.showPhotos === "boolean" ? saved.showPhotos : CONFIG.SHOW_PHOTOS_DEFAULT,
-    photoScope: saved.photoScope || CONFIG.PHOTO_SCOPE_DEFAULT, // "all" | "search_only"
-    serverPhotoMode: "ALL" // "ALL" | "SEARCH_ONLY" | "OFF" (đồng bộ từ Google Apps Script)
+    photoMode: "ALL",        // "ALL" | "SEARCH_ONLY" | "OFF"
+    photoFolderReady: true,
+    showFeeVisit: true,
+    showMap2D: true,
+    maxResults: 15,
+    totalFloors: CONFIG.TOTAL_FLOORS,
+    siteTitle: CONFIG.SITE_TITLE,
+    siteSubtitle: CONFIG.SITE_SUBTITLE,
+    news: FALLBACK_NEWS
   };
 
-  function persist() {
-    try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({ showPhotos: state.showPhotos, photoScope: state.photoScope })
-      );
-    } catch (e) {}
-  }
-
   function notify() {
-    listeners.forEach((fn) => fn(getSnapshot()));
+    const snap = getSnapshot();
+    listeners.forEach((fn) => fn(snap));
   }
 
   function getSnapshot() {
-    return { ...state };
+    return {
+      ...state,
+      news: Array.isArray(state.news) ? [...state.news] : []
+    };
   }
 
-  function setShowPhotos(val) {
-    state.showPhotos = Boolean(val);
-    persist();
+  function applyServerSettings(srvSettings) {
+    if (!srvSettings || typeof srvSettings !== "object") return;
+    let changed = false;
+
+    const assign = (key, val) => {
+      if (val !== undefined && state[key] !== val) {
+        state[key] = val;
+        changed = true;
+      }
+    };
+
+    assign("photoMode", srvSettings.photoMode);
+    assign("photoFolderReady", srvSettings.photoFolderReady);
+    assign("showFeeVisit", srvSettings.showFeeVisit);
+    assign("showMap2D", srvSettings.showMap2D);
+    assign("maxResults", srvSettings.maxResults);
+    assign("totalFloors", srvSettings.totalFloors);
+    assign("siteTitle", srvSettings.siteTitle);
+    assign("siteSubtitle", srvSettings.siteSubtitle);
+
+    if (changed) notify();
+  }
+
+  function applyServerNews(newsList) {
+    if (!Array.isArray(newsList)) return;
+    state.news = newsList.length > 0 ? newsList : FALLBACK_NEWS;
     notify();
   }
 
-  function setPhotoScope(scope) {
-    state.photoScope = scope === "search_only" ? "search_only" : "all";
-    persist();
-    notify();
-  }
-
-  function setServerPhotoMode(mode) {
-    const clean = String(mode || "").toUpperCase();
-    if (!["ALL", "SEARCH_ONLY", "OFF"].includes(clean)) return;
-    if (state.serverPhotoMode !== clean) {
-      state.serverPhotoMode = clean;
-      notify();
-    }
-  }
-
-  // Kiểm tra thực tế một ngữ cảnh ("search" | "map") có được phép hiện ảnh không
   function shouldDisplayPhoto(source = "search") {
-    if (state.serverPhotoMode === "OFF") return false;
-    if (state.serverPhotoMode === "SEARCH_ONLY" && source === "map") return false;
-    if (!state.showPhotos) return false;
-    if (state.photoScope === "search_only" && source === "map") return false;
+    if (state.photoMode === "OFF") return false;
+    if (state.photoMode === "SEARCH_ONLY" && source === "map") return false;
     return true;
   }
 
@@ -75,9 +73,8 @@ export function createSettingsStore() {
 
   return {
     getSnapshot,
-    setShowPhotos,
-    setPhotoScope,
-    setServerPhotoMode,
+    applyServerSettings,
+    applyServerNews,
     shouldDisplayPhoto,
     subscribe
   };

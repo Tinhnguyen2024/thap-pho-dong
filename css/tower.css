@@ -1,5 +1,5 @@
 /* =========================================================
-   MODULE GIAO DIỆN: THÁP 6 TẦNG 2D -> 11 CỬA -> TỦ KỆ A-S
+   MODULE GIAO DIỆN: THÁP 2D -> 11 CỬA -> TỦ KỆ A-S
    ========================================================= */
 
 .tower-card {
@@ -105,7 +105,7 @@
 }
 .stage-error { color: #c53030; }
 
-/* CHẾ ĐỘ 1: MÔ HÌNH THÁP 6 TẦNG 2D */
+/* CHẾ ĐỘ 1: MÔ HÌNH THÁP 2D */
 .pagoda-wrap {
   max-width: 480px;
   margin: 0 auto;
@@ -449,7 +449,7 @@ table.grid-tbl td { padding: 0; }
   border: 1px solid #2b1206;
 }
 
-/* MODAL HIỂN THỊ THẺ LINH CỐT & CÀI ĐẶT */
+/* MODAL CHUNG */
 .slot-modal {
   position: fixed;
   inset: 0;

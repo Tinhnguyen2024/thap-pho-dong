@@ -17,6 +17,7 @@ async function postApi(payload) {
   return res.json();
 }
 
+// --- API Công khai ---
 export async function fetchServerConfig() {
   return postApi({ action: "getConfig" });
 }
@@ -68,7 +69,7 @@ export async function fetchSlotPhoto({ khuVuc, stt, hoTen, photoRef, source }) {
   return data;
 }
 
-export function clearFloorCache(floor) {
+export function clearAllCaches(floor) {
   if (floor !== undefined) {
     floorCache.delete(String(floor));
   } else {
@@ -76,4 +77,27 @@ export function clearFloorCache(floor) {
   }
   slotCache.clear();
   photoCache.clear();
+}
+
+// --- API Quản trị (xác thực tại Apps Script) ---
+export async function adminLogin(password) {
+  return postApi({ action: "adminLogin", password });
+}
+
+export async function adminVerify(token) {
+  return postApi({ action: "adminVerify", token });
+}
+
+export async function adminSaveSettings({ token, settings, news }) {
+  const payload = { action: "adminSaveSettings", token, settings };
+  if (news !== undefined) payload.news = news;
+  return postApi(payload);
+}
+
+export async function adminRunSync({ token, target }) {
+  return postApi({ action: "adminRunSync", token, target });
+}
+
+export async function adminLogout(token) {
+  return postApi({ action: "adminLogout", token });
 }

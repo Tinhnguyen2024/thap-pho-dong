@@ -1,14 +1,16 @@
-import { CONFIG, NEWS_ITEMS } from "./config.js";
 import { fetchServerConfig, searchRecords } from "./api.js";
-import { createSettingsStore } from "./settings.js";
+import { createAppStateStore } from "./settings.js";
 import { renderError, renderNews, renderResults } from "./ui.js";
 import { createTowerMapController } from "./towerMap.js";
+import { createAdminController } from "./admin.js";
 
 const elements = {
   siteTitle: document.getElementById("siteTitle"),
   siteSubtitle: document.getElementById("siteSubtitle"),
+  tabTraCuuBtn: document.getElementById("tabTraCuuBtn"),
   tabButtons: document.querySelectorAll(".tab-btn"),
   sections: document.querySelectorAll(".section"),
+  workspaceGrid: document.getElementById("workspaceGrid"),
   form: document.getElementById("searchForm"),
   tuKhoa: document.getElementById("tuKhoa"),
   locThem: document.getElementById("locThem"),
@@ -16,102 +18,50 @@ const elements = {
   errorBox: document.getElementById("errorBox"),
   resultArea: document.getElementById("resultArea"),
   newsArea: document.getElementById("newsArea"),
-  towerPanel: document.getElementById("towerPanel"),
-  // Cài đặt ẩn/hiện ảnh
-  btnOpenSettings: document.getElementById("btnOpenSettings"),
-  settingsModal: document.getElementById("settingsModal"),
-  btnCloseSettings: document.getElementById("btnCloseSettings"),
-  chkShowPhotos: document.getElementById("chkShowPhotos"),
-  selPhotoScope: document.getElementById("selPhotoScope"),
-  photoScopeRow: document.getElementById("photoScopeRow"),
-  serverPhotoStatus: document.getElementById("serverPhotoStatus")
+  towerPanel: document.getElementById("towerPanel")
 };
 
 let lastSearchData = null;
 
-// 1. Khởi tạo kho cài đặt Ẩn/Hiện ảnh
-const settingsStore = createSettingsStore();
+// 1. Khởi tạo kho cấu hình tập trung (đồng bộ từ Google Sheets)
+const appStore = createAppStateStore();
 
-// 2. Khởi tạo tiêu đề và mục Thông báo
-elements.siteTitle.textContent = CONFIG.SITE_TITLE;
-elements.siteSubtitle.textContent = CONFIG.SITE_SUBTITLE;
-renderNews(elements.newsArea, NEWS_ITEMS);
+function applyAppUi(snap) {
+  elements.siteTitle.textContent = snap.siteTitle;
+  elements.siteSubtitle.textContent = snap.siteSubtitle;
+  document.title = snap.showMap2D
+    ? `${snap.siteTitle} - Tra Cứu & Sơ Đồ 2D`
+    : `${snap.siteTitle} - Tra Cứu Hồ Sơ`;
 
-if (!CONFIG.ALLOW_USER_PHOTO_TOGGLE) {
-  elements.btnOpenSettings.hidden = true;
-}
+  elements.tabTraCuuBtn.textContent = snap.showMap2D ? "Tra cứu & Sơ đồ 2D" : "Tra cứu hồ sơ";
+  elements.towerPanel.hidden = !snap.showMap2D;
+  elements.workspaceGrid.classList.toggle("single-col", !snap.showMap2D);
 
-// 3. Đồng bộ giao diện hộp thoại Cài đặt
-function syncSettingsUi(snap) {
-  const lockedOff = snap.serverPhotoMode === "OFF";
-  const serverSearchOnly = snap.serverPhotoMode === "SEARCH_ONLY";
+  renderNews(elements.newsArea, snap.news);
 
-  elements.chkShowPhotos.checked = !lockedOff && snap.showPhotos;
-  elements.chkShowPhotos.disabled = lockedOff;
-
-  elements.selPhotoScope.value = serverSearchOnly ? "search_only" : snap.photoScope;
-  elements.selPhotoScope.disabled = lockedOff || !snap.showPhotos || serverSearchOnly;
-  elements.photoScopeRow.style.opacity = elements.selPhotoScope.disabled ? "0.6" : "1";
-
-  elements.serverPhotoStatus.classList.toggle("locked", lockedOff);
-  if (lockedOff) {
-    elements.serverPhotoStatus.innerHTML =
-      "<strong>🔒 Trạng thái máy chủ:</strong> Quản trị viên đang bật chế độ <strong>KHÓA ẨN ẢNH</strong> (hoặc chưa gắn thư mục ảnh Drive). Khi bật khóa này, ảnh sẽ không hiển thị trên mọi thiết bị.";
-  } else if (serverSearchOnly) {
-    elements.serverPhotoStatus.innerHTML =
-      "<strong>🛡️ Trạng thái máy chủ:</strong> Chỉ cho phép hiện ảnh khi <strong>Tìm kiếm</strong> (tự động ẩn ảnh khi bấm xem dạo trên Sơ đồ 2D).";
-  } else {
-    elements.serverPhotoStatus.innerHTML =
-      "<strong>✅ Trạng thái máy chủ:</strong> Đang cho phép hiển thị ảnh từ Google Drive riêng tư. Bạn có thể tùy chọn ẩn hoặc hiện ảnh bằng công tắc phía trên.";
-  }
-}
-
-settingsStore.subscribe((snap) => {
-  syncSettingsUi(snap);
   if (lastSearchData) {
     renderResults(elements.resultArea, lastSearchData, {
-      showPhoto: settingsStore.shouldDisplayPhoto("search")
+      showPhoto: appStore.shouldDisplayPhoto("search"),
+      showFeeVisit: snap.showFeeVisit,
+      showLocateBtn: snap.showMap2D
     });
   }
-});
+}
 
-syncSettingsUi(settingsStore.getSnapshot());
+appStore.subscribe(applyAppUi);
+applyAppUi(appStore.getSnapshot());
 
-// Lấy cấu hình quyền ảnh từ máy chủ ngay khi mở trang
+// Tải cấu hình & thông báo thực tế từ Google Sheets ngay khi mở trang
 fetchServerConfig()
   .then((res) => {
-    if (res && res.ok && res.photoServerMode) {
-      settingsStore.setServerPhotoMode(res.photoServerMode);
+    if (res && res.ok) {
+      if (res.settings) appStore.applyServerSettings(res.settings);
+      if (Array.isArray(res.news)) appStore.applyServerNews(res.news);
     }
   })
   .catch(() => {});
 
-// Bắt sự kiện hộp thoại Cài đặt
-elements.btnOpenSettings.addEventListener("click", () => {
-  syncSettingsUi(settingsStore.getSnapshot());
-  elements.settingsModal.hidden = false;
-});
-elements.btnCloseSettings.addEventListener("click", () => {
-  elements.settingsModal.hidden = true;
-});
-elements.settingsModal.addEventListener("click", (e) => {
-  if (e.target.dataset.closeSettings === "true") {
-    elements.settingsModal.hidden = true;
-  }
-});
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !elements.settingsModal.hidden) {
-    elements.settingsModal.hidden = true;
-  }
-});
-elements.chkShowPhotos.addEventListener("change", (e) => {
-  settingsStore.setShowPhotos(e.target.checked);
-});
-elements.selPhotoScope.addEventListener("change", (e) => {
-  settingsStore.setPhotoScope(e.target.value);
-});
-
-// 4. Khởi tạo module Sơ đồ Tháp 6 tầng 2D
+// 2. Khởi tạo module Sơ đồ Tháp 2D
 const towerMap = createTowerMapController({
   breadcrumbEl: document.getElementById("mapBreadcrumb"),
   toolbarActionsEl: document.getElementById("mapToolbarActions"),
@@ -121,10 +71,45 @@ const towerMap = createTowerMapController({
   modalTitleEl: document.getElementById("slotModalTitle"),
   modalBodyEl: document.getElementById("slotModalBody"),
   closeModalBtn: document.getElementById("btnCloseModal"),
-  settingsStore
+  appStore
 });
 
-// 5. Chuyển đổi Tab
+// 3. Khởi tạo module Quản trị ẩn (Phương án 1)
+createAdminController({
+  titleTriggerEl: elements.siteTitle,
+  navAdminBtn: document.getElementById("btnOpenAdminPanel"),
+  modalEl: document.getElementById("adminModal"),
+  closeBtn: document.getElementById("btnCloseAdmin"),
+  loginView: document.getElementById("adminLoginView"),
+  panelView: document.getElementById("adminPanelView"),
+  loginForm: document.getElementById("adminLoginForm"),
+  passwordInput: document.getElementById("adminPasswordInput"),
+  loginBtn: document.getElementById("btnAdminLogin"),
+  loginMsgEl: document.getElementById("adminLoginMsg"),
+  statusMsgEl: document.getElementById("adminStatusMsg"),
+  settingsForm: document.getElementById("adminSettingsForm"),
+  photoModeSelect: document.getElementById("admPhotoMode"),
+  photoFolderHint: document.getElementById("admPhotoFolderHint"),
+  showFeeVisitChk: document.getElementById("admShowFeeVisit"),
+  showMap2DChk: document.getElementById("admShowMap2D"),
+  totalFloorsInput: document.getElementById("admTotalFloors"),
+  maxResultsInput: document.getElementById("admMaxResults"),
+  siteTitleInput: document.getElementById("admSiteTitle"),
+  siteSubtitleInput: document.getElementById("admSiteSubtitle"),
+  saveSettingsBtn: document.getElementById("btnSaveAdminSettings"),
+  newsListEl: document.getElementById("adminNewsList"),
+  addNewsBtn: document.getElementById("btnAddNewsItem"),
+  saveNewsBtn: document.getElementById("btnSaveNews"),
+  syncStatsEl: document.getElementById("adminSyncStats"),
+  logoutBtn: document.getElementById("btnAdminLogout"),
+  appStore,
+  onSettingsUpdated: () => {
+    // Nếu đang hiển thị kết quả cũ, tự vẽ lại ngay theo cấu hình mới
+    applyAppUi(appStore.getSnapshot());
+  }
+});
+
+// 4. Chuyển đổi Tab chính
 elements.tabButtons.forEach((btn) => {
   btn.addEventListener("click", () => {
     const targetId = btn.dataset.tab;
@@ -133,7 +118,7 @@ elements.tabButtons.forEach((btn) => {
   });
 });
 
-// 6. Xử lý tìm kiếm bên cột trái & đồng bộ đánh dấu lên Sơ đồ 2D
+// 5. Xử lý tìm kiếm bên cột trái & đồng bộ đánh dấu lên Sơ đồ 2D
 elements.form.addEventListener("submit", async (e) => {
   e.preventDefault();
 
@@ -148,8 +133,8 @@ elements.form.addEventListener("submit", async (e) => {
 
   try {
     const data = await searchRecords({ tuKhoa, locThem });
-    if (data && data.photoServerMode) {
-      settingsStore.setServerPhotoMode(data.photoServerMode);
+    if (data && data.settings) {
+      appStore.applyServerSettings(data.settings);
     }
     if (!data.ok) {
       renderError(elements.errorBox, data.msg);
@@ -158,8 +143,11 @@ elements.form.addEventListener("submit", async (e) => {
     }
 
     lastSearchData = data;
+    const snap = appStore.getSnapshot();
     renderResults(elements.resultArea, data, {
-      showPhoto: settingsStore.shouldDisplayPhoto("search")
+      showPhoto: appStore.shouldDisplayPhoto("search"),
+      showFeeVisit: snap.showFeeVisit,
+      showLocateBtn: snap.showMap2D
     });
     towerMap.setSearchHighlights(data.records || []);
   } catch (err) {
@@ -173,7 +161,7 @@ elements.form.addEventListener("submit", async (e) => {
   }
 });
 
-// 7. Bấm "Xem vị trí trên sơ đồ 2D" ở thẻ kết quả
+// 6. Bấm "Xem vị trí trên sơ đồ 2D" ở thẻ kết quả
 elements.resultArea.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-locate-floor]");
   if (!btn) return;

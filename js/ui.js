@@ -57,7 +57,10 @@ function renderBuddhaIcon() {
   return DEFAULT_BUDDHA_SVG;
 }
 
-export function renderUrnCard(item, { showLocateBtn = true, showPhoto = false, source = "search" } = {}) {
+export function renderUrnCard(
+  item,
+  { showLocateBtn = true, showPhoto = false, showFeeVisit = true, source = "search" } = {}
+) {
   const loc = parseLocation(item.khuVuc, item.stt);
   const cardType = getCardType(item);
   const ageInfo = getAgeDisplay(item.tuoi);
@@ -77,6 +80,13 @@ export function renderUrnCard(item, { showLocateBtn = true, showPhoto = false, s
          data-locate-stt="${escapeHtml(item.stt)}">
          📍 Xem vị trí trên sơ đồ 2D
        </button>`
+    : "";
+
+  const pillsHtml = showFeeVisit
+    ? `<div class="pill-group">
+         <span class="pill ${phiClass}">${escapeHtml(phiText)}</span>
+         <span class="pill pill-neutral">${escapeHtml(viengText)}</span>
+       </div>`
     : "";
 
   let photoColHtml = "";
@@ -134,19 +144,13 @@ export function renderUrnCard(item, { showLocateBtn = true, showPhoto = false, s
 
       <div class="urn-meta">
         <span class="urn-submeta">Ngày gửi: <strong>${escapeHtml(item.ngayGui || "—")}</strong></span>
-        <div class="pill-group">
-          <span class="pill ${phiClass}">${escapeHtml(phiText)}</span>
-          <span class="pill pill-neutral">${escapeHtml(viengText)}</span>
-        </div>
+        ${pillsHtml}
       </div>
       ${locateBtnHtml}
     </article>
   `;
 }
 
-/**
- * Tải bất đồng bộ từng ảnh chân dung sau khi thẻ đã hiển thị ngay lập tức
- */
 export async function hydrateCardPhotos(container) {
   const placeholders = container.querySelectorAll('[data-lazy-photo="true"]');
   if (!placeholders.length) return;
@@ -205,7 +209,11 @@ export function renderError(container, message) {
   container.innerHTML = `<div class="msg-error">${escapeHtml(message)}</div>`;
 }
 
-export function renderResults(container, data, { showPhoto = false } = {}) {
+export function renderResults(
+  container,
+  data,
+  { showPhoto = false, showFeeVisit = true, showLocateBtn = true } = {}
+) {
   let html = `<div class="result-count">Tìm thấy ${data.totalFound} hồ sơ phù hợp:</div>`;
 
   if (data.truncated) {
@@ -218,7 +226,14 @@ export function renderResults(container, data, { showPhoto = false } = {}) {
   }
 
   html += data.records
-    .map((item) => renderUrnCard(item, { showLocateBtn: true, showPhoto, source: "search" }))
+    .map((item) =>
+      renderUrnCard(item, {
+        showLocateBtn,
+        showPhoto,
+        showFeeVisit,
+        source: "search"
+      })
+    )
     .join("");
   container.innerHTML = html;
 

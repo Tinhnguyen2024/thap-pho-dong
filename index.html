@@ -5,26 +5,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Tháp Phổ Đồng - Tra Cứu & Sơ Đồ 2D</title>
   <meta property="og:title" content="Cổng Thông Tin, Tra Cứu & Sơ Đồ 2D Tháp Phổ Đồng">
-  <meta property="og:description" content="Tra cứu nhanh vị trí Tầng - Cửa - Kệ - Số và xem sơ đồ Tháp 6 tầng trực tuyến.">
+  <meta property="og:description" content="Tra cứu nhanh vị trí Tầng - Cửa - Kệ - Số và xem sơ đồ Tháp trực tuyến.">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/tower.css">
 </head>
 <body>
   <header class="site-header">
-    <h1 id="siteTitle">THÁP PHỔ ĐỒNG</h1>
+    <h1 id="siteTitle" class="site-title-trigger">THÁP PHỔ ĐỒNG</h1>
     <p id="siteSubtitle">Cổng Thông Tin, Tra Cứu & Sơ Đồ 2D Trực Tuyến</p>
   </header>
 
   <nav class="tabs" aria-label="Điều hướng chính">
-    <button type="button" class="tab-btn active" data-tab="tracuu">Tra cứu & Sơ đồ 2D</button>
+    <button type="button" class="tab-btn active" data-tab="tracuu" id="tabTraCuuBtn">Tra cứu & Sơ đồ 2D</button>
     <button type="button" class="tab-btn" data-tab="tintuc">Thông báo</button>
-    <button type="button" class="tab-settings-btn" id="btnOpenSettings" title="Cài đặt hiển thị ảnh">⚙️ Cài đặt</button>
+    <!-- Chỉ hiện khi Quản trị viên đã đăng nhập hợp lệ -->
+    <button type="button" class="tab-admin-btn" id="btnOpenAdminPanel" hidden>🛡️ Quản trị</button>
   </nav>
 
   <main class="workspace-container">
-    <!-- TAB 1: TÌM KIẾM (TRÁI) + THÁP 6 TẦNG 2D (PHẢI) -->
+    <!-- TAB 1: TÌM KIẾM (TRÁI) + THÁP 2D (PHẢI) -->
     <section id="tracuu" class="section active">
-      <div class="workspace-grid">
+      <div class="workspace-grid" id="workspaceGrid">
         <!-- Cột trái: Ô tìm kiếm & Kết quả -->
         <div class="search-column">
           <div class="card">
@@ -45,7 +46,7 @@
           <div id="resultArea"></div>
         </div>
 
-        <!-- Cột phải: Mô hình Tháp 6 tầng 2D -> 11 Cửa -> Tủ Kệ A-S -->
+        <!-- Cột phải: Mô hình Tháp 2D -> 11 Cửa -> Tủ Kệ A-S -->
         <div class="tower-column" id="towerPanel">
           <div class="tower-card">
             <div class="tower-toolbar">
@@ -74,7 +75,7 @@
     </section>
   </main>
 
-  <!-- MODAL HIỂN THỊ THẺ LINH CỐT KHI NHẤN VÀO TỪNG Ô TRÊN TỦ -->
+  <!-- MODAL CHI TIẾT 1 Ô TRÊN TỦ -->
   <div class="slot-modal" id="slotModal" hidden aria-modal="true" role="dialog">
     <div class="slot-modal-backdrop" data-close-modal="true"></div>
     <div class="slot-modal-dialog">
@@ -86,39 +87,122 @@
     </div>
   </div>
 
-  <!-- MODAL CÀI ĐẶT ẨN / HIỆN ẢNH -->
-  <div class="slot-modal" id="settingsModal" hidden aria-modal="true" role="dialog">
-    <div class="slot-modal-backdrop" data-close-settings="true"></div>
-    <div class="slot-modal-dialog settings-dialog">
+  <!-- MODAL ĐĂNG NHẬP & CÀI ĐẶT QUẢN TRỊ (LỐI VÀO ẨN) -->
+  <div class="slot-modal" id="adminModal" hidden aria-modal="true" role="dialog">
+    <div class="slot-modal-backdrop" data-close-admin="true"></div>
+    <div class="slot-modal-dialog admin-dialog">
       <div class="slot-modal-head">
-        <span>⚙️ Cài đặt hiển thị</span>
-        <button type="button" class="slot-modal-close" id="btnCloseSettings" aria-label="Đóng">✕</button>
+        <span id="adminModalTitle">🛡️ Quản trị hệ thống</span>
+        <button type="button" class="slot-modal-close" id="btnCloseAdmin" aria-label="Đóng">✕</button>
       </div>
-      <div class="slot-modal-body">
-        <div class="setting-row">
-          <div class="setting-info">
-            <div class="setting-title">Hiển thị ảnh chân dung trên thẻ</div>
-            <div class="setting-desc">Bật để hiện ảnh chân dung bên trái thẻ Linh Cốt (tải từ Google Drive riêng tư). Tắt để hiển thị thẻ gọn nhẹ không kèm ảnh.</div>
-          </div>
-          <label class="switch">
-            <input type="checkbox" id="chkShowPhotos">
-            <span class="slider"></span>
-          </label>
+      <div class="slot-modal-body" id="adminModalBody">
+        <!-- Khu vực 1: Đăng nhập -->
+        <div id="adminLoginView">
+          <p class="admin-intro">Nhập mật khẩu quản trị (cấu hình trong Apps Script) để điều chỉnh thông số toàn trang web.</p>
+          <form id="adminLoginForm">
+            <label for="adminPasswordInput">Mật khẩu quản trị</label>
+            <input type="password" id="adminPasswordInput" placeholder="Nhập mật khẩu..." autocomplete="current-password" required>
+            <button type="submit" class="btn-primary" id="btnAdminLogin">Đăng nhập quản trị</button>
+          </form>
+          <div id="adminLoginMsg"></div>
         </div>
 
-        <div class="setting-row" id="photoScopeRow">
-          <div class="setting-info">
-            <div class="setting-title">Phạm vi hiển thị ảnh</div>
-            <div class="setting-desc">Chọn nơi cho phép hiển thị ảnh chân dung trên thiết bị này.</div>
+        <!-- Khu vực 2: Bảng điều khiển quản trị -->
+        <div id="adminPanelView" hidden>
+          <div class="admin-tabs">
+            <button type="button" class="admin-tab-btn active" data-admin-tab="general">Thông số</button>
+            <button type="button" class="admin-tab-btn" data-admin-tab="news">Thông báo</button>
+            <button type="button" class="admin-tab-btn" data-admin-tab="sync">Đồng bộ</button>
           </div>
-          <select id="selPhotoScope" class="setting-select">
-            <option value="all">Cả Tìm kiếm &amp; Sơ đồ 2D</option>
-            <option value="search_only">Chỉ hiện khi Tìm kiếm</option>
-          </select>
-        </div>
 
-        <div class="setting-server-box" id="serverPhotoStatus">
-          Đang kiểm tra trạng thái quyền ảnh từ máy chủ...
+          <div id="adminStatusMsg"></div>
+
+          <!-- Subtab 1: Thông số hiển thị & bảo mật -->
+          <div class="admin-pane active" data-admin-pane="general">
+            <form id="adminSettingsForm">
+              <div class="admin-field">
+                <label for="admPhotoMode">Chế độ hiển thị ảnh chân dung (áp dụng toàn web)</label>
+                <select id="admPhotoMode" class="admin-select">
+                  <option value="ALL">Hiện tất cả (Tìm kiếm &amp; Sơ đồ 2D)</option>
+                  <option value="SEARCH_ONLY">Chỉ hiện khi Tìm kiếm (Ẩn trên Sơ đồ 2D)</option>
+                  <option value="OFF">Khóa ẩn toàn bộ ảnh</option>
+                </select>
+                <div class="hint" id="admPhotoFolderHint"></div>
+              </div>
+
+              <div class="admin-toggle-row">
+                <div>
+                  <div class="admin-toggle-title">Hiển thị Phí &amp; Viếng cốt</div>
+                  <div class="admin-toggle-desc">Tắt để ẩn hoàn toàn 2 mục này trên thẻ kết quả.</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="admShowFeeVisit">
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div class="admin-toggle-row">
+                <div>
+                  <div class="admin-toggle-title">Hiển thị mô hình Tháp 2D</div>
+                  <div class="admin-toggle-desc">Tắt nếu chỉ muốn mở khung tìm kiếm theo tên/mã.</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="admShowMap2D">
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div class="admin-grid-2">
+                <div class="admin-field">
+                  <label for="admTotalFloors">Số tầng Tháp 2D</label>
+                  <input type="number" id="admTotalFloors" min="1" max="12" value="6">
+                </div>
+                <div class="admin-field">
+                  <label for="admMaxResults">Kết quả tìm tối đa</label>
+                  <input type="number" id="admMaxResults" min="5" max="50" value="15">
+                </div>
+              </div>
+
+              <div class="admin-field">
+                <label for="admSiteTitle">Tiêu đề trang web</label>
+                <input type="text" id="admSiteTitle" maxlength="80">
+              </div>
+
+              <div class="admin-field">
+                <label for="admSiteSubtitle">Phụ đề trang web</label>
+                <input type="text" id="admSiteSubtitle" maxlength="120">
+              </div>
+
+              <button type="submit" class="btn-primary" id="btnSaveAdminSettings">💾 Lưu thay đổi lên Google Sheets</button>
+            </form>
+          </div>
+
+          <!-- Subtab 2: Quản lý bài Thông báo -->
+          <div class="admin-pane" data-admin-pane="news">
+            <div class="hint" style="margin-bottom:10px;">
+              Các bài thông báo được lưu vào sheet <strong>THONG_BAO</strong> và hiển thị ngay ở tab Thông báo.
+            </div>
+            <div id="adminNewsList" class="admin-news-list"></div>
+            <div class="admin-btn-row">
+              <button type="button" class="btn-secondary" id="btnAddNewsItem">➕ Thêm thông báo</button>
+              <button type="button" class="btn-primary" id="btnSaveNews" style="margin-top:0;">💾 Lưu thông báo</button>
+            </div>
+          </div>
+
+          <!-- Subtab 3: Tác vụ đồng bộ từ xa -->
+          <div class="admin-pane" data-admin-pane="sync">
+            <div class="admin-sync-info" id="adminSyncStats"></div>
+            <div class="admin-sync-actions">
+              <button type="button" class="btn-secondary" data-sync-target="excel">📊 Đồng bộ Excel → Google Sheets ngay</button>
+              <button type="button" class="btn-secondary" data-sync-target="photos">🖼️ Quét lại chỉ mục ảnh Drive ngay</button>
+              <button type="button" class="btn-primary" data-sync-target="all" style="margin-top:4px;">🔄 Đồng bộ toàn bộ (Excel + Ảnh)</button>
+            </div>
+          </div>
+
+          <div class="admin-footer">
+            <span class="admin-session-note">Phiên quản trị tự hết hạn sau 2 giờ</span>
+            <button type="button" class="btn-danger-link" id="btnAdminLogout">Đăng xuất</button>
+          </div>
         </div>
       </div>
     </div>
