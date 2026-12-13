@@ -1,4 +1,4 @@
-import * as ConfigModule from "./config.js?v=4.3";
+import * as ConfigModule from "./config.js?v=4.4";
 
 const CFG = ConfigModule.CONFIG || {};
 const DEFAULT_NEWS = ConfigModule.FALLBACK_NEWS || ConfigModule.NEWS_ITEMS || [
@@ -35,6 +35,7 @@ export function createAppStateStore() {
     showMap2D: true,
     hiddenFloors: [],
     adminPreviewHidden: false,
+    isAdminLoggedIn: false,
     maxResults: 15,
     totalFloors: Number(CFG.TOTAL_FLOORS) || 6,
     siteTitle: CFG.SITE_TITLE || "THÁP PHỔ ĐỒNG",
@@ -102,6 +103,14 @@ export function createAppStateStore() {
     notify();
   }
 
+  function setAdminLoggedIn(loggedIn) {
+    const val = Boolean(loggedIn);
+    if (state.isAdminLoggedIn !== val) {
+      state.isAdminLoggedIn = val;
+      notify();
+    }
+  }
+
   function setAdminPreviewHidden(enabled) {
     const val = Boolean(enabled);
     if (state.adminPreviewHidden !== val) {
@@ -134,6 +143,7 @@ export function createAppStateStore() {
     getSnapshot,
     applyServerSettings,
     applyServerNews,
+    setAdminLoggedIn,
     setAdminPreviewHidden,
     isFloorHiddenForPublic,
     isFloorVisible,

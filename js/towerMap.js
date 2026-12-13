@@ -1,7 +1,7 @@
-import * as ConfigModule from "./config.js?v=4.3";
-import { clearAllCaches, fetchFloorMap, fetchSlotDetail } from "./api.js?v=4.3";
-import { COLOR_MAP, normalizeSlotKey, parseLocation } from "./locationParser.js?v=4.3";
-import { escapeHtml, hydrateCardPhotos, renderEmptySlotCard, renderUrnCard } from "./ui.js?v=4.3";
+import * as ConfigModule from "./config.js?v=4.4";
+import { clearAllCaches, fetchFloorMap, fetchSlotDetail } from "./api.js?v=4.4";
+import { COLOR_MAP, normalizeSlotKey, parseLocation } from "./locationParser.js?v=4.4";
+import { escapeHtml, hydrateCardPhotos, renderEmptySlotCard, renderUrnCard } from "./ui.js?v=4.4";
 
 const ALL_ZONES = ConfigModule.ALL_ZONES || ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
 const DEFAULT_SHELVES = ConfigModule.DEFAULT_SHELVES || [
@@ -79,7 +79,7 @@ export function createTowerMapController({
     const data = state.lastModalData;
     const snap = appStore.getSnapshot();
     if (data.isEmpty) {
-      modalBodyEl.innerHTML = renderEmptySlotCard(data.record);
+      modalBodyEl.innerHTML = renderEmptySlotCard(data.record, { isAdmin: snap.isAdminLoggedIn });
     } else {
       const showPhoto = appStore.shouldDisplayPhoto("map");
       modalBodyEl.innerHTML = renderUrnCard(data.record, {
@@ -87,6 +87,7 @@ export function createTowerMapController({
         showPhoto,
         hideEmptyPhotoFrame: snap.hideEmptyPhotoFrame,
         showFeeVisit: snap.showFeeVisit,
+        isAdmin: snap.isAdminLoggedIn,
         source: "map"
       });
       if (showPhoto) {
@@ -528,8 +529,17 @@ export function createTowerMapController({
 
   renderTowerView();
 
+  function reloadCurrentView() {
+    closeModal();
+    if (state.floor && state.view !== "TOWER") {
+      openFloor(state.floor, { forceRefresh: true, targetZone: state.view === "DOOR" ? state.zone : null });
+    }
+  }
+
   return {
     openFloor,
-    setSearchHighlights
+    setSearchHighlights,
+    reloadCurrentView,
+    closeModal
   };
 }

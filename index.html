@@ -6,8 +6,8 @@
   <title>Tháp Phổ Đồng - Tra Cứu & Sơ Đồ 2D</title>
   <meta property="og:title" content="Cổng Thông Tin, Tra Cứu & Sơ Đồ 2D Tháp Phổ Đồng">
   <meta property="og:description" content="Tra cứu nhanh vị trí Tầng - Cửa - Kệ - Số và xem sơ đồ Tháp trực tuyến.">
-  <link rel="stylesheet" href="css/style.css?v=4.3">
-  <link rel="stylesheet" href="css/tower.css?v=4.3">
+  <link rel="stylesheet" href="css/style.css?v=4.4">
+  <link rel="stylesheet" href="css/tower.css?v=4.4">
 </head>
 <body>
   <header class="site-header">
@@ -278,6 +278,10 @@
               <button type="button" class="btn-secondary" data-sync-target="excel">📊 Đồng bộ Excel → Google Sheets ngay</button>
               <button type="button" class="btn-secondary" data-sync-target="photos">🖼️ Quét lại chỉ mục ảnh Drive ngay</button>
               <button type="button" class="btn-primary" data-sync-target="all" style="margin-top:4px;">🔄 Đồng bộ toàn bộ (Excel + Ảnh)</button>
+              <a id="btnAdminExportXlsx" class="btn-secondary btn-link-export" href="#" target="_blank" rel="noopener" hidden>📥 Tải file Excel (.xlsx) từ Google Sheets về máy</a>
+            </div>
+            <div class="hint" style="margin-top:10px;">
+              Lưu ý: Khi chỉnh sửa hồ sơ trực tiếp ở chế độ Admin trên Web, dữ liệu được lưu ngay vào <strong>Google Sheets</strong> và ảnh được lưu ngay vào <strong>Google Drive</strong> (tự đồng bộ về máy qua Drive for Desktop). Nếu sau đó bạn bấm đồng bộ từ <code>DATA_CHOT.xlsx</code> lên, hãy tải file Excel mới về trước để tránh ghi đè.
             </div>
           </div>
 
@@ -290,6 +294,180 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=4.3"></script>
+
+  <!-- MODAL CHỈNH SỬA HỒ SƠ & ẢNH (CHỈ ADMIN - GIỐNG APP ĐĂNG KÝ AHK V2) -->
+  <div class="slot-modal" id="recordEditorModal" hidden aria-modal="true" role="dialog">
+    <div class="slot-modal-backdrop" data-close-editor="true"></div>
+    <div class="slot-modal-dialog editor-dialog">
+      <div class="slot-modal-head">
+        <span id="editorModalTitle">✏️ Đăng ký / Chỉnh sửa hồ sơ (Admin)</span>
+        <button type="button" class="slot-modal-close" id="btnCloseEditor" aria-label="Đóng">✕</button>
+      </div>
+      <div class="slot-modal-body">
+        <div id="editorLoadingBox" class="stage-loading" style="padding:32px 12px;" hidden>Đang tải chi tiết hồ sơ...</div>
+        <div id="editorStatusMsg"></div>
+
+        <form id="recordEditorForm" hidden>
+          <!-- Khung 1: Thông tin người làm đơn -->
+          <fieldset class="editor-group" id="editorApplicantGroup">
+            <legend>1. Thông tin người làm đơn</legend>
+            <div class="editor-grid-2">
+              <div class="admin-field">
+                <label for="edNguoiLamDon">Người làm đơn</label>
+                <input type="text" id="edNguoiLamDon" placeholder="Họ tên người đại diện">
+              </div>
+              <div class="admin-field">
+                <label for="edSDT">Số điện thoại</label>
+                <input type="text" id="edSDT" placeholder="VD: 0909xxxxxx">
+              </div>
+            </div>
+            <div class="admin-field">
+              <label for="edDiaChi">Địa chỉ liên hệ</label>
+              <input type="text" id="edDiaChi" placeholder="Địa chỉ...">
+            </div>
+            <div class="editor-grid-3" id="editorExtraApplicantRow">
+              <div class="admin-field">
+                <label for="edSinhNgayNam">Sinh ngày/năm</label>
+                <input type="text" id="edSinhNgayNam" placeholder="VD: 1975">
+              </div>
+              <div class="admin-field">
+                <label for="edSoCCCD">Số CCCD</label>
+                <input type="text" id="edSoCCCD" placeholder="079...">
+              </div>
+              <div class="admin-field">
+                <label for="edCapNgayCCCD">Cấp ngày</label>
+                <input type="text" id="edCapNgayCCCD" placeholder="dd/mm/yyyy">
+              </div>
+            </div>
+          </fieldset>
+
+          <!-- Khung 2: Thông tin người mất / Vị trí & Hình ảnh -->
+          <fieldset class="editor-group">
+            <legend>2. Thông tin hũ cốt / Vị trí &amp; Hình ảnh</legend>
+
+            <div class="editor-top-split">
+              <!-- Cột trái: Vị trí + Trạng thái + Tên -->
+              <div class="editor-main-fields">
+                <div class="admin-field">
+                  <label for="edTrangThai">Trạng thái vị trí</label>
+                  <select id="edTrangThai" class="admin-select">
+                    <option value="">Đã có cốt (LINH CỐT)</option>
+                    <option value="SINH PHẦN">SINH PHẦN (không dùng ảnh)</option>
+                    <option value="đã đký thủy táng">Đã đký thủy táng</option>
+                    <option value="TRỐNG">TRỐNG (Xóa hồ sơ)</option>
+                  </select>
+                </div>
+
+                <div class="editor-loc-row">
+                  <div class="admin-field">
+                    <label for="edTang">Tầng</label>
+                    <input type="number" id="edTang" min="1" max="12" required>
+                  </div>
+                  <div class="admin-field">
+                    <label for="edCua">Cửa</label>
+                    <input type="text" id="edCua" placeholder="I..XI" required>
+                  </div>
+                  <div class="admin-field">
+                    <label for="edKe">Kệ</label>
+                    <input type="text" id="edKe" placeholder="A..S" required>
+                  </div>
+                  <div class="admin-field">
+                    <label for="edHu">Hũ</label>
+                    <input type="number" id="edHu" min="1" max="999" required>
+                  </div>
+                </div>
+                <div class="hint" style="margin:-6px 0 10px;">Đổi Tầng / Cửa / Kệ / Hũ sẽ tự hoán đổi vị trí (có hỏi xác nhận nếu ô đích đã có người).</div>
+
+                <div class="admin-field">
+                  <label for="edHoTen">Họ và Tên / Thế danh</label>
+                  <input type="text" id="edHoTen" placeholder="VD: NGUYỄN VĂN A">
+                </div>
+
+                <div class="editor-grid-2">
+                  <div class="admin-field">
+                    <label for="edPhapDanh">Pháp danh / Pháp húy</label>
+                    <input type="text" id="edPhapDanh">
+                  </div>
+                  <div class="admin-field">
+                    <label for="edTuoi">Tuổi / Trụ thế</label>
+                    <input type="text" id="edTuoi" placeholder="Tự tính hoặc nhập tay">
+                  </div>
+                </div>
+              </div>
+
+              <!-- Cột phải: Khung ảnh chân dung giống AHK -->
+              <div class="editor-photo-box" id="editorPhotoBox">
+                <div class="editor-photo-preview" id="editorPhotoPreview">
+                  <span class="editor-no-photo">Không có ảnh</span>
+                </div>
+                <input type="file" id="edPhotoFileInput" accept="image/*" hidden>
+                <div class="editor-photo-btns">
+                  <button type="button" class="tool-btn" id="btnPickPhoto">📷 Chọn</button>
+                  <button type="button" class="tool-btn" id="btnRotLeft" title="Xoay trái 90°">↺</button>
+                  <button type="button" class="tool-btn" id="btnRotRight" title="Xoay phải 90°">↻</button>
+                  <button type="button" class="tool-btn btn-del-photo" id="btnDeletePhoto" title="Xóa ảnh">🗑️</button>
+                </div>
+                <div class="editor-photo-note" id="editorPhotoNote">Ảnh tự xoay chuẩn &amp; nén gọn 600×800px khi lưu.</div>
+              </div>
+            </div>
+
+            <div class="editor-grid-2">
+              <div class="admin-field">
+                <label for="edNamSinh">Năm sinh</label>
+                <input type="text" id="edNamSinh" placeholder="VD: 1945">
+              </div>
+              <div class="admin-field">
+                <label for="edNgayDK">Ngày đăng ký</label>
+                <input type="text" id="edNgayDK" placeholder="dd/mm/yyyy">
+              </div>
+            </div>
+
+            <div class="editor-grid-2">
+              <div class="admin-field">
+                <label for="edNgayMatDL">Ngày mất (Dương lịch)</label>
+                <input type="text" id="edNgayMatDL" placeholder="dd/mm/yyyy">
+              </div>
+              <div class="admin-field">
+                <label for="edNgayMatAL">Ngày mất (Âm lịch)</label>
+                <input type="text" id="edNgayMatAL" placeholder="dd/mm/CAN CHI">
+              </div>
+            </div>
+
+            <div class="editor-calc-bar">
+              <button type="button" class="btn-secondary" id="btnEditorAutoCalc" style="width:auto;padding:7px 12px;">⚡ Tính &amp; Chuẩn hóa</button>
+              <span id="editorCalcHint" class="editor-calc-hint"></span>
+            </div>
+
+            <div class="admin-field">
+              <label for="edGhiChu">Ghi chú</label>
+              <input type="text" id="edGhiChu">
+            </div>
+
+            <div class="editor-grid-3" id="editorFeeRow">
+              <div class="admin-field">
+                <label for="edPhi">Phí (năm)</label>
+                <input type="text" id="edPhi" placeholder="VD: 2026">
+              </div>
+              <div class="admin-field">
+                <label for="edViengCot">Viếng cốt (năm)</label>
+                <input type="text" id="edViengCot" placeholder="VD: 2026">
+              </div>
+              <div class="admin-field">
+                <label for="edThayTruc">Thầy trực ca</label>
+                <input type="text" id="edThayTruc" value="THÍCH TỊNH NGHĨA">
+              </div>
+            </div>
+          </fieldset>
+
+          <div class="editor-actions-bar">
+            <button type="submit" class="btn-primary" id="btnEditorSave" style="margin-top:0;">💾 Lưu thông tin</button>
+            <button type="button" class="btn-danger-solid" id="btnEditorDelete">🗑️ Xóa dữ liệu</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js?v=4.4"></script>
 </body>
 </html>

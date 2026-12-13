@@ -1,8 +1,9 @@
-import { fetchServerConfig, searchRecords } from "./api.js?v=4.3";
-import { createAppStateStore } from "./settings.js?v=4.3";
-import { renderError, renderNews, renderResults } from "./ui.js?v=4.3";
-import { createTowerMapController } from "./towerMap.js?v=4.3";
-import { createAdminController } from "./admin.js?v=4.3";
+import { fetchServerConfig, searchRecords } from "./api.js?v=4.4";
+import { createAppStateStore } from "./settings.js?v=4.4";
+import { renderError, renderNews, renderResults } from "./ui.js?v=4.4";
+import { createTowerMapController } from "./towerMap.js?v=4.4";
+import { createAdminController } from "./admin.js?v=4.4";
+import { createRecordEditorController } from "./recordEditor.js?v=4.4";
 
 const elements = {
   siteTitle: document.getElementById("siteTitle"),
@@ -53,7 +54,8 @@ function applyAppUi(snap) {
           showPhoto: appStore.shouldDisplayPhoto("search"),
           hideEmptyPhotoFrame: snap.hideEmptyPhotoFrame,
           showFeeVisit: snap.showFeeVisit,
-          showLocateBtn: snap.showMap2D
+          showLocateBtn: snap.showMap2D,
+          isAdmin: snap.isAdminLoggedIn
         }
       );
     }
@@ -85,7 +87,7 @@ const towerMap = createTowerMapController({
   appStore
 });
 
-createAdminController({
+const adminCtrl = createAdminController({
   titleTriggerEl: elements.siteTitle,
   navAdminBtn: document.getElementById("btnOpenAdminPanel"),
   modalEl: document.getElementById("adminModal"),
@@ -125,11 +127,80 @@ createAdminController({
   addNewsBtn: document.getElementById("btnAddNewsItem"),
   saveNewsBtn: document.getElementById("btnSaveNews"),
   syncStatsEl: document.getElementById("adminSyncStats"),
+  exportXlsxBtn: document.getElementById("btnAdminExportXlsx"),
   logoutBtn: document.getElementById("btnAdminLogout"),
   appStore,
   onSettingsUpdated: () => {
     applyAppUi(appStore.getSnapshot());
   }
+});
+
+const recordEditor = createRecordEditorController({
+  modalEl: document.getElementById("recordEditorModal"),
+  titleEl: document.getElementById("editorModalTitle"),
+  closeBtn: document.getElementById("btnCloseEditor"),
+  loadingBoxEl: document.getElementById("editorLoadingBox"),
+  statusMsgEl: document.getElementById("editorStatusMsg"),
+  formEl: document.getElementById("recordEditorForm"),
+  applicantGroupEl: document.getElementById("editorApplicantGroup"),
+  extraApplicantRowEl: document.getElementById("editorExtraApplicantRow"),
+  feeRowEl: document.getElementById("editorFeeRow"),
+  photoBoxEl: document.getElementById("editorPhotoBox"),
+  photoPreviewEl: document.getElementById("editorPhotoPreview"),
+  photoFileInput: document.getElementById("edPhotoFileInput"),
+  pickPhotoBtn: document.getElementById("btnPickPhoto"),
+  rotLeftBtn: document.getElementById("btnRotLeft"),
+  rotRightBtn: document.getElementById("btnRotRight"),
+  deletePhotoBtn: document.getElementById("btnDeletePhoto"),
+  photoNoteEl: document.getElementById("editorPhotoNote"),
+  autoCalcBtn: document.getElementById("btnEditorAutoCalc"),
+  calcHintEl: document.getElementById("editorCalcHint"),
+  saveBtn: document.getElementById("btnEditorSave"),
+  deleteBtn: document.getElementById("btnEditorDelete"),
+  inputs: {
+    nguoiLamDon: document.getElementById("edNguoiLamDon"),
+    sdt: document.getElementById("edSDT"),
+    diaChi: document.getElementById("edDiaChi"),
+    sinhNgayNam: document.getElementById("edSinhNgayNam"),
+    soCCCD: document.getElementById("edSoCCCD"),
+    capNgayCCCD: document.getElementById("edCapNgayCCCD"),
+    trangThai: document.getElementById("edTrangThai"),
+    tang: document.getElementById("edTang"),
+    cua: document.getElementById("edCua"),
+    ke: document.getElementById("edKe"),
+    hu: document.getElementById("edHu"),
+    hoTen: document.getElementById("edHoTen"),
+    phapDanh: document.getElementById("edPhapDanh"),
+    tuoi: document.getElementById("edTuoi"),
+    namSinh: document.getElementById("edNamSinh"),
+    ngayDK: document.getElementById("edNgayDK"),
+    ngayMatDL: document.getElementById("edNgayMatDL"),
+    ngayMatAL: document.getElementById("edNgayMatAL"),
+    ghiChu: document.getElementById("edGhiChu"),
+    phi: document.getElementById("edPhi"),
+    viengCot: document.getElementById("edViengCot"),
+    thayTruc: document.getElementById("edThayTruc")
+  },
+  getAdminToken: () => adminCtrl.getToken(),
+  onUnauthorized: (msg) => adminCtrl.handleSessionExpired(msg),
+  onSaved: () => {
+    towerMap.reloadCurrentView();
+    if (lastSearchData && elements.tuKhoa.value.trim()) {
+      elements.form.dispatchEvent(new Event("submit"));
+    }
+  }
+});
+
+// Bắt sự kiện click nút "Chỉnh sửa thông tin & ảnh (Admin)" ở bất kỳ thẻ nào (Tìm kiếm hoặc Modal Sơ đồ 2D)
+document.addEventListener("click", (e) => {
+  const editBtn = e.target.closest("[data-admin-edit-stt]");
+  if (!editBtn) return;
+  towerMap.closeModal();
+  recordEditor.openForSlot({
+    sheetName: editBtn.dataset.adminEditSheet || "",
+    floor: editBtn.dataset.adminEditFloor || "",
+    stt: editBtn.dataset.adminEditStt || ""
+  });
 });
 
 elements.tabButtons.forEach((btn) => {
@@ -171,7 +242,8 @@ elements.form.addEventListener("submit", async (e) => {
       showPhoto: appStore.shouldDisplayPhoto("search"),
       hideEmptyPhotoFrame: snap.hideEmptyPhotoFrame,
       showFeeVisit: snap.showFeeVisit,
-      showLocateBtn: snap.showMap2D
+      showLocateBtn: snap.showMap2D,
+      isAdmin: snap.isAdminLoggedIn
     });
     towerMap.setSearchHighlights(data.records || []);
   } catch (err) {

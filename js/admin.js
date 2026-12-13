@@ -6,8 +6,8 @@ import {
   adminVerify,
   clearAllCaches,
   setAdminReadContext
-} from "./api.js?v=4.3";
-import { escapeHtml } from "./ui.js?v=4.3";
+} from "./api.js?v=4.4";
+import { escapeHtml } from "./ui.js?v=4.4";
 
 const SESSION_TOKEN_KEY = "thapPhoDong_admin_token_v1";
 const DEFAULT_PHOTO_TPL = "TẦNG {TANG}/{CUA}/{KE}/{HOTEN} {HU2}";
@@ -52,6 +52,7 @@ export function createAdminController({
   addNewsBtn,
   saveNewsBtn,
   syncStatsEl,
+  exportXlsxBtn,
   logoutBtn,
   appStore,
   onSettingsUpdated
@@ -83,6 +84,7 @@ export function createAdminController({
       else sessionStorage.removeItem(SESSION_TOKEN_KEY);
     } catch (e) {}
     navAdminBtn.hidden = !token;
+    appStore.setAdminLoggedIn(Boolean(token));
     if (!token && previewHiddenChk) {
       previewHiddenChk.checked = false;
     }
@@ -182,6 +184,14 @@ export function createAdminController({
       : [];
     renderNewsEditor();
 
+    if (exportXlsxBtn) {
+      if (adm.exportXlsxUrl) {
+        exportXlsxBtn.href = adm.exportXlsxUrl;
+        exportXlsxBtn.hidden = false;
+      } else {
+        exportXlsxBtn.hidden = true;
+      }
+    }
     const photoCount = stats && typeof stats.photoCount === "number" ? stats.photoCount : 0;
     syncStatsEl.innerHTML = `
       <strong>Trạng thái chỉ mục ảnh Drive:</strong> hiện có <strong>${photoCount}</strong> ảnh đã lập chỉ mục.<br>
@@ -522,6 +532,7 @@ export function createAdminController({
 
   if (token) {
     navAdminBtn.hidden = false;
+    appStore.setAdminLoggedIn(true);
   }
 
   const urlParams = new URLSearchParams(window.location.search);
@@ -533,5 +544,17 @@ export function createAdminController({
     } catch (e) {}
   }
 
-  return { openAdminModal };
+  function handleSessionExpired(msg) {
+    saveToken("");
+    openAdminModal();
+    if (msg) {
+      loginMsgEl.innerHTML = `<div class="msg-error">${escapeHtml(msg)}</div>`;
+    }
+  }
+
+  return {
+    openAdminModal,
+    getToken: () => token,
+    handleSessionExpired
+  };
 }
