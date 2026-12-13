@@ -1,4 +1,4 @@
-import * as ConfigModule from "./config.js?v=4.2";
+import * as ConfigModule from "./config.js?v=4.3";
 
 const CFG = ConfigModule.CONFIG || {};
 const DEFAULT_NEWS = ConfigModule.FALLBACK_NEWS || ConfigModule.NEWS_ITEMS || [
@@ -9,7 +9,7 @@ const DEFAULT_NEWS = ConfigModule.FALLBACK_NEWS || ConfigModule.NEWS_ITEMS || [
   }
 ];
 
-function normalizeHiddenArray(arr) {
+function normalizeFloorArray(arr) {
   if (!Array.isArray(arr)) return [];
   const clean = [];
   arr.forEach((v) => {
@@ -29,6 +29,8 @@ export function createAppStateStore() {
   const state = {
     photoMode: "ALL",
     photoFolderReady: true,
+    skipPhotoFloors: ["6"],
+    hideEmptyPhotoFrame: false,
     showFeeVisit: true,
     showMap2D: true,
     hiddenFloors: [],
@@ -49,6 +51,7 @@ export function createAppStateStore() {
     return {
       ...state,
       hiddenFloors: [...state.hiddenFloors],
+      skipPhotoFloors: [...state.skipPhotoFloors],
       news: Array.isArray(state.news) ? [...state.news] : []
     };
   }
@@ -66,6 +69,7 @@ export function createAppStateStore() {
 
     assign("photoMode", srvSettings.photoMode);
     assign("photoFolderReady", srvSettings.photoFolderReady);
+    assign("hideEmptyPhotoFrame", srvSettings.hideEmptyPhotoFrame);
     assign("showFeeVisit", srvSettings.showFeeVisit);
     assign("showMap2D", srvSettings.showMap2D);
     assign("maxResults", srvSettings.maxResults);
@@ -74,9 +78,17 @@ export function createAppStateStore() {
     assign("siteSubtitle", srvSettings.siteSubtitle);
 
     if (Array.isArray(srvSettings.hiddenFloors)) {
-      const nextHidden = normalizeHiddenArray(srvSettings.hiddenFloors);
+      const nextHidden = normalizeFloorArray(srvSettings.hiddenFloors);
       if (nextHidden.join(",") !== state.hiddenFloors.join(",")) {
         state.hiddenFloors = nextHidden;
+        changed = true;
+      }
+    }
+
+    if (Array.isArray(srvSettings.skipPhotoFloors)) {
+      const nextSkip = normalizeFloorArray(srvSettings.skipPhotoFloors);
+      if (nextSkip.join(",") !== state.skipPhotoFloors.join(",")) {
+        state.skipPhotoFloors = nextSkip;
         changed = true;
       }
     }

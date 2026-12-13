@@ -6,8 +6,8 @@
   <title>Tháp Phổ Đồng - Tra Cứu & Sơ Đồ 2D</title>
   <meta property="og:title" content="Cổng Thông Tin, Tra Cứu & Sơ Đồ 2D Tháp Phổ Đồng">
   <meta property="og:description" content="Tra cứu nhanh vị trí Tầng - Cửa - Kệ - Số và xem sơ đồ Tháp trực tuyến.">
-  <link rel="stylesheet" href="css/style.css?v=4.2">
-  <link rel="stylesheet" href="css/tower.css?v=4.2">
+  <link rel="stylesheet" href="css/style.css?v=4.3">
+  <link rel="stylesheet" href="css/tower.css?v=4.3">
 </head>
 <body>
   <header class="site-header">
@@ -111,6 +111,7 @@
         <div id="adminPanelView" hidden>
           <div class="admin-tabs">
             <button type="button" class="admin-tab-btn active" data-admin-tab="general">Thông số</button>
+            <button type="button" class="admin-tab-btn" data-admin-tab="photo">Ảnh &amp; Đường dẫn</button>
             <button type="button" class="admin-tab-btn" data-admin-tab="news">Thông báo</button>
             <button type="button" class="admin-tab-btn" data-admin-tab="sync">Đồng bộ</button>
           </div>
@@ -120,15 +121,7 @@
           <!-- Subtab 1: Thông số hiển thị & bảo mật -->
           <div class="admin-pane active" data-admin-pane="general">
             <form id="adminSettingsForm">
-              <div class="admin-field">
-                <label for="admPhotoMode">Chế độ hiển thị ảnh chân dung (áp dụng toàn web)</label>
-                <select id="admPhotoMode" class="admin-select">
-                  <option value="ALL">Hiện tất cả (Tìm kiếm &amp; Sơ đồ 2D)</option>
-                  <option value="SEARCH_ONLY">Chỉ hiện khi Tìm kiếm (Ẩn trên Sơ đồ 2D)</option>
-                  <option value="OFF">Khóa ẩn toàn bộ ảnh</option>
-                </select>
-                <div class="hint" id="admPhotoFolderHint"></div>
-              </div>
+
 
               <div class="admin-toggle-row">
                 <div>
@@ -201,6 +194,71 @@
             </form>
           </div>
 
+          <!-- Subtab 2: Cài đặt Ảnh & Tự tạo cấu trúc đường dẫn -->
+          <div class="admin-pane" data-admin-pane="photo">
+            <form id="adminPhotoForm">
+              <div class="admin-field">
+                <label for="admPhotoMode">Chế độ hiển thị ảnh chân dung (áp dụng toàn web)</label>
+                <select id="admPhotoMode" class="admin-select">
+                  <option value="ALL">Hiện tất cả (Tìm kiếm &amp; Sơ đồ 2D)</option>
+                  <option value="SEARCH_ONLY">Chỉ hiện khi Tìm kiếm (Ẩn trên Sơ đồ 2D)</option>
+                  <option value="OFF">Khóa ẩn toàn bộ ảnh</option>
+                </select>
+                <div class="hint" id="admPhotoFolderHint"></div>
+              </div>
+
+              <div class="admin-toggle-row" style="margin-bottom:12px;border-bottom:1px solid #ece6dd;">
+                <div>
+                  <div class="admin-toggle-title">Ẩn khung ảnh khi hồ sơ chưa có ảnh</div>
+                  <div class="admin-toggle-desc">Tắt = giữ khung ảnh trống ("Chưa có ảnh"). Bật = tự thu gọn thẻ khi tầng/ô chưa có ảnh.</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="admHideEmptyPhoto">
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div class="admin-field">
+                <label for="admPhotoFolderId">Link hoặc ID thư mục ảnh gốc trên Google Drive</label>
+                <input type="text" id="admPhotoFolderId" placeholder="Để trống = dùng mặc định trong Mã.gs (hoặc dán link Drive)">
+                <div class="hint">Dán nguyên link thư mục Drive (https://drive.google.com/drive/folders/...) hệ thống sẽ tự tách ID.</div>
+              </div>
+
+              <div class="admin-field admin-floors-box">
+                <label style="margin:0 0 6px;">Tầng được phép map ảnh (bỏ tích để để ảnh trống)</label>
+                <div id="admPhotoFloorsGrid" class="admin-floors-grid"></div>
+                <div class="hint">Mặc định bỏ tích <strong>Tầng 6</strong> để không quét/không map thư mục ảnh Tầng 6.</div>
+              </div>
+
+              <div class="admin-field">
+                <div class="admin-floors-head">
+                  <label for="admPhotoTemplate" style="margin:0;">Tự tạo cấu trúc đường dẫn ảnh mặc định</label>
+                  <button type="button" class="mini-link-btn" id="btnResetPhotoTpl">Khôi phục mặc định</button>
+                </div>
+                <input type="text" id="admPhotoTemplate" placeholder="VD: TẦNG {TANG}/{CUA}/{KE}/{HOTEN} {HU2}">
+                <div class="token-chips" id="photoTokenChips">
+                  <button type="button" class="token-chip" data-insert-token="{TANG}">+ {TANG}</button>
+                  <button type="button" class="token-chip" data-insert-token="{CUA}">+ {CUA}</button>
+                  <button type="button" class="token-chip" data-insert-token="{KE}">+ {KE}</button>
+                  <button type="button" class="token-chip" data-insert-token="{HU}">+ {HU}</button>
+                  <button type="button" class="token-chip" data-insert-token="{HU2}">+ {HU2}</button>
+                  <button type="button" class="token-chip" data-insert-token="{HOTEN}">+ {HOTEN}</button>
+                  <button type="button" class="token-chip" data-insert-token="{STT}">+ {STT}</button>
+                  <button type="button" class="token-chip" data-insert-token="{SHEET}">+ {SHEET}</button>
+                </div>
+                <div class="path-preview-box" id="photoPathPreview"></div>
+              </div>
+
+              <div class="admin-field">
+                <label for="admFloorPhotoRules">Cấu trúc riêng cho từng tầng <span class="opt-tag">(Không bắt buộc)</span></label>
+                <textarea id="admFloorPhotoRules" rows="2" placeholder="Mỗi dòng 1 tầng, VD:&#10;6 = TẦNG 6/DÃI {KE}/{HU}"></textarea>
+                <div class="hint">Để trống nếu dùng chung cấu trúc mặc định ở trên cho các tầng đã bật map ảnh.</div>
+              </div>
+
+              <button type="submit" class="btn-primary" id="btnSavePhotoSettings">💾 Lưu cấu hình ảnh &amp; đường dẫn</button>
+            </form>
+          </div>
+
           <!-- Subtab 2: Quản lý bài Thông báo -->
           <div class="admin-pane" data-admin-pane="news">
             <div class="hint" style="margin-bottom:10px;">
@@ -232,6 +290,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=4.2"></script>
+  <script type="module" src="js/main.js?v=4.3"></script>
 </body>
 </html>

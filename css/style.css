@@ -682,3 +682,36 @@ select.admin-select:focus {
   margin-bottom: 12px;
   border-bottom: 1px solid #ece6dd;
 }
+
+/* === BỘ TỰ TẠO CẤU TRÚC ĐƯỜNG DẪN ẢNH === */
+.token-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+.token-chip {
+  border: 1px solid #d4c4b4;
+  background: #faf6f0;
+  color: #5d2e17;
+  border-radius: 6px;
+  padding: 4px 7px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.token-chip:hover {
+  background: #f1e3d2;
+  border-color: #8b5a2b;
+}
+.path-preview-box {
+  margin-top: 7px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #f4f7fa;
+  border: 1px dashed #b9cde2;
+  color: #1e3a5f;
+  font-size: 12px;
+  line-height: 1.45;
+  word-break: break-word;
+}

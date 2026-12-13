@@ -6,10 +6,11 @@ import {
   adminVerify,
   clearAllCaches,
   setAdminReadContext
-} from "./api.js?v=4.2";
-import { escapeHtml } from "./ui.js?v=4.2";
+} from "./api.js?v=4.3";
+import { escapeHtml } from "./ui.js?v=4.3";
 
 const SESSION_TOKEN_KEY = "thapPhoDong_admin_token_v1";
+const DEFAULT_PHOTO_TPL = "TẦNG {TANG}/{CUA}/{KE}/{HOTEN} {HU2}";
 
 export function createAdminController({
   titleTriggerEl,
@@ -24,8 +25,18 @@ export function createAdminController({
   loginMsgEl,
   statusMsgEl,
   settingsForm,
+  photoForm,
   photoModeSelect,
   photoFolderHint,
+  hideEmptyPhotoChk,
+  photoFolderIdInput,
+  photoFloorsGridEl,
+  photoTemplateInput,
+  resetPhotoTplBtn,
+  photoTokenChipsEl,
+  photoPathPreviewEl,
+  floorPhotoRulesInput,
+  savePhotoBtn,
   showFeeVisitChk,
   showMap2DChk,
   totalFloorsInput,
@@ -48,6 +59,8 @@ export function createAdminController({
   let token = "";
   let draftNews = [];
   let draftHiddenSet = new Set();
+  let draftSkipPhotoSet = new Set(["6"]);
+  let lastAdminSettings = null;
   let tapCount = 0;
   let tapTimer = null;
 
@@ -96,34 +109,69 @@ export function createAdminController({
 
   function renderFloorsCheckboxes(totalFloors) {
     const total = Math.max(1, Math.min(12, Number(totalFloors) || 6));
-    const html = [];
+    const visHtml = [];
+    const photoHtml = [];
     for (let f = 1; f <= total; f++) {
       const fStr = String(f);
       const isHidden = draftHiddenSet.has(fStr);
-      html.push(`
+      visHtml.push(`
         <label class="floor-chk-pill${isHidden ? " is-hidden" : ""}">
           <input type="checkbox" data-floor-vis="${fStr}" ${isHidden ? "" : "checked"}>
           <span>Tầng ${fStr}${isHidden ? " (Ẩn)" : ""}</span>
         </label>
       `);
+
+      const isSkipPhoto = draftSkipPhotoSet.has(fStr);
+      photoHtml.push(`
+        <label class="floor-chk-pill${isSkipPhoto ? " is-hidden" : ""}">
+          <input type="checkbox" data-floor-photo="${fStr}" ${isSkipPhoto ? "" : "checked"}>
+          <span>Tầng ${fStr}${isSkipPhoto ? " (Trống)" : ""}</span>
+        </label>
+      `);
     }
-    floorsGridEl.innerHTML = html.join("");
+    floorsGridEl.innerHTML = visHtml.join("");
+    photoFloorsGridEl.innerHTML = photoHtml.join("");
   }
 
-  function populateForm(settings, news, stats) {
-    photoModeSelect.value = settings.photoMode || "ALL";
-    photoFolderHint.textContent = settings.photoFolderReady
-      ? "Thư mục ảnh Google Drive đã kết nối sẵn sàng."
-      : "Chưa điền PHOTO_FOLDER_ID trong Mã.gs nên ảnh đang tạm khóa OFF.";
-    showFeeVisitChk.checked = Boolean(settings.showFeeVisit);
-    showMap2DChk.checked = Boolean(settings.showMap2D);
-    totalFloorsInput.value = settings.totalFloors || 6;
-    maxResultsInput.value = settings.maxResults || 15;
-    siteTitleInput.value = settings.siteTitle || "";
-    siteSubtitleInput.value = settings.siteSubtitle || "";
+  function updatePathPreview() {
+    const tpl = (photoTemplateInput.value || "").trim() || DEFAULT_PHOTO_TPL;
+    const sample = tpl
+      .replace(/\{TANG\}/gi, "5")
+      .replace(/\{SHEET\}/gi, "TANG 5")
+      .replace(/\{CUA\}/gi, "I")
+      .replace(/\{KE\}/gi, "A")
+      .replace(/\{HU2\}/gi, "03")
+      .replace(/\{HU\}/gi, "3")
+      .replace(/\{HOTEN\}/gi, "NGUYỄN THỊ CHÍNH")
+      .replace(/\{STT\}/gi, "I.A3");
+    photoPathPreviewEl.innerHTML = `<strong>Xem trước (Tầng 5, ô I.A3):</strong><br>${escapeHtml(sample)}.jpg`;
+  }
 
-    draftHiddenSet = new Set((settings.hiddenFloors || []).map((x) => String(x)));
-    renderFloorsCheckboxes(settings.totalFloors || 6);
+  function populateForm(settings, adminSettings, news, stats) {
+    const adm = adminSettings || settings || {};
+    lastAdminSettings = { ...adm };
+
+    showFeeVisitChk.checked = Boolean(adm.showFeeVisit);
+    showMap2DChk.checked = Boolean(adm.showMap2D);
+    totalFloorsInput.value = adm.totalFloors || 6;
+    maxResultsInput.value = adm.maxResults || 15;
+    siteTitleInput.value = adm.siteTitle || "";
+    siteSubtitleInput.value = adm.siteSubtitle || "";
+
+    // Tab Ảnh & Đường dẫn
+    photoModeSelect.value = adm.photoMode || "ALL";
+    photoFolderHint.textContent = adm.photoFolderReady
+      ? "Thư mục ảnh Google Drive đã kết nối sẵn sàng."
+      : "Chưa có ID thư mục ảnh Drive hợp lệ nên ảnh đang tạm khóa OFF.";
+    hideEmptyPhotoChk.checked = Boolean(adm.hideEmptyPhotoFrame);
+    photoFolderIdInput.value = adm.photoFolderId || "";
+    photoTemplateInput.value = adm.photoPathTemplate || DEFAULT_PHOTO_TPL;
+    floorPhotoRulesInput.value = adm.floorPhotoRulesRaw || "";
+
+    draftHiddenSet = new Set((adm.hiddenFloors || []).map((x) => String(x)));
+    draftSkipPhotoSet = new Set((adm.skipPhotoFloors || []).map((x) => String(x)));
+    renderFloorsCheckboxes(adm.totalFloors || 6);
+    updatePathPreview();
 
     draftNews = Array.isArray(news)
       ? news.map((n) => ({
@@ -137,7 +185,7 @@ export function createAdminController({
     const photoCount = stats && typeof stats.photoCount === "number" ? stats.photoCount : 0;
     syncStatsEl.innerHTML = `
       <strong>Trạng thái chỉ mục ảnh Drive:</strong> hiện có <strong>${photoCount}</strong> ảnh đã lập chỉ mục.<br>
-      Nhấn các nút bên dưới để chạy đồng bộ trực tiếp từ điện thoại/máy tính mà không cần mở trình soạn thảo Apps Script.
+      Lưu ý: Sau khi đổi <em>Thư mục ảnh gốc</em> hoặc bật/tắt <em>Tầng map ảnh</em>, hãy bấm <strong>Quét lại chỉ mục ảnh Drive ngay</strong> bên dưới.
     `;
   }
 
@@ -176,6 +224,70 @@ export function createAdminController({
     return items;
   }
 
+  function buildFullSettingsPayload() {
+    const totalFloors = Math.max(1, Math.min(12, Number(totalFloorsInput.value) || 6));
+    const hiddenFloors = Array.from(draftHiddenSet)
+      .filter((f) => Number(f) >= 1 && Number(f) <= totalFloors)
+      .sort((a, b) => Number(a) - Number(b));
+    const skipPhotoFloors = Array.from(draftSkipPhotoSet)
+      .filter((f) => Number(f) >= 1 && Number(f) <= totalFloors)
+      .sort((a, b) => Number(a) - Number(b));
+
+    return {
+      photoMode: photoModeSelect.value,
+      photoFolderId: photoFolderIdInput.value.trim(),
+      photoPathTemplate: photoTemplateInput.value.trim() || DEFAULT_PHOTO_TPL,
+      floorPhotoRulesRaw: floorPhotoRulesInput.value.trim(),
+      skipPhotoFloors,
+      hideEmptyPhotoFrame: hideEmptyPhotoChk.checked,
+      showFeeVisit: showFeeVisitChk.checked,
+      showMap2D: showMap2DChk.checked,
+      hiddenFloors,
+      totalFloors,
+      maxResults: Number(maxResultsInput.value) || 15,
+      siteTitle: siteTitleInput.value.trim(),
+      siteSubtitle: siteSubtitleInput.value.trim()
+    };
+  }
+
+  async function saveSettingsBundle(btnEl, defaultLabel, newsOverride) {
+    btnEl.disabled = true;
+    btnEl.textContent = "Đang lưu lên Google Sheets...";
+    showStatus("");
+
+    try {
+      const payload = {
+        token,
+        settings: buildFullSettingsPayload()
+      };
+      if (newsOverride !== undefined) payload.news = newsOverride;
+
+      const res = await adminSaveSettings(payload);
+      if (res && res.unauthorized) {
+        saveToken("");
+        openAdminModal();
+        loginMsgEl.innerHTML = `<div class="msg-error">${escapeHtml(res.msg)}</div>`;
+        return;
+      }
+      if (!res || !res.ok) {
+        showStatus((res && res.msg) || "Không lưu được cài đặt.", true);
+        return;
+      }
+
+      clearAllCaches();
+      appStore.applyServerSettings(res.settings);
+      if (Array.isArray(res.news)) appStore.applyServerNews(res.news);
+      populateForm(res.settings, res.adminSettings, res.news, res.stats);
+      if (onSettingsUpdated) onSettingsUpdated(res.settings);
+      showStatus(res.msg || "Đã lưu cài đặt thành công!");
+    } catch (err) {
+      showStatus("Lỗi kết nối khi lưu cài đặt.", true);
+    } finally {
+      btnEl.disabled = false;
+      btnEl.textContent = defaultLabel;
+    }
+  }
+
   async function openAdminModal() {
     loginMsgEl.innerHTML = "";
     showStatus("");
@@ -191,7 +303,7 @@ export function createAdminController({
           showStatus("");
           appStore.applyServerSettings(res.settings);
           appStore.applyServerNews(res.news);
-          populateForm(res.settings, res.news, res.stats);
+          populateForm(res.settings, res.adminSettings, res.news, res.stats);
           return;
         }
       } catch (e) {}
@@ -208,13 +320,22 @@ export function createAdminController({
     modalEl.hidden = true;
   }
 
-  // Sự kiện lưới chọn Ẩn/Hiện từng tầng
+  // Sự kiện lưới chọn Ẩn/Hiện từng tầng & Bỏ qua ảnh theo tầng
   floorsGridEl.addEventListener("change", (e) => {
     const chk = e.target.closest("[data-floor-vis]");
     if (!chk) return;
     const fStr = chk.dataset.floorVis;
     if (chk.checked) draftHiddenSet.delete(fStr);
     else draftHiddenSet.add(fStr);
+    renderFloorsCheckboxes(totalFloorsInput.value);
+  });
+
+  photoFloorsGridEl.addEventListener("change", (e) => {
+    const chk = e.target.closest("[data-floor-photo]");
+    if (!chk) return;
+    const fStr = chk.dataset.floorPhoto;
+    if (chk.checked) draftSkipPhotoSet.delete(fStr);
+    else draftSkipPhotoSet.add(fStr);
     renderFloorsCheckboxes(totalFloorsInput.value);
   });
 
@@ -236,6 +357,29 @@ export function createAdminController({
 
   previewHiddenChk.addEventListener("change", () => {
     syncAdminPreviewContext();
+  });
+
+  // Bộ chèn nhanh thẻ biến vào cấu trúc đường dẫn ảnh
+  photoTemplateInput.addEventListener("input", updatePathPreview);
+
+  resetPhotoTplBtn.addEventListener("click", () => {
+    photoTemplateInput.value = DEFAULT_PHOTO_TPL;
+    updatePathPreview();
+  });
+
+  photoTokenChipsEl.addEventListener("click", (e) => {
+    const chip = e.target.closest("[data-insert-token]");
+    if (!chip) return;
+    const tok = chip.dataset.insertToken;
+    const start = photoTemplateInput.selectionStart ?? photoTemplateInput.value.length;
+    const end = photoTemplateInput.selectionEnd ?? photoTemplateInput.value.length;
+    const before = photoTemplateInput.value.slice(0, start);
+    const after = photoTemplateInput.value.slice(end);
+    photoTemplateInput.value = before + tok + after;
+    photoTemplateInput.focus();
+    const pos = start + tok.length;
+    try { photoTemplateInput.setSelectionRange(pos, pos); } catch (err) {}
+    updatePathPreview();
   });
 
   titleTriggerEl.addEventListener("click", () => {
@@ -290,7 +434,7 @@ export function createAdminController({
       panelView.hidden = false;
       appStore.applyServerSettings(res.settings);
       appStore.applyServerNews(res.news);
-      populateForm(res.settings, res.news, res.stats);
+      populateForm(res.settings, res.adminSettings, res.news, res.stats);
       showStatus("Đăng nhập quản trị thành công.");
     } catch (err) {
       loginMsgEl.innerHTML = `<div class="msg-error">Không thể kết nối máy chủ xác thực. Vui lòng thử lại.</div>`;
@@ -300,52 +444,14 @@ export function createAdminController({
     }
   });
 
-  settingsForm.addEventListener("submit", async (e) => {
+  settingsForm.addEventListener("submit", (e) => {
     e.preventDefault();
-    saveSettingsBtn.disabled = true;
-    saveSettingsBtn.textContent = "Đang lưu lên Google Sheets...";
-    showStatus("");
+    saveSettingsBundle(saveSettingsBtn, "💾 Lưu thay đổi lên Google Sheets");
+  });
 
-    const totalFloors = Math.max(1, Math.min(12, Number(totalFloorsInput.value) || 6));
-    const hiddenFloors = Array.from(draftHiddenSet)
-      .filter((f) => Number(f) >= 1 && Number(f) <= totalFloors)
-      .sort((a, b) => Number(a) - Number(b));
-
-    const payloadSettings = {
-      photoMode: photoModeSelect.value,
-      showFeeVisit: showFeeVisitChk.checked,
-      showMap2D: showMap2DChk.checked,
-      hiddenFloors,
-      totalFloors,
-      maxResults: Number(maxResultsInput.value) || 15,
-      siteTitle: siteTitleInput.value.trim(),
-      siteSubtitle: siteSubtitleInput.value.trim()
-    };
-
-    try {
-      const res = await adminSaveSettings({ token, settings: payloadSettings });
-      if (res && res.unauthorized) {
-        saveToken("");
-        openAdminModal();
-        loginMsgEl.innerHTML = `<div class="msg-error">${escapeHtml(res.msg)}</div>`;
-        return;
-      }
-      if (!res || !res.ok) {
-        showStatus((res && res.msg) || "Không lưu được cài đặt.", true);
-        return;
-      }
-
-      clearAllCaches();
-      appStore.applyServerSettings(res.settings);
-      populateForm(res.settings, res.news, res.stats);
-      if (onSettingsUpdated) onSettingsUpdated(res.settings);
-      showStatus(res.msg || "Đã lưu cài đặt thành công!");
-    } catch (err) {
-      showStatus("Lỗi kết nối khi lưu cài đặt.", true);
-    } finally {
-      saveSettingsBtn.disabled = false;
-      saveSettingsBtn.textContent = "💾 Lưu thay đổi lên Google Sheets";
-    }
+  photoForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    saveSettingsBundle(savePhotoBtn, "💾 Lưu cấu hình ảnh & đường dẫn");
   });
 
   addNewsBtn.addEventListener("click", () => {
@@ -365,38 +471,9 @@ export function createAdminController({
     }
   });
 
-  saveNewsBtn.addEventListener("click", async () => {
+  saveNewsBtn.addEventListener("click", () => {
     const updatedNews = readDraftNewsFromDom();
-    saveNewsBtn.disabled = true;
-    saveNewsBtn.textContent = "Đang lưu...";
-    showStatus("");
-
-    try {
-      const res = await adminSaveSettings({
-        token,
-        settings: appStore.getSnapshot(),
-        news: updatedNews
-      });
-      if (res && res.unauthorized) {
-        saveToken("");
-        openAdminModal();
-        loginMsgEl.innerHTML = `<div class="msg-error">${escapeHtml(res.msg)}</div>`;
-        return;
-      }
-      if (!res || !res.ok) {
-        showStatus((res && res.msg) || "Không lưu được thông báo.", true);
-        return;
-      }
-
-      appStore.applyServerNews(res.news);
-      populateForm(res.settings, res.news, res.stats);
-      showStatus("Đã cập nhật mục Thông báo thành công!");
-    } catch (err) {
-      showStatus("Lỗi kết nối khi lưu thông báo.", true);
-    } finally {
-      saveNewsBtn.disabled = false;
-      saveNewsBtn.textContent = "💾 Lưu thông báo";
-    }
+    saveSettingsBundle(saveNewsBtn, "💾 Lưu thông báo", updatedNews);
   });
 
   modalEl.querySelectorAll("[data-sync-target]").forEach((btn) => {
@@ -422,7 +499,7 @@ export function createAdminController({
 
         clearAllCaches();
         if (res.stats) {
-          populateForm(appStore.getSnapshot(), appStore.getSnapshot().news, res.stats);
+          populateForm(appStore.getSnapshot(), lastAdminSettings, appStore.getSnapshot().news, res.stats);
         }
         showStatus(res.msg || "Đồng bộ thành công!");
       } catch (err) {

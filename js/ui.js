@@ -1,6 +1,6 @@
-import * as ConfigModule from "./config.js?v=4.2";
-import { fetchSlotPhoto } from "./api.js?v=4.2";
-import { parseLocation } from "./locationParser.js?v=4.2";
+import * as ConfigModule from "./config.js?v=4.3";
+import { fetchSlotPhoto } from "./api.js?v=4.3";
+import { parseLocation } from "./locationParser.js?v=4.3";
 
 const CFG = ConfigModule.CONFIG || {};
 
@@ -61,8 +61,15 @@ function renderBuddhaIcon() {
 
 export function renderUrnCard(
   item,
-  { showLocateBtn = true, showPhoto = false, showFeeVisit = true, source = "search" } = {}
+  {
+    showLocateBtn = true,
+    showPhoto = false,
+    hideEmptyPhotoFrame = false,
+    showFeeVisit = true,
+    source = "search"
+  } = {}
 ) {
+  const effectiveShowPhoto = showPhoto && !(hideEmptyPhotoFrame && item.hasPhoto === false);
   const loc = parseLocation(item.khuVuc, item.stt);
   const cardType = getCardType(item);
   const ageInfo = getAgeDisplay(item.tuoi);
@@ -92,7 +99,7 @@ export function renderUrnCard(
     : "";
 
   let photoColHtml = "";
-  if (showPhoto) {
+  if (effectiveShowPhoto) {
     const innerPhoto = item.hasPhoto === false
       ? `<div class="urn-photo-placeholder">${NO_PHOTO_SVG}<span>Chưa có ảnh</span></div>`
       : `<div class="urn-photo-loading"
@@ -114,7 +121,7 @@ export function renderUrnCard(
   }
 
   return `
-    <article class="urn-card${showPhoto ? "" : " no-photo"}"
+    <article class="urn-card${effectiveShowPhoto ? "" : " no-photo"}"
       data-tang="${escapeHtml(loc.tang)}"
       data-cua="${escapeHtml(loc.cua)}"
       data-ke="${escapeHtml(loc.ke)}"
@@ -214,7 +221,7 @@ export function renderError(container, message) {
 export function renderResults(
   container,
   data,
-  { showPhoto = false, showFeeVisit = true, showLocateBtn = true } = {}
+  { showPhoto = false, hideEmptyPhotoFrame = false, showFeeVisit = true, showLocateBtn = true } = {}
 ) {
   let html = `<div class="result-count">Tìm thấy ${data.totalFound} hồ sơ phù hợp:</div>`;
 
@@ -232,6 +239,7 @@ export function renderResults(
       renderUrnCard(item, {
         showLocateBtn,
         showPhoto,
+        hideEmptyPhotoFrame,
         showFeeVisit,
         source: "search"
       })

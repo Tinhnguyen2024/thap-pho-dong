@@ -1,8 +1,8 @@
-import { fetchServerConfig, searchRecords } from "./api.js?v=4.2";
-import { createAppStateStore } from "./settings.js?v=4.2";
-import { renderError, renderNews, renderResults } from "./ui.js?v=4.2";
-import { createTowerMapController } from "./towerMap.js?v=4.2";
-import { createAdminController } from "./admin.js?v=4.2";
+import { fetchServerConfig, searchRecords } from "./api.js?v=4.3";
+import { createAppStateStore } from "./settings.js?v=4.3";
+import { renderError, renderNews, renderResults } from "./ui.js?v=4.3";
+import { createTowerMapController } from "./towerMap.js?v=4.3";
+import { createAdminController } from "./admin.js?v=4.3";
 
 const elements = {
   siteTitle: document.getElementById("siteTitle"),
@@ -39,7 +39,6 @@ function applyAppUi(snap) {
   renderNews(elements.newsArea, snap.news);
 
   if (lastSearchData) {
-    // Lọc bỏ kết quả thuộc tầng vừa bị ẩn (nếu không bật chế độ Admin xem trước)
     const filteredRecords = (lastSearchData.records || []).filter((rec) => {
       const m = String(rec.khuVuc || "").match(/\d+/);
       return !m || appStore.isFloorVisible(parseInt(m[0], 10));
@@ -52,6 +51,7 @@ function applyAppUi(snap) {
         { ...lastSearchData, records: filteredRecords, totalFound: filteredRecords.length },
         {
           showPhoto: appStore.shouldDisplayPhoto("search"),
+          hideEmptyPhotoFrame: snap.hideEmptyPhotoFrame,
           showFeeVisit: snap.showFeeVisit,
           showLocateBtn: snap.showMap2D
         }
@@ -98,8 +98,18 @@ createAdminController({
   loginMsgEl: document.getElementById("adminLoginMsg"),
   statusMsgEl: document.getElementById("adminStatusMsg"),
   settingsForm: document.getElementById("adminSettingsForm"),
+  photoForm: document.getElementById("adminPhotoForm"),
   photoModeSelect: document.getElementById("admPhotoMode"),
   photoFolderHint: document.getElementById("admPhotoFolderHint"),
+  hideEmptyPhotoChk: document.getElementById("admHideEmptyPhoto"),
+  photoFolderIdInput: document.getElementById("admPhotoFolderId"),
+  photoFloorsGridEl: document.getElementById("admPhotoFloorsGrid"),
+  photoTemplateInput: document.getElementById("admPhotoTemplate"),
+  resetPhotoTplBtn: document.getElementById("btnResetPhotoTpl"),
+  photoTokenChipsEl: document.getElementById("photoTokenChips"),
+  photoPathPreviewEl: document.getElementById("photoPathPreview"),
+  floorPhotoRulesInput: document.getElementById("admFloorPhotoRules"),
+  savePhotoBtn: document.getElementById("btnSavePhotoSettings"),
   showFeeVisitChk: document.getElementById("admShowFeeVisit"),
   showMap2DChk: document.getElementById("admShowMap2D"),
   totalFloorsInput: document.getElementById("admTotalFloors"),
@@ -159,6 +169,7 @@ elements.form.addEventListener("submit", async (e) => {
     const snap = appStore.getSnapshot();
     renderResults(elements.resultArea, data, {
       showPhoto: appStore.shouldDisplayPhoto("search"),
+      hideEmptyPhotoFrame: snap.hideEmptyPhotoFrame,
       showFeeVisit: snap.showFeeVisit,
       showLocateBtn: snap.showMap2D
     });
