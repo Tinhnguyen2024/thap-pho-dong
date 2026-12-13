@@ -1,8 +1,8 @@
-import { fetchServerConfig, searchRecords } from "./api.js?v=4.1";
-import { createAppStateStore } from "./settings.js?v=4.1";
-import { renderError, renderNews, renderResults } from "./ui.js?v=4.1";
-import { createTowerMapController } from "./towerMap.js?v=4.1";
-import { createAdminController } from "./admin.js?v=4.1";
+import { fetchServerConfig, searchRecords } from "./api.js?v=4.2";
+import { createAppStateStore } from "./settings.js?v=4.2";
+import { renderError, renderNews, renderResults } from "./ui.js?v=4.2";
+import { createTowerMapController } from "./towerMap.js?v=4.2";
+import { createAdminController } from "./admin.js?v=4.2";
 
 const elements = {
   siteTitle: document.getElementById("siteTitle"),
@@ -23,7 +23,6 @@ const elements = {
 
 let lastSearchData = null;
 
-// 1. Khởi tạo kho cấu hình tập trung (đồng bộ từ Google Sheets)
 const appStore = createAppStateStore();
 
 function applyAppUi(snap) {
@@ -40,18 +39,30 @@ function applyAppUi(snap) {
   renderNews(elements.newsArea, snap.news);
 
   if (lastSearchData) {
-    renderResults(elements.resultArea, lastSearchData, {
-      showPhoto: appStore.shouldDisplayPhoto("search"),
-      showFeeVisit: snap.showFeeVisit,
-      showLocateBtn: snap.showMap2D
+    // Lọc bỏ kết quả thuộc tầng vừa bị ẩn (nếu không bật chế độ Admin xem trước)
+    const filteredRecords = (lastSearchData.records || []).filter((rec) => {
+      const m = String(rec.khuVuc || "").match(/\d+/);
+      return !m || appStore.isFloorVisible(parseInt(m[0], 10));
     });
+    if (filteredRecords.length === 0) {
+      elements.resultArea.innerHTML = "";
+    } else {
+      renderResults(
+        elements.resultArea,
+        { ...lastSearchData, records: filteredRecords, totalFound: filteredRecords.length },
+        {
+          showPhoto: appStore.shouldDisplayPhoto("search"),
+          showFeeVisit: snap.showFeeVisit,
+          showLocateBtn: snap.showMap2D
+        }
+      );
+    }
   }
 }
 
 appStore.subscribe(applyAppUi);
 applyAppUi(appStore.getSnapshot());
 
-// Tải cấu hình & thông báo thực tế từ Google Sheets ngay khi mở trang
 fetchServerConfig()
   .then((res) => {
     if (res && res.ok) {
@@ -62,7 +73,6 @@ fetchServerConfig()
   })
   .catch(() => {});
 
-// 2. Khởi tạo module Sơ đồ Tháp 2D
 const towerMap = createTowerMapController({
   breadcrumbEl: document.getElementById("mapBreadcrumb"),
   toolbarActionsEl: document.getElementById("mapToolbarActions"),
@@ -75,7 +85,6 @@ const towerMap = createTowerMapController({
   appStore
 });
 
-// 3. Khởi tạo module Quản trị ẩn (Phương án 1)
 createAdminController({
   titleTriggerEl: elements.siteTitle,
   navAdminBtn: document.getElementById("btnOpenAdminPanel"),
@@ -95,6 +104,10 @@ createAdminController({
   showMap2DChk: document.getElementById("admShowMap2D"),
   totalFloorsInput: document.getElementById("admTotalFloors"),
   maxResultsInput: document.getElementById("admMaxResults"),
+  floorsGridEl: document.getElementById("admFloorsGrid"),
+  showAllFloorsBtn: document.getElementById("btnShowAllFloors"),
+  hideAllFloorsBtn: document.getElementById("btnHideAllFloors"),
+  previewHiddenChk: document.getElementById("admPreviewHidden"),
   siteTitleInput: document.getElementById("admSiteTitle"),
   siteSubtitleInput: document.getElementById("admSiteSubtitle"),
   saveSettingsBtn: document.getElementById("btnSaveAdminSettings"),
@@ -109,7 +122,6 @@ createAdminController({
   }
 });
 
-// 4. Chuyển đổi Tab chính
 elements.tabButtons.forEach((btn) => {
   btn.addEventListener("click", () => {
     const targetId = btn.dataset.tab;
@@ -118,7 +130,6 @@ elements.tabButtons.forEach((btn) => {
   });
 });
 
-// 5. Xử lý tìm kiếm bên cột trái & đồng bộ đánh dấu lên Sơ đồ 2D
 elements.form.addEventListener("submit", async (e) => {
   e.preventDefault();
 
@@ -163,7 +174,6 @@ elements.form.addEventListener("submit", async (e) => {
   }
 });
 
-// 6. Bấm "Xem vị trí trên sơ đồ 2D" ở thẻ kết quả
 elements.resultArea.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-locate-floor]");
   if (!btn) return;

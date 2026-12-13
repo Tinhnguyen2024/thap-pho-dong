@@ -611,3 +611,74 @@ select.admin-select:focus {
 .news-date { font-size: 12px; color: var(--primary); font-weight: 600; margin-bottom: 6px; }
 .news-title { margin: 0 0 8px; font-size: 17px; }
 .news-body { margin: 0; font-size: 14px; line-height: 1.6; color: #4a3f38; white-space: pre-line; }
+
+/* === PHÂN QUYỀN ẨN/HIỆN TỪNG TẦNG TRONG QUẢN TRỊ === */
+.admin-floors-box {
+  background: #faf6f0;
+  border: 1px solid #e3d7c8;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.admin-floors-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.admin-floors-quick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #a59282;
+}
+.mini-link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.mini-link-btn:hover { text-decoration: underline; }
+
+.admin-floors-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin-bottom: 6px;
+}
+.floor-chk-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid #d5c7b8;
+  background: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  color: #2d241e;
+  cursor: pointer;
+  user-select: none;
+}
+.floor-chk-pill input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--primary);
+  margin: 0;
+  cursor: pointer;
+}
+.floor-chk-pill.is-hidden {
+  background: #fff5f5;
+  border-color: #f3bcbc;
+  color: #9b2c2c;
+}
+.admin-preview-row {
+  margin-bottom: 12px;
+  border-bottom: 1px solid #ece6dd;
+}

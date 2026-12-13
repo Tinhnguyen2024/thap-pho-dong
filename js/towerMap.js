@@ -1,7 +1,7 @@
-import * as ConfigModule from "./config.js?v=4.1";
-import { clearAllCaches, fetchFloorMap, fetchSlotDetail } from "./api.js?v=4.1";
-import { COLOR_MAP, normalizeSlotKey, parseLocation } from "./locationParser.js?v=4.1";
-import { escapeHtml, hydrateCardPhotos, renderEmptySlotCard, renderUrnCard } from "./ui.js?v=4.1";
+import * as ConfigModule from "./config.js?v=4.2";
+import { clearAllCaches, fetchFloorMap, fetchSlotDetail } from "./api.js?v=4.2";
+import { COLOR_MAP, normalizeSlotKey, parseLocation } from "./locationParser.js?v=4.2";
+import { escapeHtml, hydrateCardPhotos, renderEmptySlotCard, renderUrnCard } from "./ui.js?v=4.2";
 
 const ALL_ZONES = ConfigModule.ALL_ZONES || ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
 const DEFAULT_SHELVES = ConfigModule.DEFAULT_SHELVES || [
@@ -72,6 +72,10 @@ export function createTowerMapController({
 
   function renderCurrentModalCard() {
     if (modalEl.hidden || !state.lastModalData) return;
+    if (state.floor && !appStore.isFloorVisible(state.floor)) {
+      closeModal();
+      return;
+    }
     const data = state.lastModalData;
     const snap = appStore.getSnapshot();
     if (data.isEmpty) {
@@ -91,6 +95,14 @@ export function createTowerMapController({
   }
 
   appStore.subscribe(() => {
+    if (state.view !== "TOWER" && state.floor && !appStore.isFloorVisible(state.floor)) {
+      closeModal();
+      state.view = "TOWER";
+      state.floor = null;
+      state.zone = null;
+      renderTowerView();
+      return;
+    }
     if (state.view === "TOWER") renderTowerView();
     renderCurrentModalCard();
   });
@@ -141,9 +153,14 @@ export function createTowerMapController({
     const crumbs = [];
 
     if (state.view === "TOWER") {
-      crumbs.push(`<span class="crumb-current">🏯 ${escapeHtml(snap.siteTitle)} (${totalFloors} Tầng)</span>`);
+      const visibleCount = Array.from({ length: totalFloors }, (_, idx) => idx + 1)
+        .filter((f) => appStore.isFloorVisible(f)).length;
+      const floorLabel = visibleCount === totalFloors
+        ? `${totalFloors} Tầng`
+        : `${visibleCount}/${totalFloors} Tầng`;
+      crumbs.push(`<span class="crumb-current">🏯 ${escapeHtml(snap.siteTitle)} (${floorLabel})</span>`);
     } else if (state.view === "FLOOR") {
-      crumbs.push(`<button type="button" class="crumb-btn" data-nav="TOWER">⬅ Tháp ${totalFloors} tầng</button>`);
+      crumbs.push(`<button type="button" class="crumb-btn" data-nav="TOWER">⬅ Tháp</button>`);
       crumbs.push(`<span class="crumb-sep">›</span>`);
       crumbs.push(`<span class="crumb-current">${escapeHtml(state.sheetName || ("Tầng " + state.floor))}</span>`);
     } else if (state.view === "DOOR") {
@@ -174,29 +191,44 @@ export function createTowerMapController({
     const totalFloors = getTotalFloors();
     const snap = appStore.getSnapshot();
 
-    const tiersHtml = [];
+    const visibleFloors = [];
     for (let f = totalFloors; f >= 1; f--) {
-      const step = totalFloors > 1 ? (32 / (totalFloors - 1)) : 0;
-      const widthPct = Math.round(64 + (totalFloors - f) * step);
-      const hiCount = state.highlightFloors.get(String(f)) || 0;
-      const hiBadge = hiCount > 0
-        ? `<div class="tier-badge-hi">★ ${hiCount} hồ sơ tìm thấy</div>`
-        : `<div class="tier-sub">11 Cửa (I – XI) • Nhấn để xem</div>`;
+      if (appStore.isFloorVisible(f)) visibleFloors.push(f);
+    }
 
-      tiersHtml.push(`
-        <button type="button" class="pagoda-tier-btn" style="--tier-w:${widthPct}%;" data-open-floor="${f}">
+    if (visibleFloors.length === 0) {
+      stageEl.innerHTML = `<div class="stage-loading">Tất cả các tầng hiện đang được quản trị viên tạm ẩn.</div>`;
+      return;
+    }
+
+    const tiersHtml = visibleFloors.map((f, idx) => {
+      const step = visibleFloors.length > 1 ? (32 / (visibleFloors.length - 1)) : 0;
+      const widthPct = Math.round(64 + idx * step);
+      const hiCount = state.highlightFloors.get(String(f)) || 0;
+      const isLockedPublic = appStore.isFloorHiddenForPublic(f);
+
+      let subHtml = `<div class="tier-sub">11 Cửa (I – XI) • Nhấn để xem</div>`;
+      if (hiCount > 0) {
+        subHtml = `<div class="tier-badge-hi">★ ${hiCount} hồ sơ tìm thấy</div>`;
+      }
+      if (isLockedPublic) {
+        subHtml += `<div class="tier-badge-locked">🔒 Đang ẩn với khách</div>`;
+      }
+
+      return `
+        <button type="button" class="pagoda-tier-btn${isLockedPublic ? " tier-hidden-preview" : ""}" style="--tier-w:${widthPct}%;" data-open-floor="${f}">
           <div class="tier-roof"></div>
           <div class="tier-body">
             <div class="tier-pillars"><span class="tier-window"></span><span class="tier-window"></span></div>
             <div class="tier-center">
               <div class="tier-title">TẦNG ${f}</div>
-              ${hiBadge}
+              ${subHtml}
             </div>
             <div class="tier-pillars"><span class="tier-window"></span><span class="tier-window"></span></div>
           </div>
         </button>
-      `);
-    }
+      `;
+    });
 
     stageEl.innerHTML = `
       <div class="pagoda-wrap">
@@ -340,7 +372,14 @@ export function createTowerMapController({
   }
 
   async function openFloor(floor, { forceRefresh = false, targetZone = null, focusStt = null } = {}) {
-    state.floor = String(floor);
+    const floorStr = String(floor);
+    if (!appStore.isFloorVisible(floorStr)) {
+      state.view = "TOWER";
+      renderTowerView();
+      return;
+    }
+
+    state.floor = floorStr;
     state.view = "FLOOR";
     state.zone = null;
     state.sheetName = "Tầng " + state.floor;

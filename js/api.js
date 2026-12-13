@@ -1,9 +1,26 @@
-import * as ConfigModule from "./config.js?v=4.1";
+import * as ConfigModule from "./config.js?v=4.2";
 
 const CFG = ConfigModule.CONFIG || {};
 const floorCache = new Map();
 const slotCache  = new Map();
 const photoCache = new Map();
+
+let adminReadContext = { token: "", previewHidden: false };
+
+export function setAdminReadContext({ token = "", previewHidden = false } = {}) {
+  const changed =
+    adminReadContext.token !== token ||
+    adminReadContext.previewHidden !== Boolean(previewHidden);
+  adminReadContext = { token: String(token || ""), previewHidden: Boolean(previewHidden) };
+  if (changed) clearAllCaches();
+}
+
+function withAdminReadCtx(payload) {
+  if (adminReadContext.token && adminReadContext.previewHidden) {
+    return { ...payload, token: adminReadContext.token, adminPreviewHidden: true };
+  }
+  return payload;
+}
 
 async function postApi(payload) {
   const res = await fetch(CFG.API_URL, {
@@ -24,7 +41,7 @@ export async function fetchServerConfig() {
 }
 
 export async function searchRecords({ tuKhoa, locThem }) {
-  return postApi({ action: "search", tuKhoa, locThem });
+  return postApi(withAdminReadCtx({ action: "search", tuKhoa, locThem }));
 }
 
 export async function fetchFloorMap(floor, { forceRefresh = false } = {}) {
@@ -32,7 +49,7 @@ export async function fetchFloorMap(floor, { forceRefresh = false } = {}) {
   if (!forceRefresh && floorCache.has(key)) {
     return floorCache.get(key);
   }
-  const data = await postApi({ action: "floorMap", floor: key });
+  const data = await postApi(withAdminReadCtx({ action: "floorMap", floor: key }));
   if (data && data.ok) {
     floorCache.set(key, data);
   }
@@ -44,7 +61,7 @@ export async function fetchSlotDetail({ floor, sheetName, stt }) {
   if (slotCache.has(key)) {
     return slotCache.get(key);
   }
-  const data = await postApi({ action: "slotDetail", floor, sheetName, stt });
+  const data = await postApi(withAdminReadCtx({ action: "slotDetail", floor, sheetName, stt }));
   if (data && data.ok) {
     slotCache.set(key, data);
   }
@@ -56,14 +73,14 @@ export async function fetchSlotPhoto({ khuVuc, stt, hoTen, photoRef, source }) {
   if (photoCache.has(key)) {
     return photoCache.get(key);
   }
-  const data = await postApi({
+  const data = await postApi(withAdminReadCtx({
     action: "getPhoto",
     khuVuc,
     stt,
     hoTen,
     photoRef,
     source
-  });
+  }));
   if (data && data.ok) {
     photoCache.set(key, data);
   }

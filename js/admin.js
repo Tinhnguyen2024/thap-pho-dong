@@ -4,9 +4,10 @@ import {
   adminRunSync,
   adminSaveSettings,
   adminVerify,
-  clearAllCaches
-} from "./api.js?v=4.1";
-import { escapeHtml } from "./ui.js?v=4.1";
+  clearAllCaches,
+  setAdminReadContext
+} from "./api.js?v=4.2";
+import { escapeHtml } from "./ui.js?v=4.2";
 
 const SESSION_TOKEN_KEY = "thapPhoDong_admin_token_v1";
 
@@ -29,6 +30,10 @@ export function createAdminController({
   showMap2DChk,
   totalFloorsInput,
   maxResultsInput,
+  floorsGridEl,
+  showAllFloorsBtn,
+  hideAllFloorsBtn,
+  previewHiddenChk,
   siteTitleInput,
   siteSubtitleInput,
   saveSettingsBtn,
@@ -42,6 +47,7 @@ export function createAdminController({
 }) {
   let token = "";
   let draftNews = [];
+  let draftHiddenSet = new Set();
   let tapCount = 0;
   let tapTimer = null;
 
@@ -51,6 +57,12 @@ export function createAdminController({
     token = "";
   }
 
+  function syncAdminPreviewContext() {
+    const preview = Boolean(token) && Boolean(previewHiddenChk && previewHiddenChk.checked);
+    setAdminReadContext({ token, previewHidden: preview });
+    appStore.setAdminPreviewHidden(preview);
+  }
+
   function saveToken(newToken) {
     token = newToken || "";
     try {
@@ -58,6 +70,10 @@ export function createAdminController({
       else sessionStorage.removeItem(SESSION_TOKEN_KEY);
     } catch (e) {}
     navAdminBtn.hidden = !token;
+    if (!token && previewHiddenChk) {
+      previewHiddenChk.checked = false;
+    }
+    syncAdminPreviewContext();
   }
 
   function showStatus(msg, isError = false) {
@@ -78,6 +94,22 @@ export function createAdminController({
     });
   }
 
+  function renderFloorsCheckboxes(totalFloors) {
+    const total = Math.max(1, Math.min(12, Number(totalFloors) || 6));
+    const html = [];
+    for (let f = 1; f <= total; f++) {
+      const fStr = String(f);
+      const isHidden = draftHiddenSet.has(fStr);
+      html.push(`
+        <label class="floor-chk-pill${isHidden ? " is-hidden" : ""}">
+          <input type="checkbox" data-floor-vis="${fStr}" ${isHidden ? "" : "checked"}>
+          <span>Tầng ${fStr}${isHidden ? " (Ẩn)" : ""}</span>
+        </label>
+      `);
+    }
+    floorsGridEl.innerHTML = html.join("");
+  }
+
   function populateForm(settings, news, stats) {
     photoModeSelect.value = settings.photoMode || "ALL";
     photoFolderHint.textContent = settings.photoFolderReady
@@ -89,6 +121,9 @@ export function createAdminController({
     maxResultsInput.value = settings.maxResults || 15;
     siteTitleInput.value = settings.siteTitle || "";
     siteSubtitleInput.value = settings.siteSubtitle || "";
+
+    draftHiddenSet = new Set((settings.hiddenFloors || []).map((x) => String(x)));
+    renderFloorsCheckboxes(settings.totalFloors || 6);
 
     draftNews = Array.isArray(news)
       ? news.map((n) => ({
@@ -173,6 +208,36 @@ export function createAdminController({
     modalEl.hidden = true;
   }
 
+  // Sự kiện lưới chọn Ẩn/Hiện từng tầng
+  floorsGridEl.addEventListener("change", (e) => {
+    const chk = e.target.closest("[data-floor-vis]");
+    if (!chk) return;
+    const fStr = chk.dataset.floorVis;
+    if (chk.checked) draftHiddenSet.delete(fStr);
+    else draftHiddenSet.add(fStr);
+    renderFloorsCheckboxes(totalFloorsInput.value);
+  });
+
+  totalFloorsInput.addEventListener("input", () => {
+    renderFloorsCheckboxes(totalFloorsInput.value);
+  });
+
+  showAllFloorsBtn.addEventListener("click", () => {
+    draftHiddenSet.clear();
+    renderFloorsCheckboxes(totalFloorsInput.value);
+  });
+
+  hideAllFloorsBtn.addEventListener("click", () => {
+    const total = Math.max(1, Math.min(12, Number(totalFloorsInput.value) || 6));
+    draftHiddenSet.clear();
+    for (let f = 1; f <= total; f++) draftHiddenSet.add(String(f));
+    renderFloorsCheckboxes(total);
+  });
+
+  previewHiddenChk.addEventListener("change", () => {
+    syncAdminPreviewContext();
+  });
+
   titleTriggerEl.addEventListener("click", () => {
     tapCount++;
     clearTimeout(tapTimer);
@@ -241,11 +306,17 @@ export function createAdminController({
     saveSettingsBtn.textContent = "Đang lưu lên Google Sheets...";
     showStatus("");
 
+    const totalFloors = Math.max(1, Math.min(12, Number(totalFloorsInput.value) || 6));
+    const hiddenFloors = Array.from(draftHiddenSet)
+      .filter((f) => Number(f) >= 1 && Number(f) <= totalFloors)
+      .sort((a, b) => Number(a) - Number(b));
+
     const payloadSettings = {
       photoMode: photoModeSelect.value,
       showFeeVisit: showFeeVisitChk.checked,
       showMap2D: showMap2DChk.checked,
-      totalFloors: Number(totalFloorsInput.value) || 6,
+      hiddenFloors,
+      totalFloors,
       maxResults: Number(maxResultsInput.value) || 15,
       siteTitle: siteTitleInput.value.trim(),
       siteSubtitle: siteSubtitleInput.value.trim()

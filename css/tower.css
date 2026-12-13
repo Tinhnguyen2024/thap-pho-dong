@@ -511,3 +511,25 @@ table.grid-tbl td { padding: 0; }
   overflow-y: auto;
 }
 .slot-modal-body .urn-card { margin-bottom: 0; }
+
+/* Trạng thái tầng đang ẩn với khách (chỉ hiển thị khi Admin bật xem trước) */
+.pagoda-tier-btn.tier-hidden-preview .tier-roof {
+  background: linear-gradient(180deg, #64748b 0%, #475569 100%);
+  border-bottom-color: #cbd5e1;
+}
+.pagoda-tier-btn.tier-hidden-preview .tier-body {
+  background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%);
+  border-left-color: #64748b;
+  border-right-color: #64748b;
+  border-style: dashed;
+}
+.tier-badge-locked {
+  display: inline-block;
+  margin-top: 3px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #475569;
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+}

@@ -1,18 +1,28 @@
-import * as ConfigModule from "./config.js?v=4.1";
+import * as ConfigModule from "./config.js?v=4.2";
 
 const CFG = ConfigModule.CONFIG || {};
 const DEFAULT_NEWS = ConfigModule.FALLBACK_NEWS || ConfigModule.NEWS_ITEMS || [
   {
     date: "THÔNG BÁO",
-    title: "Hướng dẫn tra cứu vị trí & xem sơ đồ Tháp 6 tầng",
+    title: "Hướng dẫn tra cứu vị trí & xem sơ đồ Tháp",
     body: "Quý Phật tử có thể tra cứu nhanh bằng Họ tên (không cần dấu) ở ô tìm kiếm, hoặc nhấn trực tiếp vào từng Tầng trên mô hình Tháp 2D để xem thông tin chi tiết."
   }
 ];
 
-/**
- * Kho lưu cấu hình tập trung đồng bộ từ máy chủ Google Sheets (sheet CAI_DAT & THONG_BAO).
- * Tương thích ngược với mọi bản js/config.js cũ.
- */
+function normalizeHiddenArray(arr) {
+  if (!Array.isArray(arr)) return [];
+  const clean = [];
+  arr.forEach((v) => {
+    const n = parseInt(String(v || "").replace(/\D/g, ""), 10);
+    if (!isNaN(n) && n >= 1 && n <= 20) {
+      const s = String(n);
+      if (!clean.includes(s)) clean.push(s);
+    }
+  });
+  clean.sort((a, b) => Number(a) - Number(b));
+  return clean;
+}
+
 export function createAppStateStore() {
   const listeners = new Set();
 
@@ -21,6 +31,8 @@ export function createAppStateStore() {
     photoFolderReady: true,
     showFeeVisit: true,
     showMap2D: true,
+    hiddenFloors: [],
+    adminPreviewHidden: false,
     maxResults: 15,
     totalFloors: Number(CFG.TOTAL_FLOORS) || 6,
     siteTitle: CFG.SITE_TITLE || "THÁP PHỔ ĐỒNG",
@@ -36,6 +48,7 @@ export function createAppStateStore() {
   function getSnapshot() {
     return {
       ...state,
+      hiddenFloors: [...state.hiddenFloors],
       news: Array.isArray(state.news) ? [...state.news] : []
     };
   }
@@ -60,6 +73,14 @@ export function createAppStateStore() {
     assign("siteTitle", srvSettings.siteTitle);
     assign("siteSubtitle", srvSettings.siteSubtitle);
 
+    if (Array.isArray(srvSettings.hiddenFloors)) {
+      const nextHidden = normalizeHiddenArray(srvSettings.hiddenFloors);
+      if (nextHidden.join(",") !== state.hiddenFloors.join(",")) {
+        state.hiddenFloors = nextHidden;
+        changed = true;
+      }
+    }
+
     if (changed) notify();
   }
 
@@ -67,6 +88,23 @@ export function createAppStateStore() {
     if (!Array.isArray(newsList)) return;
     state.news = newsList.length > 0 ? newsList : DEFAULT_NEWS;
     notify();
+  }
+
+  function setAdminPreviewHidden(enabled) {
+    const val = Boolean(enabled);
+    if (state.adminPreviewHidden !== val) {
+      state.adminPreviewHidden = val;
+      notify();
+    }
+  }
+
+  function isFloorHiddenForPublic(floorNum) {
+    return state.hiddenFloors.includes(String(floorNum));
+  }
+
+  function isFloorVisible(floorNum) {
+    if (state.adminPreviewHidden) return true;
+    return !isFloorHiddenForPublic(floorNum);
   }
 
   function shouldDisplayPhoto(source = "search") {
@@ -84,6 +122,9 @@ export function createAppStateStore() {
     getSnapshot,
     applyServerSettings,
     applyServerNews,
+    setAdminPreviewHidden,
+    isFloorHiddenForPublic,
+    isFloorVisible,
     shouldDisplayPhoto,
     subscribe
   };

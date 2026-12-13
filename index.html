@@ -6,8 +6,8 @@
   <title>Tháp Phổ Đồng - Tra Cứu & Sơ Đồ 2D</title>
   <meta property="og:title" content="Cổng Thông Tin, Tra Cứu & Sơ Đồ 2D Tháp Phổ Đồng">
   <meta property="og:description" content="Tra cứu nhanh vị trí Tầng - Cửa - Kệ - Số và xem sơ đồ Tháp trực tuyến.">
-  <link rel="stylesheet" href="css/style.css?v=4.1">
-  <link rel="stylesheet" href="css/tower.css?v=4.1">
+  <link rel="stylesheet" href="css/style.css?v=4.2">
+  <link rel="stylesheet" href="css/tower.css?v=4.2">
 </head>
 <body>
   <header class="site-header">
@@ -163,6 +163,30 @@
                 </div>
               </div>
 
+              <div class="admin-field admin-floors-box">
+                <div class="admin-floors-head">
+                  <label style="margin:0;">Phân quyền hiển thị từng tầng (với khách)</label>
+                  <div class="admin-floors-quick">
+                    <button type="button" class="mini-link-btn" id="btnShowAllFloors">Hiện tất cả</button>
+                    <span>•</span>
+                    <button type="button" class="mini-link-btn" id="btnHideAllFloors">Ẩn tất cả</button>
+                  </div>
+                </div>
+                <div id="admFloorsGrid" class="admin-floors-grid"></div>
+                <div class="hint">Tầng nào bỏ tích sẽ bị khóa ẩn khỏi Sơ đồ 2D, Tìm kiếm và Ảnh với toàn bộ khách truy cập.</div>
+              </div>
+
+              <div class="admin-toggle-row admin-preview-row">
+                <div>
+                  <div class="admin-toggle-title">👁️ Xem cả tầng đang ẩn (riêng máy Admin)</div>
+                  <div class="admin-toggle-desc">Chỉ có tác dụng trong phiên đăng nhập quản trị này, không ảnh hưởng tới khách.</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="admPreviewHidden">
+                  <span class="slider"></span>
+                </label>
+              </div>
+
               <div class="admin-field">
                 <label for="admSiteTitle">Tiêu đề trang web</label>
                 <input type="text" id="admSiteTitle" maxlength="80">
@@ -208,6 +232,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=4.1"></script>
+  <script type="module" src="js/main.js?v=4.2"></script>
 </body>
 </html>
