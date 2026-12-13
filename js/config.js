@@ -1,6 +1,6 @@
 export const CONFIG = {
   // DÁN ĐÚNG LINK /exec CỦA APPS SCRIPT VÀO ĐÂY (KHÔNG KÈM ?action=sync...)
-  API_URL: "DAN_URL_EXEC_CUA_BAN_VAO_DAY",
+  API_URL: "https://script.google.com/macros/s/AKfycbw0_Mlw4JHzoEFbFeYb9t86KBc4QH_5gdabE1E0xiHfFczZrFwBR2_pU_THQu0JKIVevw/exec",
   SITE_TITLE: "THÁP PHỔ ĐỒNG",
   SITE_SUBTITLE: "Cổng Thông Tin, Tra Cứu & Sơ Đồ 2D Trực Tuyến",
   TOTAL_FLOORS: 6,
