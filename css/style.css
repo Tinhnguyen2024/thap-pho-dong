@@ -20,6 +20,9 @@
 
 * { box-sizing: border-box; }
 
+/* Đảm bảo thuộc tính hidden luôn ẩn tuyệt đối kể cả với flex/grid */
+[hidden] { display: none !important; }
+
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   margin: 0;
@@ -93,10 +96,10 @@ body {
   gap: 16px;
 }
 
-@media (min-width: 980px) {
+@media (min-width: 860px) {
   .workspace-grid {
     display: grid;
-    grid-template-columns: 430px minmax(0, 1fr);
+    grid-template-columns: minmax(330px, 410px) minmax(0, 1fr);
     gap: 18px;
     align-items: start;
   }

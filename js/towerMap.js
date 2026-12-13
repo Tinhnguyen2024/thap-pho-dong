@@ -1,7 +1,13 @@
-import { ALL_ZONES, DEFAULT_SHELVES } from "./config.js";
-import { clearAllCaches, fetchFloorMap, fetchSlotDetail } from "./api.js";
-import { COLOR_MAP, normalizeSlotKey, parseLocation } from "./locationParser.js";
-import { escapeHtml, hydrateCardPhotos, renderEmptySlotCard, renderUrnCard } from "./ui.js";
+import * as ConfigModule from "./config.js?v=4.1";
+import { clearAllCaches, fetchFloorMap, fetchSlotDetail } from "./api.js?v=4.1";
+import { COLOR_MAP, normalizeSlotKey, parseLocation } from "./locationParser.js?v=4.1";
+import { escapeHtml, hydrateCardPhotos, renderEmptySlotCard, renderUrnCard } from "./ui.js?v=4.1";
+
+const ALL_ZONES = ConfigModule.ALL_ZONES || ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
+const DEFAULT_SHELVES = ConfigModule.DEFAULT_SHELVES || [
+  "A", "B", "C", "D", "E", "F", "G", "H", "I", "J",
+  "K", "L", "M", "N", "O", "P", "Q", "R", "S"
+];
 
 const ZONE_COORDS = {
   I:    "left:15px; top:12px; width:158px; height:64px;",
@@ -346,6 +352,8 @@ export function createTowerMapController({
       const data = await fetchFloorMap(state.floor, { forceRefresh });
       if (data && data.settings) {
         appStore.applyServerSettings(data.settings);
+      } else if (data && data.photoServerMode) {
+        appStore.applyServerSettings({ photoMode: data.photoServerMode });
       }
       if (!data.ok) {
         stageEl.innerHTML = `<div class="stage-error">${escapeHtml(data.msg || "Không tải được dữ liệu tầng.")}</div>`;
@@ -394,6 +402,8 @@ export function createTowerMapController({
 
       if (data && data.settings) {
         appStore.applyServerSettings(data.settings);
+      } else if (data && data.photoServerMode) {
+        appStore.applyServerSettings({ photoMode: data.photoServerMode });
       }
       if (!data.ok) {
         modalBodyEl.innerHTML = `<div class="msg-error" style="margin-top:0;">${escapeHtml(data.msg)}</div>`;

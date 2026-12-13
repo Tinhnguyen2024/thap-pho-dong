@@ -26,3 +26,6 @@ export const FALLBACK_NEWS = [
     body: "Quý Phật tử có thể tra cứu nhanh bằng Họ tên (không cần dấu) ở ô tìm kiếm, hoặc nhấn trực tiếp vào từng Tầng trên mô hình Tháp 2D -> chọn Cửa (I - XI) -> nhấn vào từng ô để xem thẻ thông tin chi tiết."
   }
 ];
+
+// Giữ tương thích ngược với các bản config.js trước
+export const NEWS_ITEMS = FALLBACK_NEWS;

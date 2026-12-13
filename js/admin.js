@@ -5,17 +5,11 @@ import {
   adminSaveSettings,
   adminVerify,
   clearAllCaches
-} from "./api.js";
-import { escapeHtml } from "./ui.js";
+} from "./api.js?v=4.1";
+import { escapeHtml } from "./ui.js?v=4.1";
 
 const SESSION_TOKEN_KEY = "thapPhoDong_admin_token_v1";
 
-/**
- * Module Quản trị phân quyền (Phương án 1):
- * - Ẩn hoàn toàn với khách truy cập thường.
- * - Mở bằng lối vào ẩn: nhấn 5 lần vào tiêu đề THÁP PHỔ ĐỒNG, hoặc truy cập ?admin=1.
- * - Xác thực mật khẩu và lưu cài đặt hoàn toàn phía Google Apps Script.
- */
 export function createAdminController({
   titleTriggerEl,
   navAdminBtn,
@@ -179,8 +173,6 @@ export function createAdminController({
     modalEl.hidden = true;
   }
 
-  // --- Sự kiện mở lối vào ẩn ---
-  // 1) Nhấn liên tiếp 5 lần vào tiêu đề THÁP PHỔ ĐỒNG
   titleTriggerEl.addEventListener("click", () => {
     tapCount++;
     clearTimeout(tapTimer);
@@ -194,10 +186,8 @@ export function createAdminController({
     }, 2200);
   });
 
-  // 2) Nút Quản trị trên thanh tab (chỉ hiện khi đã đăng nhập)
   navAdminBtn.addEventListener("click", openAdminModal);
 
-  // Đóng Modal
   closeBtn.addEventListener("click", closeAdminModal);
   modalEl.addEventListener("click", (e) => {
     if (e.target.dataset.closeAdmin === "true") closeAdminModal();
@@ -206,7 +196,6 @@ export function createAdminController({
     if (e.key === "Escape" && !modalEl.hidden) closeAdminModal();
   });
 
-  // Chuyển subtab quản trị
   modalEl.querySelectorAll(".admin-tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       showStatus("");
@@ -214,7 +203,6 @@ export function createAdminController({
     });
   });
 
-  // Đăng nhập quản trị
   loginForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     const password = passwordInput.value;
@@ -247,7 +235,6 @@ export function createAdminController({
     }
   });
 
-  // Lưu thông số cấu hình
   settingsForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     saveSettingsBtn.disabled = true;
@@ -290,7 +277,6 @@ export function createAdminController({
     }
   });
 
-  // Thêm / xóa / lưu Thông báo
   addNewsBtn.addEventListener("click", () => {
     draftNews = readDraftNewsFromDom();
     draftNews.unshift({ date: "THÔNG BÁO", title: "", body: "" });
@@ -342,7 +328,6 @@ export function createAdminController({
     }
   });
 
-  // Chạy đồng bộ từ xa (Excel / Ảnh Drive)
   modalEl.querySelectorAll("[data-sync-target]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const target = btn.dataset.syncTarget;
@@ -378,7 +363,6 @@ export function createAdminController({
     });
   });
 
-  // Đăng xuất
   logoutBtn.addEventListener("click", async () => {
     const oldToken = token;
     saveToken("");
@@ -388,7 +372,6 @@ export function createAdminController({
     }
   });
 
-  // Khởi tạo trạng thái ban đầu: kiểm tra ?admin=1 hoặc phiên đang đăng nhập
   if (token) {
     navAdminBtn.hidden = false;
   }
@@ -396,7 +379,6 @@ export function createAdminController({
   const urlParams = new URLSearchParams(window.location.search);
   if (urlParams.get("admin") === "1" || window.location.hash === "#admin") {
     openAdminModal();
-    // Xóa ?admin=1 khỏi thanh địa chỉ cho gọn (không tải lại trang)
     try {
       const cleanUrl = window.location.pathname;
       window.history.replaceState({}, "", cleanUrl);

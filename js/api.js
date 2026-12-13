@@ -1,11 +1,12 @@
-import { CONFIG } from "./config.js";
+import * as ConfigModule from "./config.js?v=4.1";
 
+const CFG = ConfigModule.CONFIG || {};
 const floorCache = new Map();
 const slotCache  = new Map();
 const photoCache = new Map();
 
 async function postApi(payload) {
-  const res = await fetch(CONFIG.API_URL, {
+  const res = await fetch(CFG.API_URL, {
     method: "POST",
     headers: { "Content-Type": "text/plain;charset=utf-8" },
     body: JSON.stringify(payload)

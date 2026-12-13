@@ -1,8 +1,8 @@
-import { fetchServerConfig, searchRecords } from "./api.js";
-import { createAppStateStore } from "./settings.js";
-import { renderError, renderNews, renderResults } from "./ui.js";
-import { createTowerMapController } from "./towerMap.js";
-import { createAdminController } from "./admin.js";
+import { fetchServerConfig, searchRecords } from "./api.js?v=4.1";
+import { createAppStateStore } from "./settings.js?v=4.1";
+import { renderError, renderNews, renderResults } from "./ui.js?v=4.1";
+import { createTowerMapController } from "./towerMap.js?v=4.1";
+import { createAdminController } from "./admin.js?v=4.1";
 
 const elements = {
   siteTitle: document.getElementById("siteTitle"),
@@ -56,6 +56,7 @@ fetchServerConfig()
   .then((res) => {
     if (res && res.ok) {
       if (res.settings) appStore.applyServerSettings(res.settings);
+      else if (res.photoServerMode) appStore.applyServerSettings({ photoMode: res.photoServerMode });
       if (Array.isArray(res.news)) appStore.applyServerNews(res.news);
     }
   })
@@ -104,7 +105,6 @@ createAdminController({
   logoutBtn: document.getElementById("btnAdminLogout"),
   appStore,
   onSettingsUpdated: () => {
-    // Nếu đang hiển thị kết quả cũ, tự vẽ lại ngay theo cấu hình mới
     applyAppUi(appStore.getSnapshot());
   }
 });
@@ -135,6 +135,8 @@ elements.form.addEventListener("submit", async (e) => {
     const data = await searchRecords({ tuKhoa, locThem });
     if (data && data.settings) {
       appStore.applyServerSettings(data.settings);
+    } else if (data && data.photoServerMode) {
+      appStore.applyServerSettings({ photoMode: data.photoServerMode });
     }
     if (!data.ok) {
       renderError(elements.errorBox, data.msg);

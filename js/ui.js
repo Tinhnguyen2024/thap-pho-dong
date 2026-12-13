@@ -1,6 +1,8 @@
-import { CONFIG } from "./config.js";
-import { fetchSlotPhoto } from "./api.js";
-import { parseLocation } from "./locationParser.js";
+import * as ConfigModule from "./config.js?v=4.1";
+import { fetchSlotPhoto } from "./api.js?v=4.1";
+import { parseLocation } from "./locationParser.js?v=4.1";
+
+const CFG = ConfigModule.CONFIG || {};
 
 const DEFAULT_BUDDHA_SVG = `
   <svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true">
@@ -51,8 +53,8 @@ function getCardType(item) {
 }
 
 function renderBuddhaIcon() {
-  if (CONFIG.BUDDHA_ICON_URL) {
-    return `<img src="${escapeHtml(CONFIG.BUDDHA_ICON_URL)}" alt="Biểu tượng Phật">`;
+  if (CFG.BUDDHA_ICON_URL) {
+    return `<img src="${escapeHtml(CFG.BUDDHA_ICON_URL)}" alt="Biểu tượng Phật">`;
   }
   return DEFAULT_BUDDHA_SVG;
 }

@@ -1,22 +1,31 @@
-import { CONFIG, FALLBACK_NEWS } from "./config.js";
+import * as ConfigModule from "./config.js?v=4.1";
+
+const CFG = ConfigModule.CONFIG || {};
+const DEFAULT_NEWS = ConfigModule.FALLBACK_NEWS || ConfigModule.NEWS_ITEMS || [
+  {
+    date: "THÔNG BÁO",
+    title: "Hướng dẫn tra cứu vị trí & xem sơ đồ Tháp 6 tầng",
+    body: "Quý Phật tử có thể tra cứu nhanh bằng Họ tên (không cần dấu) ở ô tìm kiếm, hoặc nhấn trực tiếp vào từng Tầng trên mô hình Tháp 2D để xem thông tin chi tiết."
+  }
+];
 
 /**
  * Kho lưu cấu hình tập trung đồng bộ từ máy chủ Google Sheets (sheet CAI_DAT & THONG_BAO).
- * Người xem bình thường không có nút tự thay đổi cài đặt; chỉ Quản trị viên mới chỉnh được.
+ * Tương thích ngược với mọi bản js/config.js cũ.
  */
 export function createAppStateStore() {
   const listeners = new Set();
 
   const state = {
-    photoMode: "ALL",        // "ALL" | "SEARCH_ONLY" | "OFF"
+    photoMode: "ALL",
     photoFolderReady: true,
     showFeeVisit: true,
     showMap2D: true,
     maxResults: 15,
-    totalFloors: CONFIG.TOTAL_FLOORS,
-    siteTitle: CONFIG.SITE_TITLE,
-    siteSubtitle: CONFIG.SITE_SUBTITLE,
-    news: FALLBACK_NEWS
+    totalFloors: Number(CFG.TOTAL_FLOORS) || 6,
+    siteTitle: CFG.SITE_TITLE || "THÁP PHỔ ĐỒNG",
+    siteSubtitle: CFG.SITE_SUBTITLE || "Cổng Thông Tin, Tra Cứu & Sơ Đồ 2D Trực Tuyến",
+    news: DEFAULT_NEWS
   };
 
   function notify() {
@@ -56,7 +65,7 @@ export function createAppStateStore() {
 
   function applyServerNews(newsList) {
     if (!Array.isArray(newsList)) return;
-    state.news = newsList.length > 0 ? newsList : FALLBACK_NEWS;
+    state.news = newsList.length > 0 ? newsList : DEFAULT_NEWS;
     notify();
   }
 
