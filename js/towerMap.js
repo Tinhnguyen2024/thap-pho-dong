@@ -1,7 +1,7 @@
 import { ALL_ZONES, CONFIG, DEFAULT_SHELVES } from "./config.js";
 import { clearFloorCache, fetchFloorMap, fetchSlotDetail } from "./api.js";
 import { COLOR_MAP, normalizeSlotKey, parseLocation } from "./locationParser.js";
-import { escapeHtml, renderEmptySlotCard, renderUrnCard } from "./ui.js";
+import { escapeHtml, hydrateCardPhotos, renderEmptySlotCard, renderUrnCard } from "./ui.js";
 
 const ZONE_COORDS = {
   I:    "left:15px; top:12px; width:158px; height:64px;",
@@ -25,20 +25,21 @@ export function createTowerMapController({
   modalEl,
   modalTitleEl,
   modalBodyEl,
-  closeModalBtn
+  closeModalBtn,
+  settingsStore
 }) {
   const state = {
-    view: "TOWER",       // "TOWER" | "FLOOR" | "DOOR"
-    floor: null,         // "1".."6"
+    view: "TOWER",
+    floor: null,
     sheetName: "",
-    zone: null,          // "I".."XI"
+    zone: null,
     zoom: 100,
-    zoneMap: new Map(),  // zone -> { maxCol, shelves: Map(ke -> Map(soNum -> { stt, colorCode })) }
+    zoneMap: new Map(),
     highlightKeys: new Set(),
-    highlightFloors: new Map() // floorStr -> count
+    highlightFloors: new Map(),
+    lastModalData: null
   };
 
-  // --- Đóng/Mở Modal chi tiết 1 ô ---
   function openModal(title, htmlContent) {
     modalTitleEl.textContent = title;
     modalBodyEl.innerHTML = htmlContent;
@@ -47,6 +48,7 @@ export function createTowerMapController({
 
   function closeModal() {
     modalEl.hidden = true;
+    state.lastModalData = null;
   }
 
   closeModalBtn.addEventListener("click", closeModal);
@@ -57,7 +59,28 @@ export function createTowerMapController({
     if (e.key === "Escape" && !modalEl.hidden) closeModal();
   });
 
-  // --- Xây dựng cấu trúc lưới theo từng Cửa từ danh sách slots API ---
+  function renderCurrentModalCard() {
+    if (modalEl.hidden || !state.lastModalData) return;
+    const data = state.lastModalData;
+    if (data.isEmpty) {
+      modalBodyEl.innerHTML = renderEmptySlotCard(data.record);
+    } else {
+      const showPhoto = settingsStore.shouldDisplayPhoto("map");
+      modalBodyEl.innerHTML = renderUrnCard(data.record, {
+        showLocateBtn: false,
+        showPhoto,
+        source: "map"
+      });
+      if (showPhoto) {
+        hydrateCardPhotos(modalBodyEl);
+      }
+    }
+  }
+
+  settingsStore.subscribe(() => {
+    renderCurrentModalCard();
+  });
+
   function buildZoneMap(sheetName, slots) {
     const zMap = new Map();
     ALL_ZONES.forEach((z) => zMap.set(z, { maxCol: 0, shelves: new Map() }));
@@ -98,7 +121,6 @@ export function createTowerMapController({
     return res;
   }
 
-  // --- Cập nhật thanh Breadcrumb & Nút công cụ ---
   function renderToolbar() {
     const crumbs = [];
     if (state.view === "TOWER") {
@@ -130,13 +152,11 @@ export function createTowerMapController({
     }
   }
 
-  // --- Chế độ 1: Vẽ Mô hình Tháp 6 tầng 2D ---
   function renderTowerView() {
     renderToolbar();
 
     const tiersHtml = [];
     for (let f = CONFIG.TOTAL_FLOORS; f >= 1; f--) {
-      // Bề rộng mở rộng dần từ tầng 6 (trên cùng) xuống tầng 1 (dưới cùng)
       const widthPct = 64 + (CONFIG.TOTAL_FLOORS - f) * 6;
       const hiCount = state.highlightFloors.get(String(f)) || 0;
       const hiBadge = hiCount > 0
@@ -172,7 +192,6 @@ export function createTowerMapController({
     `;
   }
 
-  // --- Chế độ 2: Vẽ Sơ đồ 11 Cửa của 1 Tầng ---
   function renderFloorView() {
     renderToolbar();
 
@@ -212,10 +231,9 @@ export function createTowerMapController({
       `;
     }).join("");
 
-    const scaleStyle = `zoom:${state.zoom}%;`;
     stageEl.innerHTML = `
       <div class="zoom-viewport">
-        <div class="zoom-inner" style="${scaleStyle}">
+        <div class="zoom-inner" style="zoom:${state.zoom}%;">
           <div class="map-board">
             ${zonesHtml}
             <div class="stairs">▓▓<br>▓▓▓▓<br>▓▓▓▓▓▓<br>CẦU THANG</div>
@@ -231,7 +249,6 @@ export function createTowerMapController({
     `;
   }
 
-  // --- Chế độ 3: Vẽ Hình Tủ Chi Tiết của 1 Cửa (Kệ A -> S, Số 1..N) ---
   function renderDoorView() {
     renderToolbar();
 
@@ -250,7 +267,6 @@ export function createTowerMapController({
       }
       colHdr += `</tr>`;
 
-      // Giữ đúng thứ tự A -> S, bổ sung thêm kệ ngoài danh sách nếu có
       const shelfKeys = DEFAULT_SHELVES.filter((ke) => zEntry.shelves.has(ke));
       zEntry.shelves.forEach((_, ke) => {
         if (!shelfKeys.includes(ke)) shelfKeys.push(ke);
@@ -288,10 +304,9 @@ export function createTowerMapController({
       bodyHtml = `<table class="grid-tbl">${colHdr}${rowsHtml}${colHdr}</table>`;
     }
 
-    const scaleStyle = `zoom:${state.zoom}%;`;
     stageEl.innerHTML = `
       <div class="zoom-viewport">
-        <div class="zoom-inner" style="${scaleStyle}">
+        <div class="zoom-inner" style="zoom:${state.zoom}%;">
           <div class="cabinet-wrap">
             <div class="cabinet-hdr">
               <span class="cabinet-title">CỬA ${escapeHtml(z)}</span>
@@ -304,7 +319,6 @@ export function createTowerMapController({
     `;
   }
 
-  // --- Hành động chuyển Tầng / Cửa / Xem chi tiết Ô ---
   async function openFloor(floor, { forceRefresh = false, targetZone = null, focusStt = null } = {}) {
     state.floor = String(floor);
     state.view = "FLOOR";
@@ -316,6 +330,9 @@ export function createTowerMapController({
 
     try {
       const data = await fetchFloorMap(state.floor, { forceRefresh });
+      if (data && data.photoServerMode) {
+        settingsStore.setServerPhotoMode(data.photoServerMode);
+      }
       if (!data.ok) {
         stageEl.innerHTML = `<div class="stage-error">${escapeHtml(data.msg || "Không tải được dữ liệu tầng.")}</div>`;
         return;
@@ -348,6 +365,7 @@ export function createTowerMapController({
   }
 
   async function openSlotDetail(stt) {
+    state.lastModalData = null;
     openModal(
       `Chi tiết ô ${stt} (${state.sheetName})`,
       `<div class="stage-loading" style="padding:28px 12px;">Đang tải thông tin hồ sơ...</div>`
@@ -360,22 +378,21 @@ export function createTowerMapController({
         stt
       });
 
+      if (data && data.photoServerMode) {
+        settingsStore.setServerPhotoMode(data.photoServerMode);
+      }
       if (!data.ok) {
         modalBodyEl.innerHTML = `<div class="msg-error" style="margin-top:0;">${escapeHtml(data.msg)}</div>`;
         return;
       }
 
-      if (data.isEmpty) {
-        modalBodyEl.innerHTML = renderEmptySlotCard(data.record);
-      } else {
-        modalBodyEl.innerHTML = renderUrnCard(data.record, { showLocateBtn: false });
-      }
+      state.lastModalData = data;
+      renderCurrentModalCard();
     } catch (err) {
       modalBodyEl.innerHTML = `<div class="msg-error" style="margin-top:0;">Không kết nối được máy chủ tra cứu. Vui lòng thử lại.</div>`;
     }
   }
 
-  // --- Đánh dấu các ô khớp kết quả tìm kiếm từ cột trái ---
   function setSearchHighlights(records = []) {
     state.highlightKeys.clear();
     state.highlightFloors.clear();
@@ -392,7 +409,6 @@ export function createTowerMapController({
     else if (state.view === "DOOR") renderDoorView();
   }
 
-  // --- Bắt sự kiện click chung ---
   breadcrumbEl.addEventListener("click", (e) => {
     const btn = e.target.closest("[data-nav]");
     if (!btn) return;
@@ -446,7 +462,6 @@ export function createTowerMapController({
     }
   });
 
-  // Khởi tạo giao diện Tháp 6 tầng ngay khi mở trang
   renderTowerView();
 
   return {

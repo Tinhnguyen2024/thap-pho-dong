@@ -1,7 +1,8 @@
 import { CONFIG } from "./config.js";
 
 const floorCache = new Map();
-const slotCache = new Map();
+const slotCache  = new Map();
+const photoCache = new Map();
 
 async function postApi(payload) {
   const res = await fetch(CONFIG.API_URL, {
@@ -14,6 +15,10 @@ async function postApi(payload) {
     throw new Error(`HTTP ${res.status}`);
   }
   return res.json();
+}
+
+export async function fetchServerConfig() {
+  return postApi({ action: "getConfig" });
 }
 
 export async function searchRecords({ tuKhoa, locThem }) {
@@ -44,6 +49,25 @@ export async function fetchSlotDetail({ floor, sheetName, stt }) {
   return data;
 }
 
+export async function fetchSlotPhoto({ khuVuc, stt, hoTen, photoRef, source }) {
+  const key = `${source}|${khuVuc}|${String(stt || "").toUpperCase()}`;
+  if (photoCache.has(key)) {
+    return photoCache.get(key);
+  }
+  const data = await postApi({
+    action: "getPhoto",
+    khuVuc,
+    stt,
+    hoTen,
+    photoRef,
+    source
+  });
+  if (data && data.ok) {
+    photoCache.set(key, data);
+  }
+  return data;
+}
+
 export function clearFloorCache(floor) {
   if (floor !== undefined) {
     floorCache.delete(String(floor));
@@ -51,4 +75,5 @@ export function clearFloorCache(floor) {
     floorCache.clear();
   }
   slotCache.clear();
+  photoCache.clear();
 }

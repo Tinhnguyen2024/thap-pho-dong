@@ -62,7 +62,6 @@
 }
 .tool-btn:hover { background: #f3e8dc; }
 
-/* Thanh chú thích màu chuẩn theo bản AHK */
 .legend-bar {
   display: flex;
   flex-wrap: wrap;
@@ -83,7 +82,6 @@
 }
 .lg-hi { background: #fff; border: 2px solid #ff8c00; }
 
-/* Bảng màu trạng thái ô */
 .c-green { background: #27ae60; color: #fff; }
 .c-red { background: #e74c3c; color: #fff; }
 .c-blue { background: #2980b9; color: #fff; }
@@ -107,16 +105,13 @@
 }
 .stage-error { color: #c53030; }
 
-/* =========================================================
-   CHẾ ĐỘ 1: MÔ HÌNH THÁP 6 TẦNG 2D
-   ========================================================= */
+/* CHẾ ĐỘ 1: MÔ HÌNH THÁP 6 TẦNG 2D */
 .pagoda-wrap {
   max-width: 480px;
   margin: 0 auto;
   text-align: center;
   padding: 4px 6px 10px;
 }
-
 .pagoda-intro {
   font-size: 13px;
   color: #6b5d54;
@@ -169,9 +164,7 @@
   transition: transform 0.16s ease;
   width: var(--tier-w, 80%);
 }
-.pagoda-tier-btn:hover {
-  transform: scale(1.025);
-}
+.pagoda-tier-btn:hover { transform: scale(1.025); }
 .pagoda-tier-btn:focus-visible {
   outline: 2px solid #d69e2e;
   outline-offset: 2px;
@@ -208,10 +201,7 @@
   border-right-color: #b91c1c;
 }
 
-.tier-pillars {
-  display: flex;
-  gap: 4px;
-}
+.tier-pillars { display: flex; gap: 4px; }
 .tier-window {
   width: 9px;
   height: 20px;
@@ -221,11 +211,7 @@
   opacity: 0.85;
 }
 
-.tier-center {
-  text-align: center;
-  flex: 1;
-  padding: 0 8px;
-}
+.tier-center { text-align: center; flex: 1; padding: 0 8px; }
 .tier-title {
   font-family: var(--font-serif);
   font-size: 16px;
@@ -233,11 +219,7 @@
   color: #7c1d1d;
   letter-spacing: 0.5px;
 }
-.tier-sub {
-  font-size: 11px;
-  color: #6b5d54;
-  margin-top: 2px;
-}
+.tier-sub { font-size: 11px; color: #6b5d54; margin-top: 2px; }
 .tier-badge-hi {
   display: inline-block;
   margin-top: 3px;
@@ -264,18 +246,9 @@
   text-align: center;
 }
 
-/* =========================================================
-   CHẾ ĐỘ 2: SƠ ĐỒ TỔNG QUAN 11 CỬA (GIỐNG FILE AHK)
-   ========================================================= */
-.zoom-viewport {
-  overflow: auto;
-  text-align: center;
-}
-
-.zoom-inner {
-  display: inline-block;
-  transform-origin: top left;
-}
+/* CHẾ ĐỘ 2: SƠ ĐỒ TỔNG QUAN 11 CỬA */
+.zoom-viewport { overflow: auto; text-align: center; }
+.zoom-inner { display: inline-block; transform-origin: top left; }
 
 .map-board {
   position: relative;
@@ -300,27 +273,14 @@
   font-family: inherit;
   transition: background 0.15s, border-color 0.15s;
 }
-.zone-btn:hover {
-  background: #7a3e20;
-  border-color: #ff9900;
-}
+.zone-btn:hover { background: #7a3e20; border-color: #ff9900; }
 .zone-btn.zone-hi {
   border: 3px solid #ff9900;
   box-shadow: 0 0 10px rgba(255, 153, 0, 0.8);
 }
 
-.zone-title {
-  font-size: 19px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  line-height: 1.15;
-}
-.zone-sub {
-  font-size: 10.5px;
-  margin-top: 2px;
-  color: #ffeaa7;
-  white-space: nowrap;
-}
+.zone-title { font-size: 19px; font-weight: 700; letter-spacing: 1px; line-height: 1.15; }
+.zone-sub { font-size: 10.5px; margin-top: 2px; color: #ffeaa7; white-space: nowrap; }
 .zone-bar {
   width: 88%;
   height: 6px;
@@ -330,10 +290,7 @@
   border-radius: 2px;
   display: flex;
 }
-.zone-bar span {
-  display: block;
-  height: 100%;
-}
+.zone-bar span { display: block; height: 100%; }
 
 .cua-lbl {
   position: absolute;
@@ -407,13 +364,8 @@
   color: #4a2511;
 }
 
-/* =========================================================
-   CHẾ ĐỘ 3: HÌNH TỦ CHI TIẾT TỪNG CỬA (KỆ A -> S, SỐ 1..N)
-   ========================================================= */
-.cabinet-wrap {
-  display: inline-block;
-  text-align: left;
-}
+/* CHẾ ĐỘ 3: HÌNH TỦ CHI TIẾT TỪNG CỬA (KỆ A -> S) */
+.cabinet-wrap { display: inline-block; text-align: left; }
 
 .cabinet-hdr {
   display: flex;
@@ -439,10 +391,7 @@
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
 }
 
-table.grid-tbl {
-  border-collapse: separate;
-  border-spacing: 2px;
-}
+table.grid-tbl { border-collapse: separate; border-spacing: 2px; }
 table.grid-tbl th {
   background: #6e351a;
   color: #fff3d6;
@@ -500,9 +449,7 @@ table.grid-tbl td { padding: 0; }
   border: 1px solid #2b1206;
 }
 
-/* =========================================================
-   MODAL HIỂN THỊ THẺ LINH CỐT KHI NHẤN VÀO 1 Ô
-   ========================================================= */
+/* MODAL HIỂN THỊ THẺ LINH CỐT & CÀI ĐẶT */
 .slot-modal {
   position: fixed;
   inset: 0;
@@ -524,7 +471,7 @@ table.grid-tbl td { padding: 0; }
   position: relative;
   z-index: 1;
   width: 100%;
-  max-width: 480px;
+  max-width: 500px;
   background: #fdfbf7;
   border-radius: 14px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
@@ -561,6 +508,4 @@ table.grid-tbl td { padding: 0; }
   padding: 14px;
   overflow-y: auto;
 }
-.slot-modal-body .urn-card {
-  margin-bottom: 0;
-}
+.slot-modal-body .urn-card { margin-bottom: 0; }

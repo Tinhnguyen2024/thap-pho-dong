@@ -18,6 +18,7 @@
   <nav class="tabs" aria-label="Điều hướng chính">
     <button type="button" class="tab-btn active" data-tab="tracuu">Tra cứu & Sơ đồ 2D</button>
     <button type="button" class="tab-btn" data-tab="tintuc">Thông báo</button>
+    <button type="button" class="tab-settings-btn" id="btnOpenSettings" title="Cài đặt hiển thị ảnh">⚙️ Cài đặt</button>
   </nav>
 
   <main class="workspace-container">
@@ -29,7 +30,7 @@
           <div class="card">
             <form id="searchForm">
               <label for="tuKhoa">Họ và tên (hoặc Mã vị trí / SĐT)</label>
-              <input type="text" id="tuKhoa" placeholder="VD: nguyen quang truong hoặc VII.C5" required>
+              <input type="text" id="tuKhoa" placeholder="VD: lam thanh dat hoặc II.L15" required>
               <div class="hint">Không cần gõ dấu tiếng Việt, không phân biệt chữ hoa hay thường.</div>
 
               <label for="locThem">Lọc thêm khi trùng tên <span class="opt-tag">(Không bắt buộc)</span></label>
@@ -82,6 +83,44 @@
         <button type="button" class="slot-modal-close" id="btnCloseModal" aria-label="Đóng">✕</button>
       </div>
       <div class="slot-modal-body" id="slotModalBody"></div>
+    </div>
+  </div>
+
+  <!-- MODAL CÀI ĐẶT ẨN / HIỆN ẢNH -->
+  <div class="slot-modal" id="settingsModal" hidden aria-modal="true" role="dialog">
+    <div class="slot-modal-backdrop" data-close-settings="true"></div>
+    <div class="slot-modal-dialog settings-dialog">
+      <div class="slot-modal-head">
+        <span>⚙️ Cài đặt hiển thị</span>
+        <button type="button" class="slot-modal-close" id="btnCloseSettings" aria-label="Đóng">✕</button>
+      </div>
+      <div class="slot-modal-body">
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-title">Hiển thị ảnh chân dung trên thẻ</div>
+            <div class="setting-desc">Bật để hiện ảnh chân dung bên trái thẻ Linh Cốt (tải từ Google Drive riêng tư). Tắt để hiển thị thẻ gọn nhẹ không kèm ảnh.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="chkShowPhotos">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-row" id="photoScopeRow">
+          <div class="setting-info">
+            <div class="setting-title">Phạm vi hiển thị ảnh</div>
+            <div class="setting-desc">Chọn nơi cho phép hiển thị ảnh chân dung trên thiết bị này.</div>
+          </div>
+          <select id="selPhotoScope" class="setting-select">
+            <option value="all">Cả Tìm kiếm &amp; Sơ đồ 2D</option>
+            <option value="search_only">Chỉ hiện khi Tìm kiếm</option>
+          </select>
+        </div>
+
+        <div class="setting-server-box" id="serverPhotoStatus">
+          Đang kiểm tra trạng thái quyền ảnh từ máy chủ...
+        </div>
+      </div>
     </div>
   </div>
 

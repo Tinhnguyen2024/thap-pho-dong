@@ -1,15 +1,13 @@
 /**
- * Tách thông tin Tầng - Cửa - Kệ - Số từ tên sheet và mã cột A (VD: "TANG 1", "I.C11" hoặc "VIII.C1").
+ * Tách thông tin Tầng - Cửa - Kệ - Số từ tên sheet và mã cột A (VD: "TANG 3", "II.L15").
  */
 export function parseLocation(sheetName, rawCode) {
   const sheetText = String(sheetName || "").trim();
   const codeText  = String(rawCode || "").trim().toUpperCase();
 
-  // 1. Tách số tầng từ tên sheet (VD: "TANG 1" -> "1", "Tầng 3" -> "3")
   const floorMatch = sheetText.match(/\d+/);
   const tang = floorMatch ? String(parseInt(floorMatch[0], 10)) : sheetText;
 
-  // 2. Tách Cửa (La Mã) - Kệ (Chữ cái A-Z) - Số hũ (Số) từ cột A
   let codeMatch = codeText.match(/^([IVXLCDM]+)\s*[.\-\s/]+\s*([A-Z])\s*[.\-\s/]*\s*(\d+[A-Z0-9]*)$/);
   if (!codeMatch) {
     codeMatch = codeText.match(/^([IVXLCDM]+)([A-Z])(\d+[A-Z0-9]*)$/);

@@ -1,4 +1,23 @@
+import { CONFIG } from "./config.js";
+import { fetchSlotPhoto } from "./api.js";
 import { parseLocation } from "./locationParser.js";
+
+const DEFAULT_BUDDHA_SVG = `
+  <svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true">
+    <circle cx="24" cy="14" r="9" fill="#fde68a" stroke="#d97706" stroke-width="1.5"/>
+    <circle cx="24" cy="13" r="4.2" fill="#f59e0b"/>
+    <path d="M16 30 C16 22 32 22 32 30 Z" fill="#dc2626"/>
+    <path d="M10 34 Q24 27 38 34 Q24 41 10 34 Z" fill="#f472b6" opacity="0.88"/>
+    <path d="M14 35 Q24 30 34 35 Q24 40 14 35 Z" fill="#fbcfe8"/>
+  </svg>
+`;
+
+const NO_PHOTO_SVG = `
+  <svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true">
+    <circle cx="24" cy="18" r="8" fill="#cbd5e1"/>
+    <path d="M10 40 C10 30 38 30 38 40" fill="#cbd5e1"/>
+  </svg>
+`;
 
 export function escapeHtml(str) {
   return String(str || "")
@@ -31,7 +50,14 @@ function getCardType(item) {
   return "LINH CỐT";
 }
 
-export function renderUrnCard(item, { showLocateBtn = true } = {}) {
+function renderBuddhaIcon() {
+  if (CONFIG.BUDDHA_ICON_URL) {
+    return `<img src="${escapeHtml(CONFIG.BUDDHA_ICON_URL)}" alt="Biểu tượng Phật">`;
+  }
+  return DEFAULT_BUDDHA_SVG;
+}
+
+export function renderUrnCard(item, { showLocateBtn = true, showPhoto = false, source = "search" } = {}) {
   const loc = parseLocation(item.khuVuc, item.stt);
   const cardType = getCardType(item);
   const ageInfo = getAgeDisplay(item.tuoi);
@@ -53,27 +79,54 @@ export function renderUrnCard(item, { showLocateBtn = true } = {}) {
        </button>`
     : "";
 
+  let photoColHtml = "";
+  if (showPhoto) {
+    const innerPhoto = item.hasPhoto === false
+      ? `<div class="urn-photo-placeholder">${NO_PHOTO_SVG}<span>Chưa có ảnh</span></div>`
+      : `<div class="urn-photo-loading"
+           data-lazy-photo="true"
+           data-source="${escapeHtml(source)}"
+           data-khuvuc="${escapeHtml(item.khuVuc)}"
+           data-stt="${escapeHtml(item.stt)}"
+           data-hoten="${escapeHtml(item.hoTen)}"
+           data-photoref="${escapeHtml(item.photoRef || "")}">
+           Đang tải ảnh...
+         </div>`;
+
+    photoColHtml = `
+      <div class="urn-photo-col">
+        <div class="urn-buddha">${renderBuddhaIcon()}</div>
+        <div class="urn-photo-frame">${innerPhoto}</div>
+      </div>
+    `;
+  }
+
   return `
-    <article class="urn-card"
+    <article class="urn-card${showPhoto ? "" : " no-photo"}"
       data-tang="${escapeHtml(loc.tang)}"
       data-cua="${escapeHtml(loc.cua)}"
       data-ke="${escapeHtml(loc.ke)}"
       data-so="${escapeHtml(loc.so)}">
-      <div class="urn-type">${escapeHtml(cardType)}</div>
-      <h2 class="urn-name">${escapeHtml(item.hoTen || "CHƯA CẬP NHẬT")}</h2>
+      <div class="urn-body">
+        ${photoColHtml}
+        <div class="urn-info-col">
+          <div class="urn-type">${escapeHtml(cardType)}</div>
+          <h2 class="urn-name">${escapeHtml(item.hoTen || "CHƯA CẬP NHẬT")}</h2>
 
-      <div class="urn-details">
-        <div class="urn-row">
-          <span class="urn-label">Pháp danh:</span>
-          <span class="urn-value">${escapeHtml(item.phapDanh || "—")}</span>
-        </div>
-        <div class="urn-row">
-          <span class="urn-label">${escapeHtml(ageInfo.label)}:</span>
-          <span class="urn-value">${escapeHtml(ageInfo.value)}</span>
-        </div>
-        <div class="urn-row">
-          <span class="urn-label">Quá vãng:</span>
-          <span class="urn-value">${escapeHtml(quaVangText || "—")}</span>
+          <div class="urn-details">
+            <div class="urn-row">
+              <span class="urn-label">Pháp danh:</span>
+              <span class="urn-value">${escapeHtml(item.phapDanh || "—")}</span>
+            </div>
+            <div class="urn-row">
+              <span class="urn-label">${escapeHtml(ageInfo.label)}:</span>
+              <span class="urn-value">${escapeHtml(ageInfo.value)}</span>
+            </div>
+            <div class="urn-row">
+              <span class="urn-label">Quá vãng:</span>
+              <span class="urn-value">${escapeHtml(quaVangText || "—")}</span>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -91,10 +144,52 @@ export function renderUrnCard(item, { showLocateBtn = true } = {}) {
   `;
 }
 
+/**
+ * Tải bất đồng bộ từng ảnh chân dung sau khi thẻ đã hiển thị ngay lập tức
+ */
+export async function hydrateCardPhotos(container) {
+  const placeholders = container.querySelectorAll('[data-lazy-photo="true"]');
+  if (!placeholders.length) return;
+
+  const tasks = Array.from(placeholders).map(async (el) => {
+    const frame = el.parentElement;
+    if (!frame) return;
+
+    try {
+      const res = await fetchSlotPhoto({
+        khuVuc: el.dataset.khuvuc,
+        stt: el.dataset.stt,
+        hoTen: el.dataset.hoten,
+        photoRef: el.dataset.photoref,
+        source: el.dataset.source || "search"
+      });
+
+      if (!frame.isConnected) return;
+
+      if (res && res.ok && res.allowed && res.found && res.dataUrl) {
+        const img = document.createElement("img");
+        img.className = "urn-photo-img";
+        img.alt = `Ảnh chân dung ${el.dataset.hoten || ""}`;
+        img.src = res.dataUrl;
+        frame.innerHTML = "";
+        frame.appendChild(img);
+      } else {
+        frame.innerHTML = `<div class="urn-photo-placeholder">${NO_PHOTO_SVG}<span>Chưa có ảnh</span></div>`;
+      }
+    } catch (e) {
+      if (frame.isConnected) {
+        frame.innerHTML = `<div class="urn-photo-placeholder">${NO_PHOTO_SVG}<span>Không tải được</span></div>`;
+      }
+    }
+  });
+
+  await Promise.allSettled(tasks);
+}
+
 export function renderEmptySlotCard(item) {
   const loc = parseLocation(item.khuVuc, item.stt);
   return `
-    <article class="urn-card urn-card-empty">
+    <article class="urn-card urn-card-empty no-photo">
       <div class="urn-type">TRẠNG THÁI VỊ TRÍ</div>
       <h2 class="urn-name">Ô ĐANG TRỐNG</h2>
       <div class="urn-location">${escapeHtml(loc.displayText)}</div>
@@ -110,7 +205,7 @@ export function renderError(container, message) {
   container.innerHTML = `<div class="msg-error">${escapeHtml(message)}</div>`;
 }
 
-export function renderResults(container, data) {
+export function renderResults(container, data, { showPhoto = false } = {}) {
   let html = `<div class="result-count">Tìm thấy ${data.totalFound} hồ sơ phù hợp:</div>`;
 
   if (data.truncated) {
@@ -122,8 +217,14 @@ export function renderResults(container, data) {
     `;
   }
 
-  html += data.records.map((item) => renderUrnCard(item, { showLocateBtn: true })).join("");
+  html += data.records
+    .map((item) => renderUrnCard(item, { showLocateBtn: true, showPhoto, source: "search" }))
+    .join("");
   container.innerHTML = html;
+
+  if (showPhoto) {
+    hydrateCardPhotos(container);
+  }
 }
 
 export function renderNews(container, items) {
