@@ -6,11 +6,12 @@ import {
   adminVerify,
   clearAllCaches,
   setAdminReadContext
-} from "./api.js?v=4.4";
-import { escapeHtml } from "./ui.js?v=4.4";
+} from "./api.js?v=4.5";
+import { buildF15PreviewPath, buildF6PreviewPath } from "./f6Helper.js?v=4.5";
+import { escapeHtml } from "./ui.js?v=4.5";
 
 const SESSION_TOKEN_KEY = "thapPhoDong_admin_token_v1";
-const DEFAULT_PHOTO_TPL = "TẦNG {TANG}/{CUA}/{KE}/{HOTEN} {HU2}";
+const DEFAULT_F15_TPL = "{TangFolder}/{Cua}/{Ke}/{HoTen} {STT}";
 
 export function createAdminController({
   titleTriggerEl,
@@ -26,17 +27,8 @@ export function createAdminController({
   statusMsgEl,
   settingsForm,
   photoForm,
-  photoModeSelect,
-  photoFolderHint,
-  hideEmptyPhotoChk,
-  photoFolderIdInput,
-  photoFloorsGridEl,
-  photoTemplateInput,
-  resetPhotoTplBtn,
-  photoTokenChipsEl,
-  photoPathPreviewEl,
-  floorPhotoRulesInput,
-  savePhotoBtn,
+  floor6Form,
+  // Tab 1: Thông số
   showFeeVisitChk,
   showMap2DChk,
   totalFloorsInput,
@@ -45,9 +37,57 @@ export function createAdminController({
   showAllFloorsBtn,
   hideAllFloorsBtn,
   previewHiddenChk,
+  ageAddOneSelect,
+  lunarYearFmtSelect,
   siteTitleInput,
   siteSubtitleInput,
   saveSettingsBtn,
+  // Tab 2: Ảnh & 5 tầng dưới
+  photoModeSelect,
+  photoFolderHint,
+  hideEmptyPhotoChk,
+  photoFolderIdInput,
+  floorPrefixInput,
+  f15PadZeroChk,
+  photoFloorsGridEl,
+  photoTemplateInput,
+  resetPhotoTplBtn,
+  photoTokenChipsEl,
+  photoPathPreviewEl,
+  floorPhotoRulesInput,
+  thayTrucListInput,
+  trangThaiListInput,
+  appColQHInput,
+  appColSinhInput,
+  appColCCCDInput,
+  appColNgayCapInput,
+  savePhotoBtn,
+  // Tab 3: Cấu trúc Tầng 6
+  specialFloorsInput,
+  f6StartRowInput,
+  f6ColViTriInput,
+  f6ColHoTenInput,
+  f6ColPhapDanhInput,
+  f6ColTuoiInput,
+  f6ColMatALInput,
+  f6ColMatDLInput,
+  f6ColLienHeInput,
+  f6ColGhiChuInput,
+  f6StripPVChk,
+  f6StripCGChk,
+  f6CleanHTChk,
+  f6PhamViListInput,
+  f6MidSepInput,
+  f6ChuGocListInput,
+  f6PhotoFolderIdInput,
+  f6DaiPrefixInput,
+  f6PadZeroChk,
+  f6SubPathInput,
+  f6FilePatternInput,
+  resetF6DefaultsBtn,
+  f6PathPreviewBoxEl,
+  saveF6Btn,
+  // Tab 4 & 5: Thông báo & Đồng bộ
   newsListEl,
   addNewsBtn,
   saveNewsBtn,
@@ -60,7 +100,7 @@ export function createAdminController({
   let token = "";
   let draftNews = [];
   let draftHiddenSet = new Set();
-  let draftSkipPhotoSet = new Set(["6"]);
+  let draftSkipPhotoSet = new Set();
   let lastAdminSettings = null;
   let tapCount = 0;
   let tapTimer = null;
@@ -135,45 +175,118 @@ export function createAdminController({
     photoFloorsGridEl.innerHTML = photoHtml.join("");
   }
 
-  function updatePathPreview() {
-    const tpl = (photoTemplateInput.value || "").trim() || DEFAULT_PHOTO_TPL;
-    const sample = tpl
-      .replace(/\{TANG\}/gi, "5")
-      .replace(/\{SHEET\}/gi, "TANG 5")
-      .replace(/\{CUA\}/gi, "I")
-      .replace(/\{KE\}/gi, "A")
-      .replace(/\{HU2\}/gi, "03")
-      .replace(/\{HU\}/gi, "3")
-      .replace(/\{HOTEN\}/gi, "NGUYỄN THỊ CHÍNH")
-      .replace(/\{STT\}/gi, "I.A3");
-    photoPathPreviewEl.innerHTML = `<strong>Xem trước (Tầng 5, ô I.A3):</strong><br>${escapeHtml(sample)}.jpg`;
+  function updateF15Preview() {
+    const sample = buildF15PreviewPath({
+      tang: "5",
+      cua: "I",
+      ke: "A",
+      hu: "3",
+      hoTenRaw: "NGUYỄN THỊ CHÍNH",
+      phapDanhRaw: "DIỆU HÒA",
+      floorPrefix: floorPrefixInput.value.trim() || "TẦNG",
+      photoPathTemplate: photoTemplateInput.value.trim() || DEFAULT_F15_TPL,
+      padZero: f15PadZeroChk.checked
+    });
+    photoPathPreviewEl.innerHTML = `<strong>Xem trước (Tầng 5, ô I.A3):</strong><br>${escapeHtml(sample)}`;
+  }
+
+  function updateF6Preview() {
+    const common = {
+      tang: "6",
+      cua: "II",
+      ke: "B",
+      includePV: !f6StripPVChk.checked,
+      includeCG: !f6StripCGChk.checked,
+      floorPrefix: floorPrefixInput.value.trim() || "TẦNG",
+      daiPrefix: f6DaiPrefixInput.value.trim(),
+      subPathPattern: f6SubPathInput.value.trim() || "{TangFolder}/{Cua}/{DaiFolder}",
+      fileNamePattern: f6FilePatternInput.value.trim() || "{HoTen} {PhapDanh} {STT}",
+      padZero: f6PadZeroChk.checked,
+      cleanHoTen: f6CleanHTChk.checked,
+      pvList: f6PhamViListInput.value.trim(),
+      midSep: f6MidSepInput.value,
+      cgList: f6ChuGocListInput.value.trim()
+    };
+    const m1 = buildF6PreviewPath({
+      ...common,
+      hu: "7",
+      hoTenRaw: "TT.THÍCH THIỆN ĐẠO",
+      phapDanhRaw: "ĐỒNG LIỄU THÔNG ĐẠT"
+    });
+    const m2 = buildF6PreviewPath({
+      ...common,
+      hu: "4",
+      hoTenRaw: "TỐNG HỮU TƯỚC",
+      phapDanhRaw: "TK.THÍCH PHÁP TỪ"
+    });
+    f6PathPreviewBoxEl.innerHTML = `
+      <div><strong>Mẫu 1 (TT.THÍCH THIỆN ĐẠO):</strong> ${escapeHtml(m1.fileName)}</div>
+      <div><strong>Mẫu 2 (TK.THÍCH PHÁP TỪ):</strong> ${escapeHtml(m2.fileName)}</div>
+      <div style="margin-top:4px;color:#475569;"><strong>Đường dẫn:</strong> ${escapeHtml(m1.fullPath)}</div>
+    `;
   }
 
   function populateForm(settings, adminSettings, news, stats) {
     const adm = adminSettings || settings || {};
     lastAdminSettings = { ...adm };
+    appStore.applyAdminSettings(adm);
 
+    // Tab 1
     showFeeVisitChk.checked = Boolean(adm.showFeeVisit);
     showMap2DChk.checked = Boolean(adm.showMap2D);
     totalFloorsInput.value = adm.totalFloors || 6;
     maxResultsInput.value = adm.maxResults || 15;
+    ageAddOneSelect.value = adm.ageAddOne === false ? "0" : "1";
+    lunarYearFmtSelect.value = adm.lunarYearFormat === "Number" ? "Number" : "CanChi";
     siteTitleInput.value = adm.siteTitle || "";
     siteSubtitleInput.value = adm.siteSubtitle || "";
 
-    // Tab Ảnh & Đường dẫn
+    // Tab 2
     photoModeSelect.value = adm.photoMode || "ALL";
     photoFolderHint.textContent = adm.photoFolderReady
       ? "Thư mục ảnh Google Drive đã kết nối sẵn sàng."
       : "Chưa có ID thư mục ảnh Drive hợp lệ nên ảnh đang tạm khóa OFF.";
     hideEmptyPhotoChk.checked = Boolean(adm.hideEmptyPhotoFrame);
     photoFolderIdInput.value = adm.photoFolderId || "";
-    photoTemplateInput.value = adm.photoPathTemplate || DEFAULT_PHOTO_TPL;
+    floorPrefixInput.value = adm.floorFolderPrefix || "TẦNG";
+    f15PadZeroChk.checked = adm.f15PadZero !== false;
+    photoTemplateInput.value = adm.photoPathTemplate || DEFAULT_F15_TPL;
     floorPhotoRulesInput.value = adm.floorPhotoRulesRaw || "";
+    thayTrucListInput.value = adm.thayTrucList || "THÍCH TỊNH NGHĨA";
+    trangThaiListInput.value = adm.trangThaiList || "TRỐNG|SINH PHẦN|đã đký thủy táng";
+    appColQHInput.value = adm.appColQuanHe || "";
+    appColSinhInput.value = adm.appColSinh || "";
+    appColCCCDInput.value = adm.appColCCCD || "";
+    appColNgayCapInput.value = adm.appColNgayCap || "";
+
+    // Tab 3: Cấu trúc Tầng 6
+    specialFloorsInput.value = Array.isArray(adm.specialFloors) ? adm.specialFloors.join(",") : "6";
+    f6StartRowInput.value = adm.f6StartRow || 4;
+    f6ColViTriInput.value = adm.f6ColViTri || "A";
+    f6ColHoTenInput.value = adm.f6ColHoTen || "B";
+    f6ColPhapDanhInput.value = adm.f6ColPhapDanh || "C";
+    f6ColTuoiInput.value = adm.f6ColTuoi || "D";
+    f6ColMatALInput.value = adm.f6ColMatAL || "E";
+    f6ColMatDLInput.value = adm.f6ColMatDL || "F";
+    f6ColLienHeInput.value = adm.f6ColLienHe || "G";
+    f6ColGhiChuInput.value = adm.f6ColGhiChu || "H";
+    f6StripPVChk.checked = adm.f6StripPhamVi !== false;
+    f6StripCGChk.checked = adm.f6StripChuGoc !== false;
+    f6CleanHTChk.checked = adm.f6CleanHoTen !== false;
+    f6PhamViListInput.value = adm.f6PhamViList || "TKT|HT|ĐĐ|DD|TT|TK|TĐ|TD|NS|NT|SC";
+    f6MidSepInput.value = adm.f6MidSep !== undefined ? adm.f6MidSep : ".,-/–—:";
+    f6ChuGocListInput.value = adm.f6ChuGocList || "THÍCH";
+    f6PhotoFolderIdInput.value = adm.f6PhotoFolderId || "";
+    f6DaiPrefixInput.value = adm.f6DaiPrefix !== undefined ? adm.f6DaiPrefix : "DÃI";
+    f6PadZeroChk.checked = adm.f6PadZero !== false;
+    f6SubPathInput.value = adm.f6SubPathPattern || "{TangFolder}/{Cua}/{DaiFolder}";
+    f6FilePatternInput.value = adm.f6FileNamePattern || "{HoTen} {PhapDanh} {STT}";
 
     draftHiddenSet = new Set((adm.hiddenFloors || []).map((x) => String(x)));
     draftSkipPhotoSet = new Set((adm.skipPhotoFloors || []).map((x) => String(x)));
     renderFloorsCheckboxes(adm.totalFloors || 6);
-    updatePathPreview();
+    updateF15Preview();
+    updateF6Preview();
 
     draftNews = Array.isArray(news)
       ? news.map((n) => ({
@@ -192,10 +305,11 @@ export function createAdminController({
         exportXlsxBtn.hidden = true;
       }
     }
+
     const photoCount = stats && typeof stats.photoCount === "number" ? stats.photoCount : 0;
     syncStatsEl.innerHTML = `
       <strong>Trạng thái chỉ mục ảnh Drive:</strong> hiện có <strong>${photoCount}</strong> ảnh đã lập chỉ mục.<br>
-      Lưu ý: Sau khi đổi <em>Thư mục ảnh gốc</em> hoặc bật/tắt <em>Tầng map ảnh</em>, hãy bấm <strong>Quét lại chỉ mục ảnh Drive ngay</strong> bên dưới.
+      Lưu ý: Sau khi đổi <em>Thư mục ảnh gốc</em>, <em>Thư mục riêng Tầng 6</em> hoặc bật/tắt <em>Tầng map ảnh</em>, hãy bấm <strong>Quét lại chỉ mục ảnh Drive ngay</strong>.
     `;
   }
 
@@ -204,13 +318,12 @@ export function createAdminController({
       newsListEl.innerHTML = `<div class="hint">Chưa có bài thông báo nào. Bấm "Thêm thông báo" để tạo mới.</div>`;
       return;
     }
-
     newsListEl.innerHTML = draftNews
       .map(
         (item, idx) => `
         <div class="admin-news-item" data-news-idx="${idx}">
           <div class="admin-news-item-top">
-            <input type="text" data-news-field="date" placeholder="Nhãn / Ngày (VD: THÔNG BÁO)" value="${escapeHtml(item.date)}">
+            <input type="text" data-news-field="date" placeholder="Nhãn / Ngày" value="${escapeHtml(item.date)}">
             <button type="button" class="admin-news-del" data-del-news="${idx}">Xóa</button>
           </div>
           <input type="text" data-news-field="title" placeholder="Tiêu đề thông báo" value="${escapeHtml(item.title)}">
@@ -227,9 +340,7 @@ export function createAdminController({
       const date  = box.querySelector('[data-news-field="date"]').value.trim();
       const title = box.querySelector('[data-news-field="title"]').value.trim();
       const body  = box.querySelector('[data-news-field="body"]').value.trim();
-      if (title || body) {
-        items.push({ date: date || "THÔNG BÁO", title, body });
-      }
+      if (title || body) items.push({ date: date || "THÔNG BÁO", title, body });
     });
     return items;
   }
@@ -246,7 +357,9 @@ export function createAdminController({
     return {
       photoMode: photoModeSelect.value,
       photoFolderId: photoFolderIdInput.value.trim(),
-      photoPathTemplate: photoTemplateInput.value.trim() || DEFAULT_PHOTO_TPL,
+      floorFolderPrefix: floorPrefixInput.value.trim() || "TẦNG",
+      photoPathTemplate: photoTemplateInput.value.trim() || DEFAULT_F15_TPL,
+      f15PadZero: f15PadZeroChk.checked,
       floorPhotoRulesRaw: floorPhotoRulesInput.value.trim(),
       skipPhotoFloors,
       hideEmptyPhotoFrame: hideEmptyPhotoChk.checked,
@@ -256,7 +369,37 @@ export function createAdminController({
       totalFloors,
       maxResults: Number(maxResultsInput.value) || 15,
       siteTitle: siteTitleInput.value.trim(),
-      siteSubtitle: siteSubtitleInput.value.trim()
+      siteSubtitle: siteSubtitleInput.value.trim(),
+      ageAddOne: ageAddOneSelect.value === "1",
+      lunarYearFormat: lunarYearFmtSelect.value === "Number" ? "Number" : "CanChi",
+      thayTrucList: thayTrucListInput.value.trim(),
+      trangThaiList: trangThaiListInput.value.trim(),
+      appColQuanHe: appColQHInput.value.trim().toUpperCase(),
+      appColSinh: appColSinhInput.value.trim().toUpperCase(),
+      appColCCCD: appColCCCDInput.value.trim().toUpperCase(),
+      appColNgayCap: appColNgayCapInput.value.trim().toUpperCase(),
+
+      specialFloors: specialFloorsInput.value.trim(),
+      f6StartRow: Number(f6StartRowInput.value) || 4,
+      f6ColViTri: f6ColViTriInput.value.trim().toUpperCase() || "A",
+      f6ColHoTen: f6ColHoTenInput.value.trim().toUpperCase() || "B",
+      f6ColPhapDanh: f6ColPhapDanhInput.value.trim().toUpperCase() || "C",
+      f6ColTuoi: f6ColTuoiInput.value.trim().toUpperCase() || "D",
+      f6ColMatAL: f6ColMatALInput.value.trim().toUpperCase() || "E",
+      f6ColMatDL: f6ColMatDLInput.value.trim().toUpperCase() || "F",
+      f6ColLienHe: f6ColLienHeInput.value.trim().toUpperCase() || "G",
+      f6ColGhiChu: f6ColGhiChuInput.value.trim().toUpperCase() || "H",
+      f6StripPhamVi: f6StripPVChk.checked,
+      f6StripChuGoc: f6StripCGChk.checked,
+      f6CleanHoTen: f6CleanHTChk.checked,
+      f6PhamViList: f6PhamViListInput.value.trim(),
+      f6MidSep: f6MidSepInput.value,
+      f6ChuGocList: f6ChuGocListInput.value.trim(),
+      f6PhotoFolderId: f6PhotoFolderIdInput.value.trim(),
+      f6DaiPrefix: f6DaiPrefixInput.value.trim(),
+      f6PadZero: f6PadZeroChk.checked,
+      f6SubPathPattern: f6SubPathInput.value.trim() || "{TangFolder}/{Cua}/{DaiFolder}",
+      f6FileNamePattern: f6FilePatternInput.value.trim() || "{HoTen} {PhapDanh} {STT}"
     };
   }
 
@@ -266,10 +409,7 @@ export function createAdminController({
     showStatus("");
 
     try {
-      const payload = {
-        token,
-        settings: buildFullSettingsPayload()
-      };
+      const payload = { token, settings: buildFullSettingsPayload() };
       if (newsOverride !== undefined) payload.news = newsOverride;
 
       const res = await adminSaveSettings(payload);
@@ -330,66 +470,86 @@ export function createAdminController({
     modalEl.hidden = true;
   }
 
-  // Sự kiện lưới chọn Ẩn/Hiện từng tầng & Bỏ qua ảnh theo tầng
+  // Event listeners
   floorsGridEl.addEventListener("change", (e) => {
     const chk = e.target.closest("[data-floor-vis]");
     if (!chk) return;
-    const fStr = chk.dataset.floorVis;
-    if (chk.checked) draftHiddenSet.delete(fStr);
-    else draftHiddenSet.add(fStr);
+    if (chk.checked) draftHiddenSet.delete(chk.dataset.floorVis);
+    else draftHiddenSet.add(chk.dataset.floorVis);
     renderFloorsCheckboxes(totalFloorsInput.value);
   });
 
   photoFloorsGridEl.addEventListener("change", (e) => {
     const chk = e.target.closest("[data-floor-photo]");
     if (!chk) return;
-    const fStr = chk.dataset.floorPhoto;
-    if (chk.checked) draftSkipPhotoSet.delete(fStr);
-    else draftSkipPhotoSet.add(fStr);
+    if (chk.checked) draftSkipPhotoSet.delete(chk.dataset.floorPhoto);
+    else draftSkipPhotoSet.add(chk.dataset.floorPhoto);
     renderFloorsCheckboxes(totalFloorsInput.value);
   });
 
-  totalFloorsInput.addEventListener("input", () => {
-    renderFloorsCheckboxes(totalFloorsInput.value);
-  });
-
+  totalFloorsInput.addEventListener("input", () => renderFloorsCheckboxes(totalFloorsInput.value));
   showAllFloorsBtn.addEventListener("click", () => {
     draftHiddenSet.clear();
     renderFloorsCheckboxes(totalFloorsInput.value);
   });
-
   hideAllFloorsBtn.addEventListener("click", () => {
     const total = Math.max(1, Math.min(12, Number(totalFloorsInput.value) || 6));
     draftHiddenSet.clear();
     for (let f = 1; f <= total; f++) draftHiddenSet.add(String(f));
     renderFloorsCheckboxes(total);
   });
+  previewHiddenChk.addEventListener("change", syncAdminPreviewContext);
 
-  previewHiddenChk.addEventListener("change", () => {
-    syncAdminPreviewContext();
-  });
-
-  // Bộ chèn nhanh thẻ biến vào cấu trúc đường dẫn ảnh
-  photoTemplateInput.addEventListener("input", updatePathPreview);
-
+  // Live preview 5 tầng dưới
+  [photoTemplateInput, floorPrefixInput].forEach((el) => el.addEventListener("input", () => {
+    updateF15Preview();
+    updateF6Preview();
+  }));
+  f15PadZeroChk.addEventListener("change", updateF15Preview);
   resetPhotoTplBtn.addEventListener("click", () => {
-    photoTemplateInput.value = DEFAULT_PHOTO_TPL;
-    updatePathPreview();
+    photoTemplateInput.value = DEFAULT_F15_TPL;
+    updateF15Preview();
   });
-
   photoTokenChipsEl.addEventListener("click", (e) => {
     const chip = e.target.closest("[data-insert-token]");
     if (!chip) return;
     const tok = chip.dataset.insertToken;
     const start = photoTemplateInput.selectionStart ?? photoTemplateInput.value.length;
     const end = photoTemplateInput.selectionEnd ?? photoTemplateInput.value.length;
-    const before = photoTemplateInput.value.slice(0, start);
-    const after = photoTemplateInput.value.slice(end);
-    photoTemplateInput.value = before + tok + after;
+    photoTemplateInput.value = photoTemplateInput.value.slice(0, start) + tok + photoTemplateInput.value.slice(end);
     photoTemplateInput.focus();
-    const pos = start + tok.length;
-    try { photoTemplateInput.setSelectionRange(pos, pos); } catch (err) {}
-    updatePathPreview();
+    try { photoTemplateInput.setSelectionRange(start + tok.length, start + tok.length); } catch (err) {}
+    updateF15Preview();
+  });
+
+  // Live preview Tầng 6
+  [f6DaiPrefixInput, f6SubPathInput, f6FilePatternInput, f6PhamViListInput, f6MidSepInput, f6ChuGocListInput]
+    .forEach((el) => el.addEventListener("input", updateF6Preview));
+  [f6StripPVChk, f6StripCGChk, f6CleanHTChk, f6PadZeroChk]
+    .forEach((el) => el.addEventListener("change", updateF6Preview));
+
+  resetF6DefaultsBtn.addEventListener("click", () => {
+    specialFloorsInput.value = "6";
+    f6StartRowInput.value = 4;
+    f6ColViTriInput.value = "A";
+    f6ColHoTenInput.value = "B";
+    f6ColPhapDanhInput.value = "C";
+    f6ColTuoiInput.value = "D";
+    f6ColMatALInput.value = "E";
+    f6ColMatDLInput.value = "F";
+    f6ColLienHeInput.value = "G";
+    f6ColGhiChuInput.value = "H";
+    f6StripPVChk.checked = true;
+    f6StripCGChk.checked = true;
+    f6CleanHTChk.checked = true;
+    f6PhamViListInput.value = "TKT|HT|ĐĐ|DD|TT|TK|TĐ|TD|NS|NT|SC";
+    f6MidSepInput.value = ".,-/–—:";
+    f6ChuGocListInput.value = "THÍCH";
+    f6DaiPrefixInput.value = "DÃI";
+    f6PadZeroChk.checked = true;
+    f6SubPathInput.value = "{TangFolder}/{Cua}/{DaiFolder}";
+    f6FilePatternInput.value = "{HoTen} {PhapDanh} {STT}";
+    updateF6Preview();
   });
 
   titleTriggerEl.addEventListener("click", () => {
@@ -400,13 +560,10 @@ export function createAdminController({
       openAdminModal();
       return;
     }
-    tapTimer = setTimeout(() => {
-      tapCount = 0;
-    }, 2200);
+    tapTimer = setTimeout(() => { tapCount = 0; }, 2200);
   });
 
   navAdminBtn.addEventListener("click", openAdminModal);
-
   closeBtn.addEventListener("click", closeAdminModal);
   modalEl.addEventListener("click", (e) => {
     if (e.target.dataset.closeAdmin === "true") closeAdminModal();
@@ -437,7 +594,6 @@ export function createAdminController({
         loginMsgEl.innerHTML = `<div class="msg-error">${escapeHtml((res && res.msg) || "Đăng nhập thất bại.")}</div>`;
         return;
       }
-
       saveToken(res.token);
       passwordInput.value = "";
       loginView.hidden = true;
@@ -461,7 +617,12 @@ export function createAdminController({
 
   photoForm.addEventListener("submit", (e) => {
     e.preventDefault();
-    saveSettingsBundle(savePhotoBtn, "💾 Lưu cấu hình ảnh & đường dẫn");
+    saveSettingsBundle(savePhotoBtn, "💾 Lưu cấu hình ảnh & 5 tầng dưới");
+  });
+
+  floor6Form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    saveSettingsBundle(saveF6Btn, "💾 Lưu cấu trúc Tầng 6 lên Google Sheets");
   });
 
   addNewsBtn.addEventListener("click", () => {
@@ -506,7 +667,6 @@ export function createAdminController({
           showStatus((res && res.msg) || "Đồng bộ thất bại.", true);
           return;
         }
-
         clearAllCaches();
         if (res.stats) {
           populateForm(appStore.getSnapshot(), lastAdminSettings, appStore.getSnapshot().news, res.stats);
@@ -533,23 +693,28 @@ export function createAdminController({
   if (token) {
     navAdminBtn.hidden = false;
     appStore.setAdminLoggedIn(true);
+    // Tự nạp adminSettings ngầm để form sửa có sẵn cấu hình Tầng 6 ngay cả khi chưa mở hộp thoại Quản trị
+    adminVerify(token)
+      .then((res) => {
+        if (res && res.ok) {
+          appStore.applyAdminSettings(res.adminSettings || res.settings);
+        } else if (res && res.unauthorized) {
+          saveToken("");
+        }
+      })
+      .catch(() => {});
   }
 
   const urlParams = new URLSearchParams(window.location.search);
   if (urlParams.get("admin") === "1" || window.location.hash === "#admin") {
     openAdminModal();
-    try {
-      const cleanUrl = window.location.pathname;
-      window.history.replaceState({}, "", cleanUrl);
-    } catch (e) {}
+    try { window.history.replaceState({}, "", window.location.pathname); } catch (e) {}
   }
 
   function handleSessionExpired(msg) {
     saveToken("");
     openAdminModal();
-    if (msg) {
-      loginMsgEl.innerHTML = `<div class="msg-error">${escapeHtml(msg)}</div>`;
-    }
+    if (msg) loginMsgEl.innerHTML = `<div class="msg-error">${escapeHtml(msg)}</div>`;
   }
 
   return {

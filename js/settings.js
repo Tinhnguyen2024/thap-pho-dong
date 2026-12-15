@@ -1,4 +1,4 @@
-import * as ConfigModule from "./config.js?v=4.4";
+import * as ConfigModule from "./config.js?v=4.5";
 
 const CFG = ConfigModule.CONFIG || {};
 const DEFAULT_NEWS = ConfigModule.FALLBACK_NEWS || ConfigModule.NEWS_ITEMS || [
@@ -29,13 +29,16 @@ export function createAppStateStore() {
   const state = {
     photoMode: "ALL",
     photoFolderReady: true,
-    skipPhotoFloors: ["6"],
+    skipPhotoFloors: [],
     hideEmptyPhotoFrame: false,
     showFeeVisit: true,
     showMap2D: true,
     hiddenFloors: [],
+    specialFloors: ["6"],
+    f6DaiPrefix: "DÃI",
     adminPreviewHidden: false,
     isAdminLoggedIn: false,
+    adminSettings: null,
     maxResults: 15,
     totalFloors: Number(CFG.TOTAL_FLOORS) || 6,
     siteTitle: CFG.SITE_TITLE || "THÁP PHỔ ĐỒNG",
@@ -53,6 +56,8 @@ export function createAppStateStore() {
       ...state,
       hiddenFloors: [...state.hiddenFloors],
       skipPhotoFloors: [...state.skipPhotoFloors],
+      specialFloors: [...state.specialFloors],
+      adminSettings: state.adminSettings ? { ...state.adminSettings } : null,
       news: Array.isArray(state.news) ? [...state.news] : []
     };
   }
@@ -77,6 +82,7 @@ export function createAppStateStore() {
     assign("totalFloors", srvSettings.totalFloors);
     assign("siteTitle", srvSettings.siteTitle);
     assign("siteSubtitle", srvSettings.siteSubtitle);
+    assign("f6DaiPrefix", srvSettings.f6DaiPrefix);
 
     if (Array.isArray(srvSettings.hiddenFloors)) {
       const nextHidden = normalizeFloorArray(srvSettings.hiddenFloors);
@@ -94,7 +100,21 @@ export function createAppStateStore() {
       }
     }
 
+    if (Array.isArray(srvSettings.specialFloors)) {
+      const nextSpec = normalizeFloorArray(srvSettings.specialFloors);
+      if (nextSpec.join(",") !== state.specialFloors.join(",")) {
+        state.specialFloors = nextSpec;
+        changed = true;
+      }
+    }
+
     if (changed) notify();
+  }
+
+  function applyAdminSettings(adm) {
+    if (!adm || typeof adm !== "object") return;
+    state.adminSettings = { ...adm };
+    applyServerSettings(adm);
   }
 
   function applyServerNews(newsList) {
@@ -107,6 +127,7 @@ export function createAppStateStore() {
     const val = Boolean(loggedIn);
     if (state.isAdminLoggedIn !== val) {
       state.isAdminLoggedIn = val;
+      if (!val) state.adminSettings = null;
       notify();
     }
   }
@@ -117,6 +138,12 @@ export function createAppStateStore() {
       state.adminPreviewHidden = val;
       notify();
     }
+  }
+
+  function isSpecialFloor(floorOrSheet) {
+    const m = String(floorOrSheet || "").match(/\d+/);
+    if (!m) return false;
+    return state.specialFloors.includes(String(parseInt(m[0], 10)));
   }
 
   function isFloorHiddenForPublic(floorNum) {
@@ -142,9 +169,11 @@ export function createAppStateStore() {
   return {
     getSnapshot,
     applyServerSettings,
+    applyAdminSettings,
     applyServerNews,
     setAdminLoggedIn,
     setAdminPreviewHidden,
+    isSpecialFloor,
     isFloorHiddenForPublic,
     isFloorVisible,
     shouldDisplayPhoto,

@@ -1,4 +1,4 @@
-import * as ConfigModule from "./config.js?v=4.4";
+import * as ConfigModule from "./config.js?v=4.5";
 
 const CFG = ConfigModule.CONFIG || {};
 const floorCache = new Map();
@@ -68,7 +68,7 @@ export async function fetchSlotDetail({ floor, sheetName, stt }) {
   return data;
 }
 
-export async function fetchSlotPhoto({ khuVuc, stt, hoTen, sinhPhan, photoRef, source }) {
+export async function fetchSlotPhoto({ khuVuc, stt, hoTen, phapDanh, sinhPhan, photoRef, source }) {
   const key = `${source}|${khuVuc}|${String(stt || "").toUpperCase()}`;
   if (photoCache.has(key)) {
     return photoCache.get(key);
@@ -78,6 +78,7 @@ export async function fetchSlotPhoto({ khuVuc, stt, hoTen, sinhPhan, photoRef, s
     khuVuc,
     stt,
     hoTen,
+    phapDanh,
     sinhPhan,
     photoRef,
     source

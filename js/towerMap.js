@@ -1,7 +1,7 @@
-import * as ConfigModule from "./config.js?v=4.4";
-import { clearAllCaches, fetchFloorMap, fetchSlotDetail } from "./api.js?v=4.4";
-import { COLOR_MAP, normalizeSlotKey, parseLocation } from "./locationParser.js?v=4.4";
-import { escapeHtml, hydrateCardPhotos, renderEmptySlotCard, renderUrnCard } from "./ui.js?v=4.4";
+import * as ConfigModule from "./config.js?v=4.5";
+import { clearAllCaches, fetchFloorMap, fetchSlotDetail } from "./api.js?v=4.5";
+import { COLOR_MAP, normalizeSlotKey, parseLocation } from "./locationParser.js?v=4.5";
+import { escapeHtml, hydrateCardPhotos, renderEmptySlotCard, renderUrnCard } from "./ui.js?v=4.5";
 
 const ALL_ZONES = ConfigModule.ALL_ZONES || ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
 const DEFAULT_SHELVES = ConfigModule.DEFAULT_SHELVES || [
@@ -315,7 +315,8 @@ export function createTowerMapController({
     if (!zEntry || zEntry.shelves.size === 0 || maxCol === 0) {
       bodyHtml = `<div style="padding:20px; color:#ffeaa7;">Không có dữ liệu kệ cho Cửa ${escapeHtml(z)} tại ${escapeHtml(state.sheetName)}.</div>`;
     } else {
-      let colHdr = `<tr><th class="row-hdr">Kệ</th>`;
+      const rowHdrLbl = appStore.isSpecialFloor(state.floor) ? "Dãi" : "Kệ";
+      let colHdr = `<tr><th class="row-hdr">${rowHdrLbl}</th>`;
       for (let n = 1; n <= maxCol; n++) {
         colHdr += `<th>${n}</th>`;
       }

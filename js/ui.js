@@ -1,6 +1,6 @@
-import * as ConfigModule from "./config.js?v=4.4";
-import { fetchSlotPhoto } from "./api.js?v=4.4";
-import { parseLocation } from "./locationParser.js?v=4.4";
+import * as ConfigModule from "./config.js?v=4.5";
+import { fetchSlotPhoto } from "./api.js?v=4.5";
+import { parseLocation } from "./locationParser.js?v=4.5";
 
 const CFG = ConfigModule.CONFIG || {};
 
@@ -45,10 +45,14 @@ export function isSinhPhanRecord(item) {
   return sp.includes("sinh phan") || sp.includes("sanh phan");
 }
 
-function getAgeDisplay(rawAge) {
+function getAgeDisplay(rawAge, isSpecialFloor = false) {
   const clean = String(rawAge || "").trim();
+  if (isSpecialFloor) {
+    if (!clean) return { label: "Trụ thế", value: "—" };
+    const value = /tu[ổo]i/i.test(clean) ? clean : `${clean} TUỔI`;
+    return { label: "Trụ thế", value };
+  }
   if (!clean) return { label: "Hưởng dương", value: "—" };
-
   const num = parseInt(clean, 10);
   const label = !isNaN(num) && num >= 60 ? "Hưởng thọ" : "Hưởng dương";
   const value = /tu[ổo]i/i.test(clean) ? clean : `${clean} TUỔI`;
@@ -56,13 +60,10 @@ function getAgeDisplay(rawAge) {
 }
 
 function getCardType(item) {
+  if (item && item.isSpecialFloor) return "LINH CỐT";
   const sp = removeAccentsLite(item && item.sinhPhan);
-  if (sp.includes("sinh phan") || sp.includes("sanh phan")) {
-    return "SINH PHẦN";
-  }
-  if (sp.includes("thuy")) {
-    return "THỦY TÁNG";
-  }
+  if (sp.includes("sinh phan") || sp.includes("sanh phan")) return "SINH PHẦN";
+  if (sp.includes("thuy")) return "THỦY TÁNG";
   return "LINH CỐT";
 }
 
@@ -85,11 +86,11 @@ export function renderUrnCard(
   } = {}
 ) {
   const loc = parseLocation(item.khuVuc, item.stt);
+  const isF6 = Boolean(item.isSpecialFloor);
   const cardType = getCardType(item);
-  const ageInfo = getAgeDisplay(item.tuoi);
-  const isSinhPhan = isSinhPhanRecord(item);
+  const ageInfo = getAgeDisplay(item.tuoi, isF6);
+  const isSinhPhan = !isF6 && isSinhPhanRecord(item);
 
-  // SINH PHẦN tuyệt đối không hiện ảnh và không hiện khung ảnh
   const effectiveShowPhoto =
     showPhoto && !isSinhPhan && !(hideEmptyPhotoFrame && item.hasPhoto === false);
 
@@ -101,6 +102,10 @@ export function renderUrnCard(
     .filter(Boolean)
     .join(" ");
 
+  const locDisplay = loc.isParsed && isF6
+    ? `Tầng: ${loc.tang} - Cửa: ${loc.cua} - Dãi: ${loc.ke} - Số: ${loc.so}`
+    : loc.displayText;
+
   const locateBtnHtml = showLocateBtn && loc.isParsed
     ? `<button type="button" class="btn-locate-map"
          data-locate-floor="${escapeHtml(loc.tang)}"
@@ -110,21 +115,41 @@ export function renderUrnCard(
        </button>`
     : "";
 
-  const adminEditBtnHtml = isAdmin
-    ? `<button type="button" class="btn-admin-edit-slot"
-         data-admin-edit-sheet="${escapeHtml(item.khuVuc)}"
-         data-admin-edit-floor="${escapeHtml(loc.tang)}"
-         data-admin-edit-stt="${escapeHtml(item.stt)}">
-         ✏️ Chỉnh sửa thông tin &amp; ảnh (Admin)
-       </button>`
-    : "";
+  let adminBtnsHtml = "";
+  if (isAdmin) {
+    const ds = `data-admin-edit-sheet="${escapeHtml(item.khuVuc)}" data-admin-edit-floor="${escapeHtml(loc.tang)}" data-admin-edit-stt="${escapeHtml(item.stt)}"`;
+    if (isSinhPhan) {
+      adminBtnsHtml = `
+        <div class="admin-card-actions">
+          <button type="button" class="btn-admin-alt" ${ds} data-admin-mode="nhapcot">📥 Nhập cốt vào tháp</button>
+          <button type="button" class="btn-admin-edit-slot" ${ds} data-admin-mode="edit">✏️ Sửa sinh phần</button>
+        </div>
+      `;
+    } else {
+      adminBtnsHtml = `
+        <div class="admin-card-actions">
+          <button type="button" class="btn-admin-edit-slot" ${ds} data-admin-mode="edit">✏️ Sửa thông tin &amp; ảnh</button>
+          <button type="button" class="btn-admin-swap" ${ds} data-admin-mode="swap">🔄 Hoán đổi vị trí</button>
+        </div>
+      `;
+    }
+  }
 
-  const pillsHtml = showFeeVisit
-    ? `<div class="pill-group">
-         <span class="pill ${phiClass}">${escapeHtml(phiText)}</span>
-         <span class="pill pill-neutral">${escapeHtml(viengText)}</span>
-       </div>`
-    : "";
+  let metaRowHtml = "";
+  if (!isF6) {
+    const pillsHtml = showFeeVisit
+      ? `<div class="pill-group">
+           <span class="pill ${phiClass}">${escapeHtml(phiText)}</span>
+           <span class="pill pill-neutral">${escapeHtml(viengText)}</span>
+         </div>`
+      : "";
+    metaRowHtml = `
+      <div class="urn-meta">
+        <span class="urn-submeta">Ngày gửi: <strong>${escapeHtml(item.ngayGui || "—")}</strong></span>
+        ${pillsHtml}
+      </div>
+    `;
+  }
 
   let photoColHtml = "";
   if (effectiveShowPhoto) {
@@ -136,6 +161,7 @@ export function renderUrnCard(
            data-khuvuc="${escapeHtml(item.khuVuc)}"
            data-stt="${escapeHtml(item.stt)}"
            data-hoten="${escapeHtml(item.hoTen)}"
+           data-phapdanh="${escapeHtml(item.phapDanh || "")}"
            data-sinhphan="${escapeHtml(item.sinhPhan || "")}"
            data-photoref="${escapeHtml(item.photoRef || "")}">
            Đang tải ảnh...
@@ -149,6 +175,8 @@ export function renderUrnCard(
     `;
   }
 
+  const phapLabel = isF6 ? "Pháp húy:" : "Pháp danh:";
+
   return `
     <article class="urn-card${effectiveShowPhoto ? "" : " no-photo"}"
       data-tang="${escapeHtml(loc.tang)}"
@@ -159,11 +187,11 @@ export function renderUrnCard(
         ${photoColHtml}
         <div class="urn-info-col">
           <div class="urn-type">${escapeHtml(cardType)}</div>
-          <h2 class="urn-name">${escapeHtml(item.hoTen || "CHƯA CẬP NHẬT")}</h2>
+          <h2 class="urn-name">${escapeHtml(item.hoTen || item.phapDanh || "CHƯA CẬP NHẬT")}</h2>
 
           <div class="urn-details">
             <div class="urn-row">
-              <span class="urn-label">Pháp danh:</span>
+              <span class="urn-label">${phapLabel}</span>
               <span class="urn-value">${escapeHtml(item.phapDanh || "—")}</span>
             </div>
             <div class="urn-row">
@@ -178,14 +206,10 @@ export function renderUrnCard(
         </div>
       </div>
 
-      <div class="urn-location">${escapeHtml(loc.displayText)}</div>
-
-      <div class="urn-meta">
-        <span class="urn-submeta">Ngày gửi: <strong>${escapeHtml(item.ngayGui || "—")}</strong></span>
-        ${pillsHtml}
-      </div>
+      <div class="urn-location">${escapeHtml(locDisplay)}</div>
+      ${metaRowHtml}
       ${locateBtnHtml}
-      ${adminEditBtnHtml}
+      ${adminBtnsHtml}
     </article>
   `;
 }
@@ -203,6 +227,7 @@ export async function hydrateCardPhotos(container) {
         khuVuc: el.dataset.khuvuc,
         stt: el.dataset.stt,
         hoTen: el.dataset.hoten,
+        phapDanh: el.dataset.phapdanh || "",
         sinhPhan: el.dataset.sinhphan || "",
         photoRef: el.dataset.photoref,
         source: el.dataset.source || "search"
@@ -232,20 +257,35 @@ export async function hydrateCardPhotos(container) {
 
 export function renderEmptySlotCard(item, { isAdmin = false } = {}) {
   const loc = parseLocation(item.khuVuc, item.stt);
-  const adminBtnHtml = isAdmin
-    ? `<button type="button" class="btn-admin-edit-slot"
-         data-admin-edit-sheet="${escapeHtml(item.khuVuc)}"
-         data-admin-edit-floor="${escapeHtml(loc.tang)}"
-         data-admin-edit-stt="${escapeHtml(item.stt)}">
-         ➕ Đăng ký hồ sơ vào ô trống (Admin)
-       </button>`
-    : "";
+  const isF6 = Boolean(item.isSpecialFloor);
+  const locDisplay = loc.isParsed && isF6
+    ? `Tầng: ${loc.tang} - Cửa: ${loc.cua} - Dãi: ${loc.ke} - Số: ${loc.so}`
+    : loc.displayText;
+
+  let adminBtnHtml = "";
+  if (isAdmin) {
+    const ds = `data-admin-edit-sheet="${escapeHtml(item.khuVuc)}" data-admin-edit-floor="${escapeHtml(loc.tang)}" data-admin-edit-stt="${escapeHtml(item.stt)}"`;
+    if (isF6) {
+      adminBtnHtml = `
+        <div class="admin-card-actions single">
+          <button type="button" class="btn-admin-edit-slot" ${ds} data-admin-mode="register">➕ Đăng ký thông tin hũ cốt (Tầng ${escapeHtml(loc.tang)})</button>
+        </div>
+      `;
+    } else {
+      adminBtnHtml = `
+        <div class="admin-card-actions">
+          <button type="button" class="btn-admin-edit-slot" ${ds} data-admin-mode="register">➕ Đăng ký hũ cốt</button>
+          <button type="button" class="btn-admin-alt" ${ds} data-admin-mode="sinhphan">🟦 Đăng ký sanh phần</button>
+        </div>
+      `;
+    }
+  }
 
   return `
     <article class="urn-card urn-card-empty no-photo">
       <div class="urn-type">TRẠNG THÁI VỊ TRÍ</div>
       <h2 class="urn-name">Ô ĐANG TRỐNG</h2>
-      <div class="urn-location">${escapeHtml(loc.displayText)}</div>
+      <div class="urn-location">${escapeHtml(locDisplay)}</div>
       <div class="urn-meta">
         <span class="urn-submeta">Khu vực: <strong>${escapeHtml(item.khuVuc || "—")}</strong></span>
         <span class="pill pill-ok">Sẵn sàng đăng ký</span>

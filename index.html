@@ -3,36 +3,34 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Tháp Phổ Đồng - Tra Cứu & Sơ Đồ 2D</title>
-  <meta property="og:title" content="Cổng Thông Tin, Tra Cứu & Sơ Đồ 2D Tháp Phổ Đồng">
+  <title>Tháp Phổ Đồng - Tra Cứu &amp; Sơ Đồ 2D</title>
+  <meta property="og:title" content="Cổng Thông Tin, Tra Cứu &amp; Sơ Đồ 2D Tháp Phổ Đồng">
   <meta property="og:description" content="Tra cứu nhanh vị trí Tầng - Cửa - Kệ - Số và xem sơ đồ Tháp trực tuyến.">
-  <link rel="stylesheet" href="css/style.css?v=4.4">
-  <link rel="stylesheet" href="css/tower.css?v=4.4">
+  <link rel="stylesheet" href="css/style.css?v=4.5">
+  <link rel="stylesheet" href="css/tower.css?v=4.5">
 </head>
 <body>
   <header class="site-header">
     <h1 id="siteTitle" class="site-title-trigger">THÁP PHỔ ĐỒNG</h1>
-    <p id="siteSubtitle">Cổng Thông Tin, Tra Cứu & Sơ Đồ 2D Trực Tuyến</p>
+    <p id="siteSubtitle">Cổng Thông Tin, Tra Cứu &amp; Sơ Đồ 2D Trực Tuyến</p>
   </header>
 
   <nav class="tabs" aria-label="Điều hướng chính">
-    <button type="button" class="tab-btn active" data-tab="tracuu" id="tabTraCuuBtn">Tra cứu & Sơ đồ 2D</button>
+    <button type="button" class="tab-btn active" data-tab="tracuu" id="tabTraCuuBtn">Tra cứu &amp; Sơ đồ 2D</button>
     <button type="button" class="tab-btn" data-tab="tintuc">Thông báo</button>
-    <!-- Chỉ hiện khi Quản trị viên đã đăng nhập hợp lệ -->
     <button type="button" class="tab-admin-btn" id="btnOpenAdminPanel" hidden>🛡️ Quản trị</button>
   </nav>
 
   <main class="workspace-container">
-    <!-- TAB 1: TÌM KIẾM (TRÁI) + THÁP 2D (PHẢI) -->
     <section id="tracuu" class="section active">
       <div class="workspace-grid" id="workspaceGrid">
         <!-- Cột trái: Ô tìm kiếm & Kết quả -->
         <div class="search-column">
           <div class="card">
             <form id="searchForm">
-              <label for="tuKhoa">Họ và tên (hoặc Mã vị trí / SĐT)</label>
-              <input type="text" id="tuKhoa" placeholder="VD: lam thanh dat hoặc II.L15" required>
-              <div class="hint">Không cần gõ dấu tiếng Việt, không phân biệt chữ hoa hay thường.</div>
+              <label for="tuKhoa">Họ và tên (hoặc 1 chữ trong tên / Mã vị trí / SĐT)</label>
+              <input type="text" id="tuKhoa" placeholder="VD: dat, lam thanh dat hoặc II.L15" required>
+              <div class="hint">Không cần gõ dấu tiếng Việt, hỗ trợ tìm từ 1 chữ, không phân biệt hoa thường.</div>
 
               <label for="locThem">Lọc thêm khi trùng tên <span class="opt-tag">(Không bắt buộc)</span></label>
               <input type="text" id="locThem" placeholder="VD: 1979, Tang 3 hoặc SĐT liên hệ...">
@@ -69,7 +67,6 @@
       </div>
     </section>
 
-    <!-- TAB 2: THÔNG BÁO -->
     <section id="tintuc" class="section">
       <div class="news-wrapper" id="newsArea"></div>
     </section>
@@ -98,7 +95,7 @@
       <div class="slot-modal-body" id="adminModalBody">
         <!-- Khu vực 1: Đăng nhập -->
         <div id="adminLoginView">
-          <p class="admin-intro">Nhập mật khẩu quản trị (cấu hình trong Apps Script) để điều chỉnh thông số toàn trang web.</p>
+          <p class="admin-intro">Nhập mật khẩu quản trị (cấu hình trong Apps Script) để điều chỉnh thông số, cấu trúc Tầng 6 và chỉnh sửa hồ sơ trực tiếp.</p>
           <form id="adminLoginForm">
             <label for="adminPasswordInput">Mật khẩu quản trị</label>
             <input type="password" id="adminPasswordInput" placeholder="Nhập mật khẩu..." autocomplete="current-password" required>
@@ -109,23 +106,22 @@
 
         <!-- Khu vực 2: Bảng điều khiển quản trị -->
         <div id="adminPanelView" hidden>
-          <div class="admin-tabs">
+          <div class="admin-tabs admin-tabs-5">
             <button type="button" class="admin-tab-btn active" data-admin-tab="general">Thông số</button>
-            <button type="button" class="admin-tab-btn" data-admin-tab="photo">Ảnh &amp; Đường dẫn</button>
+            <button type="button" class="admin-tab-btn" data-admin-tab="photo">Ảnh 1–5</button>
+            <button type="button" class="admin-tab-btn" data-admin-tab="floor6">Tầng 6</button>
             <button type="button" class="admin-tab-btn" data-admin-tab="news">Thông báo</button>
             <button type="button" class="admin-tab-btn" data-admin-tab="sync">Đồng bộ</button>
           </div>
 
           <div id="adminStatusMsg"></div>
 
-          <!-- Subtab 1: Thông số hiển thị & bảo mật -->
+          <!-- Subtab 1: Thông số hiển thị & phân quyền tầng -->
           <div class="admin-pane active" data-admin-pane="general">
             <form id="adminSettingsForm">
-
-
               <div class="admin-toggle-row">
                 <div>
-                  <div class="admin-toggle-title">Hiển thị Phí &amp; Viếng cốt</div>
+                  <div class="admin-toggle-title">Hiển thị Phí &amp; Viếng cốt (5 tầng dưới)</div>
                   <div class="admin-toggle-desc">Tắt để ẩn hoàn toàn 2 mục này trên thẻ kết quả.</div>
                 </div>
                 <label class="switch">
@@ -166,18 +162,35 @@
                   </div>
                 </div>
                 <div id="admFloorsGrid" class="admin-floors-grid"></div>
-                <div class="hint">Tầng nào bỏ tích sẽ bị khóa ẩn khỏi Sơ đồ 2D, Tìm kiếm và Ảnh với toàn bộ khách truy cập.</div>
+                <div class="hint">Tầng nào bỏ tích sẽ bị khóa ẩn khỏi Sơ đồ 2D, Tìm kiếm và Ảnh với khách.</div>
               </div>
 
               <div class="admin-toggle-row admin-preview-row">
                 <div>
                   <div class="admin-toggle-title">👁️ Xem cả tầng đang ẩn (riêng máy Admin)</div>
-                  <div class="admin-toggle-desc">Chỉ có tác dụng trong phiên đăng nhập quản trị này, không ảnh hưởng tới khách.</div>
+                  <div class="admin-toggle-desc">Chỉ có tác dụng trong phiên đăng nhập quản trị này.</div>
                 </div>
                 <label class="switch">
                   <input type="checkbox" id="admPreviewHidden">
                   <span class="slider"></span>
                 </label>
+              </div>
+
+              <div class="admin-grid-2">
+                <div class="admin-field">
+                  <label for="admAgeAddOne">Cách tính tuổi (Form Admin)</label>
+                  <select id="admAgeAddOne" class="admin-select">
+                    <option value="1">Tuổi mụ (Năm mất - Năm sinh + 1)</option>
+                    <option value="0">Tuổi dương (Năm mất - Năm sinh)</option>
+                  </select>
+                </div>
+                <div class="admin-field">
+                  <label for="admLunarYearFmt">Định dạng năm Âm lịch</label>
+                  <select id="admLunarYearFmt" class="admin-select">
+                    <option value="CanChi">Can Chi (VD: 25/02/BÍNH NGỌ)</option>
+                    <option value="Number">Số năm (VD: 25/02/2026)</option>
+                  </select>
+                </div>
               </div>
 
               <div class="admin-field">
@@ -194,7 +207,7 @@
             </form>
           </div>
 
-          <!-- Subtab 2: Cài đặt Ảnh & Tự tạo cấu trúc đường dẫn -->
+          <!-- Subtab 2: Cài đặt Ảnh & Cấu trúc 5 tầng dưới -->
           <div class="admin-pane" data-admin-pane="photo">
             <form id="adminPhotoForm">
               <div class="admin-field">
@@ -210,7 +223,7 @@
               <div class="admin-toggle-row" style="margin-bottom:12px;border-bottom:1px solid #ece6dd;">
                 <div>
                   <div class="admin-toggle-title">Ẩn khung ảnh khi hồ sơ chưa có ảnh</div>
-                  <div class="admin-toggle-desc">Tắt = giữ khung ảnh trống ("Chưa có ảnh"). Bật = tự thu gọn thẻ khi tầng/ô chưa có ảnh.</div>
+                  <div class="admin-toggle-desc">Tắt = giữ khung ảnh trống. Bật = thu gọn thẻ khi chưa có ảnh.</div>
                 </div>
                 <label class="switch">
                   <input type="checkbox" id="admHideEmptyPhoto">
@@ -221,45 +234,174 @@
               <div class="admin-field">
                 <label for="admPhotoFolderId">Link hoặc ID thư mục ảnh gốc trên Google Drive</label>
                 <input type="text" id="admPhotoFolderId" placeholder="Để trống = dùng mặc định trong Mã.gs (hoặc dán link Drive)">
-                <div class="hint">Dán nguyên link thư mục Drive (https://drive.google.com/drive/folders/...) hệ thống sẽ tự tách ID.</div>
+              </div>
+
+              <div class="admin-grid-2">
+                <div class="admin-field">
+                  <label for="admFloorPrefix">Tiền tố thư mục Tầng</label>
+                  <input type="text" id="admFloorPrefix" placeholder="VD: TẦNG">
+                </div>
+                <div class="admin-field" style="display:flex;align-items:flex-end;padding-bottom:6px;">
+                  <label class="floor-chk-pill" style="width:100%;">
+                    <input type="checkbox" id="admF15PadZero">
+                    <span>Đệm số 0 (5 tầng dưới: 01)</span>
+                  </label>
+                </div>
               </div>
 
               <div class="admin-field admin-floors-box">
                 <label style="margin:0 0 6px;">Tầng được phép map ảnh (bỏ tích để để ảnh trống)</label>
                 <div id="admPhotoFloorsGrid" class="admin-floors-grid"></div>
-                <div class="hint">Mặc định bỏ tích <strong>Tầng 6</strong> để không quét/không map thư mục ảnh Tầng 6.</div>
+                <div class="hint">Tầng 6 dùng cấu trúc riêng ở tab <strong>Tầng 6</strong>; bỏ tích nếu muốn để trống ảnh tầng bất kỳ.</div>
               </div>
 
               <div class="admin-field">
                 <div class="admin-floors-head">
-                  <label for="admPhotoTemplate" style="margin:0;">Tự tạo cấu trúc đường dẫn ảnh mặc định</label>
+                  <label for="admPhotoTemplate" style="margin:0;">Cấu trúc đường dẫn ảnh 5 tầng dưới</label>
                   <button type="button" class="mini-link-btn" id="btnResetPhotoTpl">Khôi phục mặc định</button>
                 </div>
-                <input type="text" id="admPhotoTemplate" placeholder="VD: TẦNG {TANG}/{CUA}/{KE}/{HOTEN} {HU2}">
+                <input type="text" id="admPhotoTemplate" placeholder="VD: {TangFolder}/{Cua}/{Ke}/{HoTen} {STT}">
                 <div class="token-chips" id="photoTokenChips">
-                  <button type="button" class="token-chip" data-insert-token="{TANG}">+ {TANG}</button>
-                  <button type="button" class="token-chip" data-insert-token="{CUA}">+ {CUA}</button>
-                  <button type="button" class="token-chip" data-insert-token="{KE}">+ {KE}</button>
-                  <button type="button" class="token-chip" data-insert-token="{HU}">+ {HU}</button>
-                  <button type="button" class="token-chip" data-insert-token="{HU2}">+ {HU2}</button>
-                  <button type="button" class="token-chip" data-insert-token="{HOTEN}">+ {HOTEN}</button>
+                  <button type="button" class="token-chip" data-insert-token="{TangFolder}">+ {TangFolder}</button>
+                  <button type="button" class="token-chip" data-insert-token="{Cua}">+ {Cua}</button>
+                  <button type="button" class="token-chip" data-insert-token="{Ke}">+ {Ke}</button>
+                  <button type="button" class="token-chip" data-insert-token="{HoTen}">+ {HoTen}</button>
                   <button type="button" class="token-chip" data-insert-token="{STT}">+ {STT}</button>
-                  <button type="button" class="token-chip" data-insert-token="{SHEET}">+ {SHEET}</button>
+                  <button type="button" class="token-chip" data-insert-token="{PhapDanh}">+ {PhapDanh}</button>
                 </div>
                 <div class="path-preview-box" id="photoPathPreview"></div>
               </div>
 
               <div class="admin-field">
-                <label for="admFloorPhotoRules">Cấu trúc riêng cho từng tầng <span class="opt-tag">(Không bắt buộc)</span></label>
-                <textarea id="admFloorPhotoRules" rows="2" placeholder="Mỗi dòng 1 tầng, VD:&#10;6 = TẦNG 6/DÃI {KE}/{HU}"></textarea>
-                <div class="hint">Để trống nếu dùng chung cấu trúc mặc định ở trên cho các tầng đã bật map ảnh.</div>
+                <label for="admFloorPhotoRules">Cấu trúc riêng bổ sung (không bắt buộc)</label>
+                <textarea id="admFloorPhotoRules" rows="2" placeholder="Mỗi dòng 1 tầng, VD: 4 = TẦNG 4/{Cua}/{Ke}/{HoTen} {STT}"></textarea>
               </div>
 
-              <button type="submit" class="btn-primary" id="btnSavePhotoSettings">💾 Lưu cấu hình ảnh &amp; đường dẫn</button>
+              <div class="admin-grid-2">
+                <div class="admin-field">
+                  <label for="admThayTrucList">Danh sách Thầy trực (dấu |)</label>
+                  <input type="text" id="admThayTrucList" placeholder="THÍCH TỊNH NGHĨA">
+                </div>
+                <div class="admin-field">
+                  <label for="admTrangThaiList">Danh sách Trạng thái (dấu |)</label>
+                  <input type="text" id="admTrangThaiList" placeholder="TRỐNG|SINH PHẦN|đã đký thủy táng">
+                </div>
+              </div>
+
+              <div class="admin-field admin-floors-box">
+                <label style="margin:0 0 6px;">Cột Excel phụ Người làm đơn (để trống = không ghi)</label>
+                <div class="admin-grid-4">
+                  <div>
+                    <label for="admAppColQH" class="mini-lbl">Quan hệ</label>
+                    <input type="text" id="admAppColQH" placeholder="Trống">
+                  </div>
+                  <div>
+                    <label for="admAppColSinh" class="mini-lbl">Sinh</label>
+                    <input type="text" id="admAppColSinh" placeholder="O">
+                  </div>
+                  <div>
+                    <label for="admAppColCCCD" class="mini-lbl">CCCD</label>
+                    <input type="text" id="admAppColCCCD" placeholder="P">
+                  </div>
+                  <div>
+                    <label for="admAppColNgayCap" class="mini-lbl">Cấp ngày</label>
+                    <input type="text" id="admAppColNgayCap" placeholder="Q">
+                  </div>
+                </div>
+              </div>
+
+              <button type="submit" class="btn-primary" id="btnSavePhotoSettings">💾 Lưu cấu hình ảnh &amp; 5 tầng dưới</button>
             </form>
           </div>
 
-          <!-- Subtab 2: Quản lý bài Thông báo -->
+          <!-- Subtab 3: CẤU TRÚC RIÊNG TẦNG 6 (KHỚP DANGKY - V22.AHK) -->
+          <div class="admin-pane" data-admin-pane="floor6">
+            <form id="adminFloor6Form">
+              <div class="admin-grid-2">
+                <div class="admin-field">
+                  <label for="admSpecialFloors">Tầng áp dụng cấu trúc riêng</label>
+                  <input type="text" id="admSpecialFloors" placeholder="VD: 6">
+                </div>
+                <div class="admin-field">
+                  <label for="admF6StartRow">Dòng bắt đầu dữ liệu</label>
+                  <input type="number" id="admF6StartRow" min="1" max="30" value="4">
+                </div>
+              </div>
+
+              <div class="admin-field admin-floors-box">
+                <label style="margin:0 0 6px;">Ánh xạ cột Excel Tầng 6 (A, B, C... hoặc số cột)</label>
+                <div class="admin-grid-4">
+                  <div><label for="admF6ColViTri" class="mini-lbl">Vị trí (STT)</label><input type="text" id="admF6ColViTri" value="A"></div>
+                  <div><label for="admF6ColHoTen" class="mini-lbl">Thế danh</label><input type="text" id="admF6ColHoTen" value="B"></div>
+                  <div><label for="admF6ColPhapDanh" class="mini-lbl">Pháp húy</label><input type="text" id="admF6ColPhapDanh" value="C"></div>
+                  <div><label for="admF6ColTuoi" class="mini-lbl">Trụ thế</label><input type="text" id="admF6ColTuoi" value="D"></div>
+                  <div><label for="admF6ColMatAL" class="mini-lbl">Mất ÂL</label><input type="text" id="admF6ColMatAL" value="E"></div>
+                  <div><label for="admF6ColMatDL" class="mini-lbl">Mất DL</label><input type="text" id="admF6ColMatDL" value="F"></div>
+                  <div><label for="admF6ColLienHe" class="mini-lbl">ĐC - ĐTLL</label><input type="text" id="admF6ColLienHe" value="G"></div>
+                  <div><label for="admF6ColGhiChu" class="mini-lbl">Ghi chú</label><input type="text" id="admF6ColGhiChu" value="H"></div>
+                </div>
+              </div>
+
+              <div class="admin-field admin-floors-box">
+                <label style="margin:0 0 6px;">Tách Phẩm vị, Ký tự ngăn cách &amp; Chữ gốc (khi tạo tên ảnh)</label>
+                <div class="admin-floors-grid" style="margin-bottom:8px;">
+                  <label class="floor-chk-pill"><input type="checkbox" id="admF6StripPV"><span>Bỏ Phẩm vị</span></label>
+                  <label class="floor-chk-pill"><input type="checkbox" id="admF6StripCG"><span>Bỏ Chữ gốc</span></label>
+                  <label class="floor-chk-pill"><input type="checkbox" id="admF6CleanHT"><span>Lọc Thế danh</span></label>
+                </div>
+                <div class="admin-field" style="margin-bottom:8px;">
+                  <label for="admF6PhamViList" class="mini-lbl">Danh sách Phẩm vị (cách nhau bằng dấu |)</label>
+                  <input type="text" id="admF6PhamViList" placeholder="TKT|HT|ĐĐ|DD|TT|TK|TĐ|TD|NS|NT|SC">
+                </div>
+                <div class="admin-grid-2">
+                  <div class="admin-field" style="margin-bottom:0;">
+                    <label for="admF6MidSep" class="mini-lbl">Ký tự ngăn cách PV &amp; PD</label>
+                    <input type="text" id="admF6MidSep" placeholder=".,-/–—:">
+                  </div>
+                  <div class="admin-field" style="margin-bottom:0;">
+                    <label for="admF6ChuGocList" class="mini-lbl">Danh sách Chữ gốc (dấu |)</label>
+                    <input type="text" id="admF6ChuGocList" placeholder="THÍCH">
+                  </div>
+                </div>
+              </div>
+
+              <div class="admin-field admin-floors-box">
+                <div class="admin-floors-head">
+                  <label style="margin:0;">Cấu trúc thư mục &amp; Tên file ảnh Tầng 6</label>
+                  <button type="button" class="mini-link-btn" id="btnResetF6Defaults">Mặc định Tầng 6</button>
+                </div>
+                <div class="admin-field" style="margin-bottom:8px;">
+                  <label for="admF6PhotoFolderId" class="mini-lbl">Thư mục Drive riêng Tầng 6 (để trống = dùng chung thư mục gốc)</label>
+                  <input type="text" id="admF6PhotoFolderId" placeholder="Để trống hoặc dán Link/ID thư mục Google Drive riêng">
+                </div>
+                <div class="admin-grid-2">
+                  <div class="admin-field" style="margin-bottom:8px;">
+                    <label for="admF6DaiPrefix" class="mini-lbl">Tiền tố Dãi</label>
+                    <input type="text" id="admF6DaiPrefix" placeholder="DÃI">
+                  </div>
+                  <div class="admin-field" style="margin-bottom:8px;display:flex;align-items:flex-end;">
+                    <label class="floor-chk-pill" style="width:100%;">
+                      <input type="checkbox" id="admF6PadZero">
+                      <span>Đệm số 0 (VD: 5 ➔ 05)</span>
+                    </label>
+                  </div>
+                </div>
+                <div class="admin-field" style="margin-bottom:8px;">
+                  <label for="admF6SubPath" class="mini-lbl">Thư mục con (VD: {TangFolder}/{Cua}/{DaiFolder} hoặc {TangFolder}/{DaiFolder})</label>
+                  <input type="text" id="admF6SubPath" placeholder="{TangFolder}/{Cua}/{DaiFolder}">
+                </div>
+                <div class="admin-field" style="margin-bottom:6px;">
+                  <label for="admF6FilePattern" class="mini-lbl">Mẫu tên file ảnh (hỗ trợ {HoTen}, {HoTenGoc}, {PhamVi}, {ChuGoc}, {PhapDanh}, {PhapHuy}, {STT})</label>
+                  <input type="text" id="admF6FilePattern" placeholder="{HoTen} {PhapDanh} {STT}">
+                </div>
+                <div class="path-preview-box" id="f6PathPreviewBox"></div>
+              </div>
+
+              <button type="submit" class="btn-primary" id="btnSaveF6Settings">💾 Lưu cấu trúc Tầng 6 lên Google Sheets</button>
+            </form>
+          </div>
+
+          <!-- Subtab 4: Quản lý bài Thông báo -->
           <div class="admin-pane" data-admin-pane="news">
             <div class="hint" style="margin-bottom:10px;">
               Các bài thông báo được lưu vào sheet <strong>THONG_BAO</strong> và hiển thị ngay ở tab Thông báo.
@@ -271,7 +413,7 @@
             </div>
           </div>
 
-          <!-- Subtab 3: Tác vụ đồng bộ từ xa -->
+          <!-- Subtab 5: Tác vụ đồng bộ từ xa -->
           <div class="admin-pane" data-admin-pane="sync">
             <div class="admin-sync-info" id="adminSyncStats"></div>
             <div class="admin-sync-actions">
@@ -281,7 +423,7 @@
               <a id="btnAdminExportXlsx" class="btn-secondary btn-link-export" href="#" target="_blank" rel="noopener" hidden>📥 Tải file Excel (.xlsx) từ Google Sheets về máy</a>
             </div>
             <div class="hint" style="margin-top:10px;">
-              Lưu ý: Khi chỉnh sửa hồ sơ trực tiếp ở chế độ Admin trên Web, dữ liệu được lưu ngay vào <strong>Google Sheets</strong> và ảnh được lưu ngay vào <strong>Google Drive</strong> (tự đồng bộ về máy qua Drive for Desktop). Nếu sau đó bạn bấm đồng bộ từ <code>DATA_CHOT.xlsx</code> lên, hãy tải file Excel mới về trước để tránh ghi đè.
+              Mọi thay đổi sửa/đăng ký/hoán đổi trên Web đều tự ghi vào hàng đợi <code>_WEB_CHANGES</code> để app <strong>BackupExcel_Sync2Chieu</strong> kéo về duyệt vào File Chốt &amp; File Gốc.
             </div>
           </div>
 
@@ -294,8 +436,7 @@
     </div>
   </div>
 
-
-  <!-- MODAL CHỈNH SỬA HỒ SƠ & ẢNH (CHỈ ADMIN - GIỐNG APP ĐĂNG KÝ AHK V2) -->
+  <!-- MODAL ĐĂNG KÝ / CHỈNH SỬA / HOÁN ĐỔI HỒ SƠ & ẢNH (CHỈ ADMIN - KHỚP DANGKY V22) -->
   <div class="slot-modal" id="recordEditorModal" hidden aria-modal="true" role="dialog">
     <div class="slot-modal-backdrop" data-close-editor="true"></div>
     <div class="slot-modal-dialog editor-dialog">
@@ -306,11 +447,14 @@
       <div class="slot-modal-body">
         <div id="editorLoadingBox" class="stage-loading" style="padding:32px 12px;" hidden>Đang tải chi tiết hồ sơ...</div>
         <div id="editorStatusMsg"></div>
+        <div id="editorSwapBanner" class="msg-note" hidden>
+          🔄 <strong>Chế độ Hoán đổi / Chuyển vị trí:</strong> Hãy sửa các ô <strong>Tầng / Cửa / Kệ (Dãi) / Hũ (STT)</strong> bên dưới sang vị trí đích rồi bấm <strong>Lưu thông tin</strong>. Nếu vị trí đích đã có người, hệ thống sẽ hỏi xác nhận hoán đổi cả dữ liệu lẫn hình ảnh.
+        </div>
 
         <form id="recordEditorForm" hidden>
           <!-- Khung 1: Thông tin người làm đơn -->
           <fieldset class="editor-group" id="editorApplicantGroup">
-            <legend>1. Thông tin người làm đơn</legend>
+            <legend>1. Thông tin liên hệ / người làm đơn</legend>
             <div class="editor-grid-2">
               <div class="admin-field">
                 <label for="edNguoiLamDon">Người làm đơn</label>
@@ -321,9 +465,15 @@
                 <input type="text" id="edSDT" placeholder="VD: 0909xxxxxx">
               </div>
             </div>
-            <div class="admin-field">
-              <label for="edDiaChi">Địa chỉ liên hệ</label>
-              <input type="text" id="edDiaChi" placeholder="Địa chỉ...">
+            <div class="editor-grid-2">
+              <div class="admin-field">
+                <label for="edDiaChi">Địa chỉ liên hệ</label>
+                <input type="text" id="edDiaChi" placeholder="Địa chỉ...">
+              </div>
+              <div class="admin-field">
+                <label for="edQuanHe">Quan hệ</label>
+                <input type="text" id="edQuanHe" placeholder="Con / Cháu / Đệ tử...">
+              </div>
             </div>
             <div class="editor-grid-3" id="editorExtraApplicantRow">
               <div class="admin-field">
@@ -343,12 +493,11 @@
 
           <!-- Khung 2: Thông tin người mất / Vị trí & Hình ảnh -->
           <fieldset class="editor-group">
-            <legend>2. Thông tin hũ cốt / Vị trí &amp; Hình ảnh</legend>
+            <legend id="editorDeceasedLegend">2. Thông tin hũ cốt / Vị trí &amp; Hình ảnh</legend>
 
             <div class="editor-top-split">
-              <!-- Cột trái: Vị trí + Trạng thái + Tên -->
               <div class="editor-main-fields">
-                <div class="admin-field">
+                <div class="admin-field" id="edTrangThaiRow">
                   <label for="edTrangThai">Trạng thái vị trí</label>
                   <select id="edTrangThai" class="admin-select">
                     <option value="">Đã có cốt (LINH CỐT)</option>
@@ -358,7 +507,7 @@
                   </select>
                 </div>
 
-                <div class="editor-loc-row">
+                <div class="editor-loc-row" id="editorLocRow">
                   <div class="admin-field">
                     <label for="edTang">Tầng</label>
                     <input type="number" id="edTang" min="1" max="12" required>
@@ -368,37 +517,57 @@
                     <input type="text" id="edCua" placeholder="I..XI" required>
                   </div>
                   <div class="admin-field">
-                    <label for="edKe">Kệ</label>
+                    <label for="edKe" id="lblEdKe">Kệ</label>
                     <input type="text" id="edKe" placeholder="A..S" required>
                   </div>
                   <div class="admin-field">
-                    <label for="edHu">Hũ</label>
+                    <label for="edHu" id="lblEdHu">Hũ</label>
                     <input type="number" id="edHu" min="1" max="999" required>
                   </div>
                 </div>
-                <div class="hint" style="margin:-6px 0 10px;">Đổi Tầng / Cửa / Kệ / Hũ sẽ tự hoán đổi vị trí (có hỏi xác nhận nếu ô đích đã có người).</div>
+                <div class="hint" style="margin:-6px 0 10px;">Đổi Tầng / Cửa / Kệ (Dãi) / Hũ (STT) sẽ tự hoán đổi vị trí (hỗ trợ cả chéo tầng).</div>
 
                 <div class="admin-field">
-                  <label for="edHoTen">Họ và Tên / Thế danh</label>
+                  <label for="edHoTen" id="lblEdHoTen">Họ và Tên</label>
                   <input type="text" id="edHoTen" placeholder="VD: NGUYỄN VĂN A">
+                </div>
+
+                <!-- Hàng riêng Tầng 6: Phẩm vị + Chữ gốc (kèm tích chọn vào tên ảnh) -->
+                <div class="editor-f6-pv-row" id="edF6PvRow" hidden>
+                  <div class="admin-field">
+                    <label class="inline-chk-lbl" for="chkImgIncludePV">
+                      <input type="checkbox" id="chkImgIncludePV">
+                      <span>Phẩm vị (tích = thêm vào tên ảnh)</span>
+                    </label>
+                    <input type="text" id="edPhamVi" list="dlF6PhamVi" placeholder="HT, TT, ĐĐ, TK...">
+                    <datalist id="dlF6PhamVi"></datalist>
+                  </div>
+                  <div class="admin-field">
+                    <label class="inline-chk-lbl" for="chkImgIncludeCG">
+                      <input type="checkbox" id="chkImgIncludeCG">
+                      <span>Chữ gốc (tích = thêm vào tên ảnh)</span>
+                    </label>
+                    <input type="text" id="edChuGoc" list="dlF6ChuGoc" placeholder="THÍCH...">
+                    <datalist id="dlF6ChuGoc"></datalist>
+                  </div>
                 </div>
 
                 <div class="editor-grid-2">
                   <div class="admin-field">
-                    <label for="edPhapDanh">Pháp danh / Pháp húy</label>
+                    <label for="edPhapDanh" id="lblEdPhapDanh">Pháp danh</label>
                     <input type="text" id="edPhapDanh">
                   </div>
                   <div class="admin-field">
-                    <label for="edTuoi">Tuổi / Trụ thế</label>
+                    <label for="edTuoi" id="lblEdTuoi">Tuổi</label>
                     <input type="text" id="edTuoi" placeholder="Tự tính hoặc nhập tay">
                   </div>
                 </div>
               </div>
 
-              <!-- Cột phải: Khung ảnh chân dung giống AHK -->
+              <!-- Cột phải: Khung ảnh chân dung (hỗ trợ kéo thả như AHK) -->
               <div class="editor-photo-box" id="editorPhotoBox">
-                <div class="editor-photo-preview" id="editorPhotoPreview">
-                  <span class="editor-no-photo">Không có ảnh</span>
+                <div class="editor-photo-preview" id="editorPhotoPreview" title="Kéo thả file ảnh vào đây hoặc bấm Chọn">
+                  <span class="editor-no-photo">Kéo ảnh vào đây</span>
                 </div>
                 <input type="file" id="edPhotoFileInput" accept="image/*" hidden>
                 <div class="editor-photo-btns">
@@ -407,7 +576,7 @@
                   <button type="button" class="tool-btn" id="btnRotRight" title="Xoay phải 90°">↻</button>
                   <button type="button" class="tool-btn btn-del-photo" id="btnDeletePhoto" title="Xóa ảnh">🗑️</button>
                 </div>
-                <div class="editor-photo-note" id="editorPhotoNote">Ảnh tự xoay chuẩn &amp; nén gọn 600×800px khi lưu.</div>
+                <div class="editor-photo-note" id="editorPhotoNote">Kéo thả ảnh hoặc bấm Chọn (tự nén 600×800px).</div>
               </div>
             </div>
 
@@ -416,7 +585,7 @@
                 <label for="edNamSinh">Năm sinh</label>
                 <input type="text" id="edNamSinh" placeholder="VD: 1945">
               </div>
-              <div class="admin-field">
+              <div class="admin-field" id="edNgayDKWrap">
                 <label for="edNgayDK">Ngày đăng ký</label>
                 <input type="text" id="edNgayDK" placeholder="dd/mm/yyyy">
               </div>
@@ -443,6 +612,11 @@
               <input type="text" id="edGhiChu">
             </div>
 
+            <div class="admin-field">
+              <label for="edLiveImgPath">Đường dẫn ảnh dự kiến trên Drive</label>
+              <input type="text" id="edLiveImgPath" readonly style="background:#f4f7fa;color:#1e3a5f;font-size:13px;">
+            </div>
+
             <div class="editor-grid-3" id="editorFeeRow">
               <div class="admin-field">
                 <label for="edPhi">Phí (năm)</label>
@@ -454,7 +628,8 @@
               </div>
               <div class="admin-field">
                 <label for="edThayTruc">Thầy trực ca</label>
-                <input type="text" id="edThayTruc" value="THÍCH TỊNH NGHĨA">
+                <input type="text" id="edThayTruc" list="dlThayTruc" value="THÍCH TỊNH NGHĨA">
+                <datalist id="dlThayTruc"></datalist>
               </div>
             </div>
           </fieldset>
@@ -468,6 +643,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=4.4"></script>
+  <script type="module" src="js/main.js?v=4.5"></script>
 </body>
 </html>

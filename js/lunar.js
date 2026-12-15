@@ -225,6 +225,7 @@ export function formatSolarDateStr(d, m, y) {
   return `${pad2(d)}/${pad2(m)}/${y}`;
 }
 
-export function formatLunarDateStr(d, m, y, leap = 0) {
-  return `${pad2(d)}/${pad2(m)}${leap ? "(N)" : ""}/${namSangCanChi(y)}`;
+export function formatLunarDateStr(d, m, y, leap = 0, yearFormat = "CanChi") {
+  const yPart = yearFormat === "Number" ? String(y) : namSangCanChi(y);
+  return `${pad2(d)}/${pad2(m)}${leap ? "(N)" : ""}/${yPart}`;
 }
