@@ -715,3 +715,254 @@ select.admin-select:focus {
   line-height: 1.45;
   word-break: break-word;
 }
+
+/* === NÚT CHỈNH SỬA HỒ SƠ CHỈ HIỆN KHI ADMIN ĐĂNG NHẬP === */
+.btn-admin-edit-slot {
+  margin-top: 8px;
+  width: 100%;
+  padding: 9px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+  background: #1e4e79;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.btn-admin-edit-slot:hover { background: #163b5c; }
+
+.btn-link-export {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+  margin-top: 4px;
+}
+
+/* === MODAL ĐĂNG KÝ / CHỈNH SỬA HỒ SƠ (GIỐNG DANGKY AHK V2) === */
+.editor-dialog { max-width: 680px; }
+
+.editor-group {
+  border: 1px solid #dfd4c7;
+  border-radius: 10px;
+  padding: 12px 14px 10px;
+  margin: 0 0 12px;
+  background: #fff;
+}
+.editor-group legend {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--primary);
+  padding: 0 6px;
+}
+
+.editor-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.editor-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.editor-loc-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.editor-top-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 152px;
+  gap: 14px;
+  align-items: start;
+}
+
+.editor-photo-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.editor-photo-preview {
+  width: 144px;
+  aspect-ratio: 3 / 4;
+  border-radius: 6px;
+  border: 1px solid #c9d8e8;
+  background: #f4f7fa;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.editor-photo-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  display: block;
+}
+.editor-no-photo {
+  font-size: 12px;
+  color: #7b8c9f;
+  text-align: center;
+  padding: 8px;
+}
+.editor-photo-btns {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+}
+.editor-photo-btns .tool-btn {
+  padding: 5px 7px;
+  font-size: 12px;
+}
+.btn-del-photo {
+  color: #c53030;
+  border-color: #f3bcbc;
+}
+.editor-photo-note {
+  font-size: 11px;
+  color: #6b5d54;
+  text-align: center;
+  line-height: 1.35;
+}
+.editor-photo-box.is-disabled {
+  opacity: 0.55;
+}
+
+.editor-calc-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.editor-calc-hint {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #137333;
+}
+
+.editor-actions-bar {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  margin-top: 6px;
+}
+.btn-danger-solid {
+  padding: 12px 14px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #c53030;
+  background: #fff5f5;
+  border: 1px solid #f5b8b8;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.btn-danger-solid:hover { background: #fee2e2; }
+.btn-danger-solid:disabled { opacity: 0.5; cursor: not-allowed; }
+
+@media (max-width: 600px) {
+  .editor-top-split { grid-template-columns: 1fr; }
+  .editor-grid-2, .editor-grid-3 { grid-template-columns: 1fr; }
+  .editor-photo-box { order: -1; }
+}
+
+/* === NÂNG CẤP v4.5: QUẢN TRỊ TẦNG 6 & NÚT THAO TÁC TRÊN TỪNG CỐT === */
+.admin-tabs-5 {
+  flex-wrap: wrap;
+}
+.admin-tabs-5 .admin-tab-btn {
+  min-width: 82px;
+  font-size: 12.5px;
+  padding: 7px 5px;
+}
+.admin-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+.mini-lbl {
+  font-size: 11.5px !important;
+  margin: 0 0 3px !important;
+  color: #5d4f46 !important;
+}
+
+.admin-card-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+.admin-card-actions.single {
+  grid-template-columns: 1fr;
+}
+.admin-card-actions .btn-admin-edit-slot {
+  margin-top: 0;
+}
+.btn-admin-alt {
+  padding: 9px 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+  background: #0f766e;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.btn-admin-alt:hover { background: #115e59; }
+.btn-admin-swap {
+  padding: 9px 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #7c2d12;
+  background: #ffedd5;
+  border: 1px solid #fdba74;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.btn-admin-swap:hover { background: #fed7aa; }
+
+.editor-f6-pv-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  background: #faf6f0;
+  border: 1px solid #e5d8c8;
+  border-radius: 8px;
+  padding: 8px 10px 4px;
+  margin-bottom: 10px;
+}
+.inline-chk-lbl {
+  display: flex !important;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px !important;
+  margin: 0 0 5px !important;
+  cursor: pointer;
+}
+.inline-chk-lbl input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--primary);
+}
+.editor-loc-row.swap-focus {
+  padding: 8px;
+  border-radius: 8px;
+  background: #fff7ed;
+  border: 2px solid #f97316;
+  margin-bottom: 8px;
+}
+.editor-photo-preview.drag-over {
+  border: 2px dashed var(--primary);
+  background: #fff5f5;
+}
+@media (max-width: 520px) {
+  .admin-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .editor-f6-pv-row { grid-template-columns: 1fr; }
+  .admin-card-actions { grid-template-columns: 1fr; }
+}

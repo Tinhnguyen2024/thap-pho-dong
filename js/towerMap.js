@@ -1,7 +1,7 @@
-import * as ConfigModule from "./config.js?v=4.3";
-import { clearAllCaches, fetchFloorMap, fetchSlotDetail } from "./api.js?v=4.3";
-import { COLOR_MAP, normalizeSlotKey, parseLocation } from "./locationParser.js?v=4.3";
-import { escapeHtml, hydrateCardPhotos, renderEmptySlotCard, renderUrnCard } from "./ui.js?v=4.3";
+import * as ConfigModule from "./config.js?v=4.5";
+import { clearAllCaches, fetchFloorMap, fetchSlotDetail } from "./api.js?v=4.5";
+import { COLOR_MAP, normalizeSlotKey, parseLocation } from "./locationParser.js?v=4.5";
+import { escapeHtml, hydrateCardPhotos, renderEmptySlotCard, renderUrnCard } from "./ui.js?v=4.5";
 
 const ALL_ZONES = ConfigModule.ALL_ZONES || ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
 const DEFAULT_SHELVES = ConfigModule.DEFAULT_SHELVES || [
@@ -79,7 +79,7 @@ export function createTowerMapController({
     const data = state.lastModalData;
     const snap = appStore.getSnapshot();
     if (data.isEmpty) {
-      modalBodyEl.innerHTML = renderEmptySlotCard(data.record);
+      modalBodyEl.innerHTML = renderEmptySlotCard(data.record, { isAdmin: snap.isAdminLoggedIn });
     } else {
       const showPhoto = appStore.shouldDisplayPhoto("map");
       modalBodyEl.innerHTML = renderUrnCard(data.record, {
@@ -87,6 +87,7 @@ export function createTowerMapController({
         showPhoto,
         hideEmptyPhotoFrame: snap.hideEmptyPhotoFrame,
         showFeeVisit: snap.showFeeVisit,
+        isAdmin: snap.isAdminLoggedIn,
         source: "map"
       });
       if (showPhoto) {
@@ -314,7 +315,8 @@ export function createTowerMapController({
     if (!zEntry || zEntry.shelves.size === 0 || maxCol === 0) {
       bodyHtml = `<div style="padding:20px; color:#ffeaa7;">Không có dữ liệu kệ cho Cửa ${escapeHtml(z)} tại ${escapeHtml(state.sheetName)}.</div>`;
     } else {
-      let colHdr = `<tr><th class="row-hdr">Kệ</th>`;
+      const rowHdrLbl = appStore.isSpecialFloor(state.floor) ? "Dãi" : "Kệ";
+      let colHdr = `<tr><th class="row-hdr">${rowHdrLbl}</th>`;
       for (let n = 1; n <= maxCol; n++) {
         colHdr += `<th>${n}</th>`;
       }
@@ -528,8 +530,17 @@ export function createTowerMapController({
 
   renderTowerView();
 
+  function reloadCurrentView() {
+    closeModal();
+    if (state.floor && state.view !== "TOWER") {
+      openFloor(state.floor, { forceRefresh: true, targetZone: state.view === "DOOR" ? state.zone : null });
+    }
+  }
+
   return {
     openFloor,
-    setSearchHighlights
+    setSearchHighlights,
+    reloadCurrentView,
+    closeModal
   };
 }

@@ -1,4 +1,4 @@
-import * as ConfigModule from "./config.js?v=4.3";
+import * as ConfigModule from "./config.js?v=4.5";
 
 const CFG = ConfigModule.CONFIG || {};
 const floorCache = new Map();
@@ -68,7 +68,7 @@ export async function fetchSlotDetail({ floor, sheetName, stt }) {
   return data;
 }
 
-export async function fetchSlotPhoto({ khuVuc, stt, hoTen, photoRef, source }) {
+export async function fetchSlotPhoto({ khuVuc, stt, hoTen, phapDanh, sinhPhan, photoRef, source }) {
   const key = `${source}|${khuVuc}|${String(stt || "").toUpperCase()}`;
   if (photoCache.has(key)) {
     return photoCache.get(key);
@@ -78,6 +78,8 @@ export async function fetchSlotPhoto({ khuVuc, stt, hoTen, photoRef, source }) {
     khuVuc,
     stt,
     hoTen,
+    phapDanh,
+    sinhPhan,
     photoRef,
     source
   }));
@@ -118,4 +120,17 @@ export async function adminRunSync({ token, target }) {
 
 export async function adminLogout(token) {
   return postApi({ action: "adminLogout", token });
+}
+
+// --- API Chỉnh sửa hồ sơ & ảnh (chỉ Admin) ---
+export async function adminGetSlotFull({ token, floor, sheetName, stt }) {
+  return postApi({ action: "adminGetSlotFull", token, floor, sheetName, stt });
+}
+
+export async function adminSaveSlot(payload) {
+  return postApi({ action: "adminSaveSlot", ...payload });
+}
+
+export async function adminDeleteSlot({ token, floor, sheetName, stt }) {
+  return postApi({ action: "adminDeleteSlot", token, floor, sheetName, stt });
 }

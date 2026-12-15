@@ -1,8 +1,9 @@
-import { fetchServerConfig, searchRecords } from "./api.js?v=4.3";
-import { createAppStateStore } from "./settings.js?v=4.3";
-import { renderError, renderNews, renderResults } from "./ui.js?v=4.3";
-import { createTowerMapController } from "./towerMap.js?v=4.3";
-import { createAdminController } from "./admin.js?v=4.3";
+import { fetchServerConfig, searchRecords } from "./api.js?v=4.5";
+import { createAppStateStore } from "./settings.js?v=4.5";
+import { renderError, renderNews, renderResults } from "./ui.js?v=4.5";
+import { createTowerMapController } from "./towerMap.js?v=4.5";
+import { createAdminController } from "./admin.js?v=4.5";
+import { createRecordEditorController } from "./recordEditor.js?v=4.5";
 
 const elements = {
   siteTitle: document.getElementById("siteTitle"),
@@ -53,7 +54,8 @@ function applyAppUi(snap) {
           showPhoto: appStore.shouldDisplayPhoto("search"),
           hideEmptyPhotoFrame: snap.hideEmptyPhotoFrame,
           showFeeVisit: snap.showFeeVisit,
-          showLocateBtn: snap.showMap2D
+          showLocateBtn: snap.showMap2D,
+          isAdmin: snap.isAdminLoggedIn
         }
       );
     }
@@ -85,7 +87,7 @@ const towerMap = createTowerMapController({
   appStore
 });
 
-createAdminController({
+const adminCtrl = createAdminController({
   titleTriggerEl: elements.siteTitle,
   navAdminBtn: document.getElementById("btnOpenAdminPanel"),
   modalEl: document.getElementById("adminModal"),
@@ -99,17 +101,8 @@ createAdminController({
   statusMsgEl: document.getElementById("adminStatusMsg"),
   settingsForm: document.getElementById("adminSettingsForm"),
   photoForm: document.getElementById("adminPhotoForm"),
-  photoModeSelect: document.getElementById("admPhotoMode"),
-  photoFolderHint: document.getElementById("admPhotoFolderHint"),
-  hideEmptyPhotoChk: document.getElementById("admHideEmptyPhoto"),
-  photoFolderIdInput: document.getElementById("admPhotoFolderId"),
-  photoFloorsGridEl: document.getElementById("admPhotoFloorsGrid"),
-  photoTemplateInput: document.getElementById("admPhotoTemplate"),
-  resetPhotoTplBtn: document.getElementById("btnResetPhotoTpl"),
-  photoTokenChipsEl: document.getElementById("photoTokenChips"),
-  photoPathPreviewEl: document.getElementById("photoPathPreview"),
-  floorPhotoRulesInput: document.getElementById("admFloorPhotoRules"),
-  savePhotoBtn: document.getElementById("btnSavePhotoSettings"),
+  floor6Form: document.getElementById("adminFloor6Form"),
+  // Tab 1
   showFeeVisitChk: document.getElementById("admShowFeeVisit"),
   showMap2DChk: document.getElementById("admShowMap2D"),
   totalFloorsInput: document.getElementById("admTotalFloors"),
@@ -118,18 +111,153 @@ createAdminController({
   showAllFloorsBtn: document.getElementById("btnShowAllFloors"),
   hideAllFloorsBtn: document.getElementById("btnHideAllFloors"),
   previewHiddenChk: document.getElementById("admPreviewHidden"),
+  ageAddOneSelect: document.getElementById("admAgeAddOne"),
+  lunarYearFmtSelect: document.getElementById("admLunarYearFmt"),
   siteTitleInput: document.getElementById("admSiteTitle"),
   siteSubtitleInput: document.getElementById("admSiteSubtitle"),
   saveSettingsBtn: document.getElementById("btnSaveAdminSettings"),
+  // Tab 2
+  photoModeSelect: document.getElementById("admPhotoMode"),
+  photoFolderHint: document.getElementById("admPhotoFolderHint"),
+  hideEmptyPhotoChk: document.getElementById("admHideEmptyPhoto"),
+  photoFolderIdInput: document.getElementById("admPhotoFolderId"),
+  floorPrefixInput: document.getElementById("admFloorPrefix"),
+  f15PadZeroChk: document.getElementById("admF15PadZero"),
+  photoFloorsGridEl: document.getElementById("admPhotoFloorsGrid"),
+  photoTemplateInput: document.getElementById("admPhotoTemplate"),
+  resetPhotoTplBtn: document.getElementById("btnResetPhotoTpl"),
+  photoTokenChipsEl: document.getElementById("photoTokenChips"),
+  photoPathPreviewEl: document.getElementById("photoPathPreview"),
+  floorPhotoRulesInput: document.getElementById("admFloorPhotoRules"),
+  thayTrucListInput: document.getElementById("admThayTrucList"),
+  trangThaiListInput: document.getElementById("admTrangThaiList"),
+  appColQHInput: document.getElementById("admAppColQH"),
+  appColSinhInput: document.getElementById("admAppColSinh"),
+  appColCCCDInput: document.getElementById("admAppColCCCD"),
+  appColNgayCapInput: document.getElementById("admAppColNgayCap"),
+  savePhotoBtn: document.getElementById("btnSavePhotoSettings"),
+  // Tab 3: Tầng 6
+  specialFloorsInput: document.getElementById("admSpecialFloors"),
+  f6StartRowInput: document.getElementById("admF6StartRow"),
+  f6ColViTriInput: document.getElementById("admF6ColViTri"),
+  f6ColHoTenInput: document.getElementById("admF6ColHoTen"),
+  f6ColPhapDanhInput: document.getElementById("admF6ColPhapDanh"),
+  f6ColTuoiInput: document.getElementById("admF6ColTuoi"),
+  f6ColMatALInput: document.getElementById("admF6ColMatAL"),
+  f6ColMatDLInput: document.getElementById("admF6ColMatDL"),
+  f6ColLienHeInput: document.getElementById("admF6ColLienHe"),
+  f6ColGhiChuInput: document.getElementById("admF6ColGhiChu"),
+  f6StripPVChk: document.getElementById("admF6StripPV"),
+  f6StripCGChk: document.getElementById("admF6StripCG"),
+  f6CleanHTChk: document.getElementById("admF6CleanHT"),
+  f6PhamViListInput: document.getElementById("admF6PhamViList"),
+  f6MidSepInput: document.getElementById("admF6MidSep"),
+  f6ChuGocListInput: document.getElementById("admF6ChuGocList"),
+  f6PhotoFolderIdInput: document.getElementById("admF6PhotoFolderId"),
+  f6DaiPrefixInput: document.getElementById("admF6DaiPrefix"),
+  f6PadZeroChk: document.getElementById("admF6PadZero"),
+  f6SubPathInput: document.getElementById("admF6SubPath"),
+  f6FilePatternInput: document.getElementById("admF6FilePattern"),
+  resetF6DefaultsBtn: document.getElementById("btnResetF6Defaults"),
+  f6PathPreviewBoxEl: document.getElementById("f6PathPreviewBox"),
+  saveF6Btn: document.getElementById("btnSaveF6Settings"),
+  // Tab 4 & 5
   newsListEl: document.getElementById("adminNewsList"),
   addNewsBtn: document.getElementById("btnAddNewsItem"),
   saveNewsBtn: document.getElementById("btnSaveNews"),
   syncStatsEl: document.getElementById("adminSyncStats"),
+  exportXlsxBtn: document.getElementById("btnAdminExportXlsx"),
   logoutBtn: document.getElementById("btnAdminLogout"),
   appStore,
-  onSettingsUpdated: () => {
-    applyAppUi(appStore.getSnapshot());
+  onSettingsUpdated: () => applyAppUi(appStore.getSnapshot())
+});
+
+const recordEditor = createRecordEditorController({
+  modalEl: document.getElementById("recordEditorModal"),
+  titleEl: document.getElementById("editorModalTitle"),
+  closeBtn: document.getElementById("btnCloseEditor"),
+  loadingBoxEl: document.getElementById("editorLoadingBox"),
+  statusMsgEl: document.getElementById("editorStatusMsg"),
+  swapBannerEl: document.getElementById("editorSwapBanner"),
+  formEl: document.getElementById("recordEditorForm"),
+  deceasedLegendEl: document.getElementById("editorDeceasedLegend"),
+  trangThaiRowEl: document.getElementById("edTrangThaiRow"),
+  locRowEl: document.getElementById("editorLocRow"),
+  lblEdKe: document.getElementById("lblEdKe"),
+  lblEdHu: document.getElementById("lblEdHu"),
+  lblEdHoTen: document.getElementById("lblEdHoTen"),
+  lblEdPhapDanh: document.getElementById("lblEdPhapDanh"),
+  lblEdTuoi: document.getElementById("lblEdTuoi"),
+  f6PvRowEl: document.getElementById("edF6PvRow"),
+  dlF6PhamVi: document.getElementById("dlF6PhamVi"),
+  dlF6ChuGoc: document.getElementById("dlF6ChuGoc"),
+  dlThayTruc: document.getElementById("dlThayTruc"),
+  ngayDKWrapEl: document.getElementById("edNgayDKWrap"),
+  feeRowEl: document.getElementById("editorFeeRow"),
+  photoBoxEl: document.getElementById("editorPhotoBox"),
+  photoPreviewEl: document.getElementById("editorPhotoPreview"),
+  photoFileInput: document.getElementById("edPhotoFileInput"),
+  pickPhotoBtn: document.getElementById("btnPickPhoto"),
+  rotLeftBtn: document.getElementById("btnRotLeft"),
+  rotRightBtn: document.getElementById("btnRotRight"),
+  deletePhotoBtn: document.getElementById("btnDeletePhoto"),
+  photoNoteEl: document.getElementById("editorPhotoNote"),
+  autoCalcBtn: document.getElementById("btnEditorAutoCalc"),
+  calcHintEl: document.getElementById("editorCalcHint"),
+  saveBtn: document.getElementById("btnEditorSave"),
+  deleteBtn: document.getElementById("btnEditorDelete"),
+  inputs: {
+    nguoiLamDon: document.getElementById("edNguoiLamDon"),
+    sdt: document.getElementById("edSDT"),
+    diaChi: document.getElementById("edDiaChi"),
+    quanHe: document.getElementById("edQuanHe"),
+    sinhNgayNam: document.getElementById("edSinhNgayNam"),
+    soCCCD: document.getElementById("edSoCCCD"),
+    capNgayCCCD: document.getElementById("edCapNgayCCCD"),
+    trangThai: document.getElementById("edTrangThai"),
+    tang: document.getElementById("edTang"),
+    cua: document.getElementById("edCua"),
+    ke: document.getElementById("edKe"),
+    hu: document.getElementById("edHu"),
+    hoTen: document.getElementById("edHoTen"),
+    phamVi: document.getElementById("edPhamVi"),
+    chuGoc: document.getElementById("edChuGoc"),
+    imgIncludePV: document.getElementById("chkImgIncludePV"),
+    imgIncludeCG: document.getElementById("chkImgIncludeCG"),
+    phapDanh: document.getElementById("edPhapDanh"),
+    tuoi: document.getElementById("edTuoi"),
+    namSinh: document.getElementById("edNamSinh"),
+    ngayDK: document.getElementById("edNgayDK"),
+    ngayMatDL: document.getElementById("edNgayMatDL"),
+    ngayMatAL: document.getElementById("edNgayMatAL"),
+    ghiChu: document.getElementById("edGhiChu"),
+    liveImgPath: document.getElementById("edLiveImgPath"),
+    phi: document.getElementById("edPhi"),
+    viengCot: document.getElementById("edViengCot"),
+    thayTruc: document.getElementById("edThayTruc")
+  },
+  appStore,
+  getAdminToken: () => adminCtrl.getToken(),
+  onUnauthorized: (msg) => adminCtrl.handleSessionExpired(msg),
+  onSaved: () => {
+    towerMap.reloadCurrentView();
+    if (lastSearchData && elements.tuKhoa.value.trim()) {
+      elements.form.dispatchEvent(new Event("submit"));
+    }
   }
+});
+
+// Bắt sự kiện mọi nút Admin trên thẻ (Đăng ký / Sinh phần / Nhập cốt / Sửa / Hoán đổi)
+document.addEventListener("click", (e) => {
+  const editBtn = e.target.closest("[data-admin-edit-stt]");
+  if (!editBtn) return;
+  towerMap.closeModal();
+  recordEditor.openForSlot({
+    sheetName: editBtn.dataset.adminEditSheet || "",
+    floor: editBtn.dataset.adminEditFloor || "",
+    stt: editBtn.dataset.adminEditStt || "",
+    mode: editBtn.dataset.adminMode || "edit"
+  });
 });
 
 elements.tabButtons.forEach((btn) => {
@@ -171,7 +299,8 @@ elements.form.addEventListener("submit", async (e) => {
       showPhoto: appStore.shouldDisplayPhoto("search"),
       hideEmptyPhotoFrame: snap.hideEmptyPhotoFrame,
       showFeeVisit: snap.showFeeVisit,
-      showLocateBtn: snap.showMap2D
+      showLocateBtn: snap.showMap2D,
+      isAdmin: snap.isAdminLoggedIn
     });
     towerMap.setSearchHighlights(data.records || []);
   } catch (err) {
