@@ -1,4 +1,4 @@
-import * as ConfigModule from "./config.js?v=4.11";
+import * as ConfigModule from "./config.js?v=4.12";
 
 const CFG = ConfigModule.CONFIG || {};
 const DEFAULT_NEWS = ConfigModule.FALLBACK_NEWS || ConfigModule.NEWS_ITEMS || [

@@ -1,7 +1,7 @@
-import * as ConfigModule from "./config.js?v=4.11";
-import { clearAllCaches, fetchFloorMap, fetchSlotDetail } from "./api.js?v=4.11";
-import { COLOR_MAP, normalizeSlotKey, parseLocation } from "./locationParser.js?v=4.11";
-import { escapeHtml, hydrateCardPhotos, renderEmptySlotCard, renderUrnCard } from "./ui.js?v=4.11";
+import * as ConfigModule from "./config.js?v=4.12";
+import { clearAllCaches, fetchFloorMap, fetchSlotDetail } from "./api.js?v=4.12";
+import { COLOR_MAP, normalizeSlotKey, parseLocation } from "./locationParser.js?v=4.12";
+import { escapeHtml, hydrateCardPhotos, renderEmptySlotCard, renderUrnCard } from "./ui.js?v=4.12";
 
 const ALL_ZONES = ConfigModule.ALL_ZONES || ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
 const DEFAULT_SHELVES = ConfigModule.DEFAULT_SHELVES || [
@@ -41,6 +41,7 @@ export function createTowerMapController({
     zone: null,
     zoom: 100,
     zoneMap: new Map(),
+    slotDetailsMap: new Map(),
     highlightKeys: new Set(),
     highlightFloors: new Map(),
     lastModalData: null,
@@ -114,12 +115,94 @@ export function createTowerMapController({
     renderCurrentModalCard();
   });
 
-  function buildZoneMap(sheetName, slots) {
+  function unpackCompactSlot(sheetName, isSpecialFloor, row, currentYear) {
+    const stt       = String(row[0] || "").trim();
+    const colorCode = String(row[1] || "o").trim();
+
+    if (row.length <= 2) {
+      return {
+        ok: true,
+        isEmpty: true,
+        colorCode: "g",
+        record: {
+          khuVuc: sheetName,
+          isSpecialFloor: Boolean(isSpecialFloor),
+          stt,
+          sinhPhan: "",
+          hoTen: "",
+          phapDanh: "",
+          tuoi: "",
+          matAL: "",
+          matDL: "",
+          ngayGui: "",
+          phi: "",
+          phiHopLe: false,
+          viengCot: "",
+          photoRef: "",
+          hasPhoto: false,
+          photoId: "",
+          photoMod: "",
+          photoSig: ""
+        }
+      };
+    }
+
+    const hoTen    = String(row[2] || "");
+    const status   = String(row[3] || "");
+    const phapDanh = String(row[4] || "");
+    const tuoi     = String(row[5] || "");
+    const matAL    = String(row[6] || "");
+    const matDL    = String(row[7] || "");
+    const ngayGui  = String(row[8] || "");
+    const phiStr   = String(row[9] || "");
+    const viengCot = String(row[10] || "");
+    const photoId  = String(row[11] || "");
+    const photoMod = String(row[12] || "");
+    const photoSig = String(row[13] || "");
+
+    const phiNum   = parseInt(phiStr, 10);
+    const isEmpty  = colorCode === "g" && !hoTen && !phapDanh;
+
+    return {
+      ok: true,
+      isEmpty,
+      colorCode,
+      record: {
+        khuVuc: sheetName,
+        isSpecialFloor: Boolean(isSpecialFloor),
+        stt,
+        sinhPhan: status,
+        hoTen,
+        phapDanh,
+        tuoi,
+        matAL,
+        matDL,
+        ngayGui,
+        phi: phiStr,
+        phiHopLe: !isNaN(phiNum) && phiNum >= currentYear,
+        viengCot,
+        photoRef: "",
+        hasPhoto: Boolean(photoId),
+        photoId,
+        photoMod,
+        photoSig
+      }
+    };
+  }
+
+  function buildZoneMap(sheetName, slots, { floor = "", isSpecialFloor = false } = {}) {
     const zMap = new Map();
+    const detailsMap = new Map();
+    const currentYear = new Date().getFullYear();
     ALL_ZONES.forEach((z) => zMap.set(z, { maxCol: 0, shelves: new Map() }));
 
     slots.forEach((slot) => {
-      const loc = parseLocation(sheetName, slot.s);
+      const isCompact = Array.isArray(slot);
+      const stt = isCompact ? String(slot[0] || "").trim() : String(slot.s || "").trim();
+      const colorCode = isCompact ? String(slot[1] || "o").trim() : String(slot.c || "o").trim();
+      if (!stt) return;
+
+      const loc = parseLocation(sheetName, stt);
       if (!loc.isParsed || !zMap.has(loc.cua) || !loc.soNum) return;
 
       const zEntry = zMap.get(loc.cua);
@@ -129,12 +212,17 @@ export function createTowerMapController({
         zEntry.shelves.set(loc.ke, new Map());
       }
       zEntry.shelves.get(loc.ke).set(loc.soNum, {
-        stt: slot.s,
-        colorCode: slot.c || "o"
+        stt,
+        colorCode
       });
+
+      if (isCompact) {
+        const key = normalizeSlotKey(floor || loc.tang, stt);
+        detailsMap.set(key, unpackCompactSlot(sheetName, isSpecialFloor, slot, currentYear));
+      }
     });
 
-    return zMap;
+    return { zoneMap: zMap, detailsMap };
   }
 
   function getZoneStats(z) {
@@ -483,7 +571,12 @@ export function createTowerMapController({
       }
 
       state.sheetName = data.sheetName;
-      state.zoneMap = buildZoneMap(data.sheetName, data.slots || []);
+      const built = buildZoneMap(data.sheetName, data.slots || [], {
+        floor: state.floor,
+        isSpecialFloor: Boolean(data.isSpecialFloor)
+      });
+      state.zoneMap = built.zoneMap;
+      state.slotDetailsMap = built.detailsMap;
 
       if (targetZone && ALL_ZONES.includes(targetZone)) {
         state.view = "DOOR";
@@ -518,6 +611,19 @@ export function createTowerMapController({
 
   async function openSlotDetail(stt) {
     state.lastModalData = null;
+
+    // Đường siêu tốc (Cách 1): đọc tức thì từ gói dữ liệu tầng đã tải sẵn -> 0ms, 0 lượt gọi Apps Script!
+    const preloadedKey = normalizeSlotKey(state.floor, stt);
+    const preloaded = state.slotDetailsMap.get(preloadedKey);
+    if (preloaded) {
+      modalTitleEl.textContent = `Chi tiết ô ${stt} (${state.sheetName})`;
+      modalEl.hidden = false;
+      state.lastModalData = preloaded;
+      renderCurrentModalCard();
+      return;
+    }
+
+    // Dự phòng nếu kết nối máy chủ phiên bản cũ chưa có gói compact_v1
     openModal(
       `Chi tiết ô ${stt} (${state.sheetName})`,
       `<div class="stage-loading" style="padding:28px 12px;">Đang tải thông tin hồ sơ...</div>`

@@ -1,4 +1,4 @@
-import * as ConfigModule from "./config.js?v=4.11";
+import * as ConfigModule from "./config.js?v=4.12";
 import {
   clearCachedFloors,
   clearCachedPhotos,
@@ -6,7 +6,7 @@ import {
   getCachedPhoto,
   setCachedFloor,
   setCachedPhoto
-} from "./localCache.js?v=4.11";
+} from "./localCache.js?v=4.12";
 
 const CFG = ConfigModule.CONFIG || {};
 const floorCache = new Map();
@@ -68,7 +68,7 @@ export async function searchRecords({ tuKhoa, locThem }) {
 
 export async function fetchFloorMap(floor, { forceRefresh = false } = {}) {
   const scope = getAuthScope();
-  const key = `${scope}|${String(floor)}`;
+  const key = `v2|${scope}|${String(floor)}`;
 
   if (!forceRefresh) {
     if (floorCache.has(key)) {
