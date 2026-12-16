@@ -1,4 +1,4 @@
-import * as ConfigModule from "./config.js?v=4.12";
+import * as ConfigModule from "./config.js?v=4.13";
 import {
   clearCachedFloors,
   clearCachedPhotos,
@@ -6,7 +6,7 @@ import {
   getCachedPhoto,
   setCachedFloor,
   setCachedPhoto
-} from "./localCache.js?v=4.12";
+} from "./localCache.js?v=4.13";
 
 const CFG = ConfigModule.CONFIG || {};
 const floorCache = new Map();

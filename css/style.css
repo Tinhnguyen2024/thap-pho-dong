@@ -1057,3 +1057,9 @@ select.admin-select:focus {
   padding-top: 10px;
   border-top: 1px dashed #d8c8b6;
 }
+
+.admin-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}

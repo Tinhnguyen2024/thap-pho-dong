@@ -1,10 +1,10 @@
-import { fetchServerConfig, searchRecords } from "./api.js?v=4.12";
-import { loadCachedSiteConfig, saveCachedSiteConfig } from "./localCache.js?v=4.12";
-import { createAppStateStore } from "./settings.js?v=4.12";
-import { renderError, renderNews, renderResults } from "./ui.js?v=4.12";
-import { createTowerMapController } from "./towerMap.js?v=4.12";
-import { createAdminController } from "./admin.js?v=4.12";
-import { createRecordEditorController } from "./recordEditor.js?v=4.12";
+import { fetchServerConfig, searchRecords } from "./api.js?v=4.13";
+import { loadCachedSiteConfig, saveCachedSiteConfig } from "./localCache.js?v=4.13";
+import { createAppStateStore } from "./settings.js?v=4.13";
+import { renderError, renderNews, renderResults } from "./ui.js?v=4.13";
+import { createTowerMapController } from "./towerMap.js?v=4.13";
+import { createAdminController } from "./admin.js?v=4.13";
+import { createRecordEditorController } from "./recordEditor.js?v=4.13";
 
 const elements = {
   siteTitle: document.getElementById("siteTitle"),
@@ -134,6 +134,12 @@ const adminCtrl = createAdminController({
   showMap2DChk: document.getElementById("admShowMap2D"),
   totalFloorsInput: document.getElementById("admTotalFloors"),
   maxResultsInput: document.getElementById("admMaxResults"),
+  mapDisplayModeSelect: document.getElementById("admMapDisplayMode"),
+  showHumanScaleChk: document.getElementById("admShowHumanScale"),
+  personHeightCmInput: document.getElementById("admPersonHeightCm"),
+  shelfHeightCmInput: document.getElementById("admShelfHeightCm"),
+  baseHeightCmInput: document.getElementById("admBaseHeightCm"),
+  resetCabinetScaleBtn: document.getElementById("btnResetCabinetScale"),
   floorsGridEl: document.getElementById("admFloorsGrid"),
   showAllFloorsBtn: document.getElementById("btnShowAllFloors"),
   lockAllFloorsBtn: document.getElementById("btnLockAllFloors"),

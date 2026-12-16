@@ -1,27 +1,145 @@
-import * as ConfigModule from "./config.js?v=4.12";
-import { clearAllCaches, fetchFloorMap, fetchSlotDetail } from "./api.js?v=4.12";
-import { COLOR_MAP, normalizeSlotKey, parseLocation } from "./locationParser.js?v=4.12";
-import { escapeHtml, hydrateCardPhotos, renderEmptySlotCard, renderUrnCard } from "./ui.js?v=4.12";
+import * as ConfigModule from "./config.js?v=4.13";
+import { clearAllCaches, fetchFloorMap, fetchSlotDetail } from "./api.js?v=4.13";
+import { COLOR_MAP, normalizeSlotKey, parseLocation } from "./locationParser.js?v=4.13";
+import { escapeHtml, hydrateCardPhotos, renderEmptySlotCard, renderUrnCard } from "./ui.js?v=4.13";
 
 const ALL_ZONES = ConfigModule.ALL_ZONES || ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
-const DEFAULT_SHELVES = ConfigModule.DEFAULT_SHELVES || [
-  "A", "B", "C", "D", "E", "F", "G", "H", "I", "J",
-  "K", "L", "M", "N", "O", "P", "Q", "R", "S"
+// Sắp xếp từ TRÊN xuống DƯỚI giống MapRenderer.ahk: S -> R -> ... -> B -> A (Kệ A nằm dưới cùng, mũi tên ↑)
+const SHELVES_TOP_TO_BOTTOM = [
+  "S", "R", "Q", "P", "O", "N", "M", "L", "K", "J",
+  "I", "H", "G", "F", "E", "D", "C", "B", "A"
 ];
 
+// 11 Cửa theo phần trăm chuẩn khung 640x445 (khớp 100% MapRenderer.ahk)
 const ZONE_COORDS = {
-  I:    "left:15px; top:12px; width:158px; height:64px;",
-  II:   "left:177px; top:12px; width:158px; height:64px;",
-  III:  "left:339px; top:12px; width:158px; height:64px;",
-  IV:   "left:501px; top:12px; width:102px; height:120px;",
-  V:    "left:501px; top:136px; width:102px; height:120px;",
-  VI:   "left:501px; top:260px; width:102px; height:126px;",
-  VII:  "left:339px; top:322px; width:158px; height:64px;",
-  VIII: "left:177px; top:322px; width:158px; height:64px;",
-  IX:   "left:15px; top:322px; width:158px; height:64px;",
-  X:    "left:15px; top:250px; width:112px; height:68px;",
-  XI:   "left:15px; top:176px; width:136px; height:70px;"
+  I:    "left:2.4%; top:2.7%; width:25.5%; height:14.8%;",
+  II:   "left:28.5%; top:2.7%; width:25.5%; height:14.8%;",
+  III:  "left:54.6%; top:2.7%; width:25.5%; height:14.8%;",
+  IV:   "left:80.8%; top:2.7%; width:16.8%; height:27.4%;",
+  V:    "left:80.8%; top:31.0%; width:16.8%; height:27.4%;",
+  VI:   "left:80.8%; top:59.3%; width:16.8%; height:29.5%;",
+  VII:  "left:54.6%; top:74.0%; width:25.5%; height:14.8%;",
+  VIII: "left:28.5%; top:74.0%; width:25.5%; height:14.8%;",
+  IX:   "left:2.4%; top:74.0%; width:25.5%; height:14.8%;",
+  X:    "left:2.4%; top:57.4%; width:18.2%; height:15.6%;",
+  XI:   "left:2.4%; top:40.4%; width:21.8%; height:16.0%;"
 };
+
+function formatCmToMeters(cmVal) {
+  const cm = Math.max(0, Math.round(Number(cmVal) || 0));
+  const m = Math.floor(cm / 100);
+  const rem = cm % 100;
+  return `${m}m${String(rem).padStart(2, "0")}`;
+}
+
+function round1(n) {
+  return Math.round(n * 10) / 10;
+}
+
+/**
+ * Dựng mô hình người đối chiếu chiều cao từng kệ A -> S bằng SVG (khớp 100% BuildHumanScaleSvg trong MapRenderer.ahk)
+ */
+function buildHumanScaleSvg(svgW, shelvesPx, basePx, numShelves, cabCfg) {
+  const personCm = Math.max(100, Number(cabCfg.personHeightCm) || 170);
+  const shelfCm  = Math.max(5, Number(cabCfg.shelfHeightCm) || 11);
+  const baseCm   = Math.max(0, Number(cabCfg.baseHeightCm) || 10);
+
+  const totalSvgH = shelvesPx + basePx;
+  const shelvesTotalCm = numShelves * shelfCm;
+  let pxPerCm = shelvesPx / shelvesTotalCm;
+
+  // Vị trí sàn (0 cm): ngay dưới kệ A theo chiều cao chân đế
+  let floorY = shelvesPx + Math.round(baseCm * pxPerCm);
+  if (floorY > totalSvgH - 3) floorY = totalSvgH - 3;
+
+  // Đỉnh đầu người mẫu (cm -> tọa độ Y từ trên xuống)
+  let headTopY = floorY - personCm * pxPerCm;
+  let personH = floorY - headTopY;
+
+  // Nếu tủ quá thấp -> tự co tỷ lệ hiển thị gọn
+  if (headTopY < 4) {
+    headTopY = 6;
+    personH = Math.max(20, floorY - headTopY);
+    pxPerCm = personH / personCm;
+  }
+
+  const yHeadTop  = headTopY;
+  const yEye      = floorY - personCm * 0.92 * pxPerCm;
+  const yShoulder = floorY - personCm * 0.82 * pxPerCm;
+  const yChest    = floorY - personCm * 0.74 * pxPerCm;
+  const yWaist    = floorY - personCm * 0.58 * pxPerCm;
+  const yKnee     = floorY - personCm * 0.28 * pxPerCm;
+
+  const cx     = Math.min(28, Math.round(svgW * 0.3));
+  const headR  = Math.max(4, Math.min(11, personH * 0.062));
+  const headCy = yHeadTop + headR;
+  const torsoW = Math.max(10, Math.min(24, headR * 2.35));
+  const waistW = torsoW * 0.78;
+  const armW   = Math.max(2.5, headR * 0.45);
+  const legW   = Math.max(3.2, headR * 0.58);
+
+  const yHand   = floorY - personCm * 0.45 * pxPerCm;
+  const yCrotch = floorY - personCm * 0.47 * pxPerCm;
+
+  const lblX    = cx + torsoW / 2 + armW + 5;
+  const lblFont = svgW >= 100 && totalSvgH >= 320 ? 9.5 : 8.5;
+
+  let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${svgW}" height="${totalSvgH}" viewBox="0 0 ${svgW} ${totalSvgH}" style="display:block;">`;
+  svg += `<rect x="0" y="0" width="${svgW}" height="${totalSvgH}" fill="#f5ede0"/>`;
+
+  // Vùng trên tầm đầu người (kệ cao cần với / thang)
+  if (yHeadTop > 4) {
+    svg += `<rect x="0" y="0" width="${svgW}" height="${round1(yHeadTop)}" fill="#efe3d0"/>`;
+    if (yHeadTop >= 28) {
+      svg += `<text x="${Math.round(svgW / 2)}" y="${Math.round(yHeadTop / 2 + 3)}" text-anchor="middle" font-size="${lblFont}" fill="#8a623c" font-weight="bold">Trên đầu</text>`;
+    }
+  }
+
+  // Đường sàn 0m
+  svg += `<line x1="2" y1="${round1(floorY)}" x2="${svgW}" y2="${round1(floorY)}" stroke="#5d2e17" stroke-width="2"/>`;
+
+  // Đường gióng ngang nổi bật cho Đỉnh đầu, Mắt, Ngực, Eo, Gối
+  svg += `<line x1="${cx}" y1="${round1(yHeadTop)}" x2="${svgW}" y2="${round1(yHeadTop)}" stroke="#d35400" stroke-width="1.3" stroke-dasharray="3,2"/>`;
+  svg += `<line x1="${round1(cx + headR)}" y1="${round1(yEye)}" x2="${svgW}" y2="${round1(yEye)}" stroke="#2980b9" stroke-width="0.9" stroke-dasharray="2,2"/>`;
+  svg += `<line x1="${round1(cx + torsoW / 2)}" y1="${round1(yChest)}" x2="${svgW}" y2="${round1(yChest)}" stroke="#27ae60" stroke-width="0.9" stroke-dasharray="2,2"/>`;
+  svg += `<line x1="${round1(cx + waistW / 2)}" y1="${round1(yWaist)}" x2="${svgW}" y2="${round1(yWaist)}" stroke="#7f8c8d" stroke-width="0.8" stroke-dasharray="2,2"/>`;
+  svg += `<line x1="${round1(cx + legW * 1.2)}" y1="${round1(yKnee)}" x2="${svgW}" y2="${round1(yKnee)}" stroke="#7f8c8d" stroke-width="0.8" stroke-dasharray="2,2"/>`;
+
+  // Hình bóng người đứng
+  const bodyFill = "#34495e";
+  svg += `<circle cx="${cx}" cy="${round1(headCy)}" r="${round1(headR)}" fill="${bodyFill}"/>`;
+  svg += `<rect x="${round1(cx - headR * 0.38)}" y="${round1(headCy + headR - 1)}" width="${round1(headR * 0.76)}" height="${round1(Math.max(2, yShoulder - (headCy + headR) + 2))}" fill="${bodyFill}"/>`;
+
+  const xSL = round1(cx - torsoW / 2), xSR = round1(cx + torsoW / 2);
+  const xWL = round1(cx - waistW / 2), xWR = round1(cx + waistW / 2);
+  const xHL = round1(cx - torsoW * 0.46), xHR = round1(cx + torsoW * 0.46);
+  svg += `<polygon points="${xSL},${round1(yShoulder)} ${xSR},${round1(yShoulder)} ${xWR},${round1(yWaist)} ${xHR},${round1(yCrotch)} ${xHL},${round1(yCrotch)} ${xWL},${round1(yWaist)}" fill="${bodyFill}"/>`;
+  svg += `<rect x="${round1(xSL - armW - 1)}" y="${round1(yShoulder + 1)}" width="${round1(armW)}" height="${round1(Math.max(4, yHand - yShoulder))}" rx="2" fill="${bodyFill}"/>`;
+  svg += `<rect x="${round1(xSR + 1)}" y="${round1(yShoulder + 1)}" width="${round1(armW)}" height="${round1(Math.max(4, yHand - yShoulder))}" rx="2" fill="${bodyFill}"/>`;
+
+  const legH = Math.max(6, floorY - yCrotch);
+  svg += `<rect x="${round1(cx - legW - 1.5)}" y="${round1(yCrotch - 1)}" width="${round1(legW)}" height="${round1(legH)}" rx="2" fill="${bodyFill}"/>`;
+  svg += `<rect x="${round1(cx + 1.5)}" y="${round1(yCrotch - 1)}" width="${round1(legW)}" height="${round1(legH)}" rx="2" fill="${bodyFill}"/>`;
+
+  // Nhãn giải phẫu & chiều cao bên phải hình người
+  const strHeight = formatCmToMeters(personCm);
+  svg += `<text x="${round1(lblX)}" y="${round1(Math.max(10, yHeadTop - 2))}" font-size="${lblFont}" font-weight="bold" fill="#d35400">${strHeight}</text>`;
+  if (personH >= 110) {
+    svg += `<text x="${round1(lblX)}" y="${round1(yEye + 3)}" font-size="${lblFont - 0.5}" fill="#2980b9" font-weight="bold">Mắt</text>`;
+    svg += `<text x="${round1(lblX)}" y="${round1(yChest + 3)}" font-size="${lblFont - 0.5}" fill="#27ae60" font-weight="bold">Ngực</text>`;
+    svg += `<text x="${round1(lblX)}" y="${round1(yWaist + 3)}" font-size="${lblFont - 0.5}" fill="#555">Eo</text>`;
+    svg += `<text x="${round1(lblX)}" y="${round1(yKnee + 3)}" font-size="${lblFont - 0.5}" fill="#555">Gối</text>`;
+  }
+  svg += `<text x="${round1(lblX)}" y="${round1(floorY - 3)}" font-size="${lblFont - 0.5}" fill="#5d2e17" font-weight="bold">Sàn</text>`;
+
+  // Thanh mũi tên chiều cao A -> S sát mép phải cột người mẫu
+  const arrX = svgW - 6;
+  svg += `<line x1="${arrX}" y1="${round1(shelvesPx - 6)}" x2="${arrX}" y2="10" stroke="#c0392b" stroke-width="1.6"/>`;
+  svg += `<polygon points="${arrX},4 ${round1(arrX - 3.5)},11 ${round1(arrX + 3.5)},11" fill="#c0392b"/>`;
+
+  svg += `</svg>`;
+  return svg;
+}
 
 export function createTowerMapController({
   breadcrumbEl,
@@ -39,6 +157,8 @@ export function createTowerMapController({
     floor: null,
     sheetName: "",
     zone: null,
+    displayMode: "FIT", // FIT | STRETCH | FIT_WIDTH | ORIGINAL | CUSTOM
+    userOverrodeDisplayMode: false,
     zoom: 100,
     zoneMap: new Map(),
     slotDetailsMap: new Map(),
@@ -51,6 +171,24 @@ export function createTowerMapController({
   function getTotalFloors() {
     const snap = appStore.getSnapshot();
     return Math.max(1, Math.min(12, Number(snap.totalFloors) || 6));
+  }
+
+  function getActiveDisplayMode() {
+    if (state.userOverrodeDisplayMode) return state.displayMode;
+    const snap = appStore.getSnapshot();
+    return snap.mapDisplayMode || "FIT";
+  }
+
+  function measureStageViewport() {
+    const rectW = Math.floor(stageEl.clientWidth || 0);
+    const vpW = Math.max(300, (rectW > 180 ? rectW : Math.min(window.innerWidth - 36, 760)) - 26);
+    const estH = Math.floor(Math.max(440, Math.min(680, window.innerHeight - 230)));
+    return {
+      vpW,
+      vpH: estH,
+      availW: Math.max(280, vpW - 8),
+      availH: Math.max(320, estH - 16)
+    };
   }
 
   function openModal(title, htmlContent) {
@@ -112,6 +250,8 @@ export function createTowerMapController({
       return;
     }
     if (state.view === "TOWER") renderTowerView();
+    else if (state.view === "FLOOR") renderFloorView();
+    else if (state.view === "DOOR") renderDoorView();
     renderCurrentModalCard();
   });
 
@@ -160,8 +300,8 @@ export function createTowerMapController({
     const photoMod = String(row[12] || "");
     const photoSig = String(row[13] || "");
 
-    const phiNum   = parseInt(phiStr, 10);
-    const isEmpty  = colorCode === "g" && !hoTen && !phapDanh;
+    const phiNum  = parseInt(phiStr, 10);
+    const isEmpty = colorCode === "g" && !hoTen && !phapDanh;
 
     return {
       ok: true,
@@ -271,10 +411,24 @@ export function createTowerMapController({
       toolbarActionsEl.innerHTML = "";
       legendEl.hidden = true;
     } else {
+      const mode = getActiveDisplayMode();
+      const curZoneVal = state.view === "DOOR" && state.zone ? state.zone : "OVERVIEW";
+      const zoneOpts = [
+        `<option value="OVERVIEW"${curZoneVal === "OVERVIEW" ? " selected" : ""}>Tổng quan</option>`,
+        ...ALL_ZONES.map((z) => `<option value="${z}"${curZoneVal === z ? " selected" : ""}>Cửa ${z}</option>`)
+      ].join("");
+
       legendEl.hidden = false;
       toolbarActionsEl.innerHTML = `
+        <select class="tool-select" data-zone-quick="true" aria-label="Chọn nhanh Cửa">${zoneOpts}</select>
+        <select class="tool-select" data-display-mode="true" aria-label="Chế độ hiển thị">
+          <option value="FIT"${mode === "FIT" ? " selected" : ""}>Fit (Vừa khung)</option>
+          <option value="STRETCH"${mode === "STRETCH" ? " selected" : ""}>Stretch (Giãn đầy)</option>
+          <option value="FIT_WIDTH"${mode === "FIT_WIDTH" ? " selected" : ""}>Fit ngang</option>
+          <option value="ORIGINAL"${mode === "ORIGINAL" ? " selected" : ""}>Gốc (100%)</option>
+          <option value="CUSTOM"${mode === "CUSTOM" ? " selected" : ""}>Tùy chỉnh (${state.zoom}%)</option>
+        </select>
         <button type="button" class="tool-btn" data-zoom="out" title="Thu nhỏ">➖</button>
-        <button type="button" class="tool-btn" data-zoom="reset" title="Mặc định">${state.zoom}%</button>
         <button type="button" class="tool-btn" data-zoom="in" title="Phóng to">➕</button>
         <button type="button" class="tool-btn" data-refresh="floor" title="Tải lại dữ liệu từ Google Sheets">🔄</button>
       `;
@@ -374,13 +528,57 @@ export function createTowerMapController({
   function renderFloorView() {
     renderToolbar();
 
+    const mode = getActiveDisplayMode();
+    const { vpW, availW, availH } = measureStageViewport();
+    const baseOvW = 640;
+    const baseOvH = 445;
+    const ovRatio = baseOvW / baseOvH;
+
+    let boardW = baseOvW;
+    let boardH = baseOvH;
+    switch (mode) {
+      case "FIT":
+        if (availW / availH > ovRatio) {
+          boardH = availH;
+          boardW = Math.floor(boardH * ovRatio);
+        } else {
+          boardW = availW;
+          boardH = Math.floor(boardW / ovRatio);
+        }
+        break;
+      case "STRETCH":
+        boardW = availW;
+        boardH = availH;
+        break;
+      case "FIT_WIDTH":
+        boardW = Math.max(300, vpW - 8);
+        boardH = Math.floor(boardW / ovRatio);
+        break;
+      case "ORIGINAL":
+        boardW = baseOvW;
+        boardH = baseOvH;
+        break;
+      default: // CUSTOM
+        boardW = Math.max(280, Math.round((baseOvW * state.zoom) / 100));
+        boardH = Math.max(200, Math.round((baseOvH * state.zoom) / 100));
+        break;
+    }
+
+    const ovScale    = Math.min(boardW / baseOvW, boardH / baseOvH);
+    const zTitleFont = Math.max(11, round1(19 * ovScale));
+    const zSubFont   = Math.max(8, round1(10.5 * ovScale));
+    const walkFont   = Math.max(10, round1(17 * ovScale));
+    const skyFont    = Math.max(11, round1(19 * ovScale));
+    const footFont   = Math.max(9.5, round1(13.5 * ovScale));
+    const stairFont  = Math.max(7.5, round1(10.5 * ovScale));
+
     const zonesHtml = ALL_ZONES.map((z) => {
       const st = getZoneStats(z);
       const hiClass = st.hi > 0 ? " zone-hi" : "";
       const subTxt = st.hi > 0
         ? `★ ${st.hi} | Trống: ${st.g}`
         : `Trống: ${st.g} / ${st.total}`;
-      const cuaTag = z === "I" ? `<span class="cua-lbl">Cửa</span>` : "";
+      const cuaTag = z === "I" ? `<span class="cua-lbl" style="font-size:${zSubFont}px;">Cửa</span>` : "";
 
       let barHtml = "";
       if (st.total > 0) {
@@ -401,28 +599,28 @@ export function createTowerMapController({
       }
 
       return `
-        <button type="button" class="zone-btn${hiClass}" style="${ZONE_COORDS[z]}" data-open-zone="${z}" title="Nhấn để mở hình tủ Cửa ${z}">
+        <button type="button" class="zone-btn${hiClass}" style="${ZONE_COORDS[z]}" data-open-zone="${z}" title="Click để mở hình tủ Cửa ${z} (Kệ A dưới → S trên)">
           ${cuaTag}
-          <div class="zone-title">${z}</div>
-          <div class="zone-sub">${subTxt}</div>
+          <div class="zone-title" style="font-size:${zTitleFont}px;">${z}</div>
+          <div class="zone-sub" style="font-size:${zSubFont}px;">${subTxt}</div>
           ${barHtml}
         </button>
       `;
     }).join("");
 
+    const noScrollCls = (mode === "FIT" || mode === "STRETCH") ? " no-scroll" : "";
+
     stageEl.innerHTML = `
-      <div class="zoom-viewport">
-        <div class="zoom-inner" style="zoom:${state.zoom}%;">
-          <div class="map-board">
-            ${zonesHtml}
-            <div class="stairs">▓▓<br>▓▓▓▓<br>▓▓▓▓▓▓<br>CẦU THANG</div>
-            <div class="wall">VÁCH<br>TƯỜNG</div>
-            <div class="skywell">GIẾNG<br>TRỜI</div>
-            <div class="walk" style="left:260px; top:96px; width:140px;">LỐI ĐI</div>
-            <div class="walk" style="left:442px; top:188px; width:54px; font-size:15px;">LỐI<br>ĐI</div>
-            <div class="walk" style="left:260px; top:290px; width:140px;">LỐI ĐI</div>
-            <div class="map-footer">SƠ ĐỒ ${escapeHtml(state.sheetName || ("TẦNG " + state.floor))} (Nhấn vào từng Cửa để xem tủ Kệ A ➔ S)</div>
-          </div>
+      <div class="map-stage-scroll${noScrollCls}">
+        <div class="map-board" style="width:${boardW}px; height:${boardH}px;">
+          ${zonesHtml}
+          <div class="stairs" style="font-size:${stairFont}px;">▓▓<br>▓▓▓▓<br>▓▓▓▓▓▓<br>CẦU THANG</div>
+          <div class="wall" style="font-size:${stairFont}px;">VÁCH<br>TƯỜNG</div>
+          <div class="skywell" style="font-size:${skyFont}px;">GIẾNG<br>TRỜI</div>
+          <div class="walk" style="left:41%; top:21.5%; width:23%; font-size:${walkFont}px;">LỐI ĐI</div>
+          <div class="walk" style="left:71%; top:43%; width:9%; font-size:${round1(walkFont * 0.85)}px;">LỐI<br>ĐI</div>
+          <div class="walk" style="left:41%; top:66.5%; width:23%; font-size:${walkFont}px;">LỐI ĐI</div>
+          <div class="map-footer" style="font-size:${footFont}px;">SƠ ĐỒ ${escapeHtml(state.sheetName || ("TẦNG " + state.floor))} (Click vào từng Cửa để xem tủ Kệ A ➔ S)</div>
         </div>
       </div>
     `;
@@ -431,69 +629,220 @@ export function createTowerMapController({
   function renderDoorView() {
     renderToolbar();
 
+    const snap = appStore.getSnapshot();
+    const mode = getActiveDisplayMode();
+    const { vpW, availW, availH } = measureStageViewport();
+
     const z = state.zone;
     const zEntry = state.zoneMap.get(z);
     const st = getZoneStats(z);
     const maxCol = zEntry ? zEntry.maxCol : 0;
 
-    let bodyHtml = "";
-    if (!zEntry || zEntry.shelves.size === 0 || maxCol === 0) {
-      bodyHtml = `<div style="padding:20px; color:#ffeaa7;">Không có dữ liệu kệ cho Cửa ${escapeHtml(z)} tại ${escapeHtml(state.sheetName)}.</div>`;
-    } else {
-      const rowHdrLbl = appStore.isSpecialFloor(state.floor) ? "Dãi" : "Kệ";
-      let colHdr = `<tr><th class="row-hdr">${rowHdrLbl}</th>`;
-      for (let n = 1; n <= maxCol; n++) {
-        colHdr += `<th>${n}</th>`;
-      }
-      colHdr += `</tr>`;
-
-      const shelfKeys = DEFAULT_SHELVES.filter((ke) => zEntry.shelves.has(ke));
-      zEntry.shelves.forEach((_, ke) => {
-        if (!shelfKeys.includes(ke)) shelfKeys.push(ke);
+    // Thứ tự kệ từ TRÊN xuống DƯỚI giống MapRenderer.ahk: S -> R -> ... -> B -> A (A ở đáy tủ)
+    const activeShelves = [];
+    if (zEntry) {
+      SHELVES_TOP_TO_BOTTOM.forEach((ke) => {
+        if (zEntry.shelves.has(ke)) activeShelves.push(ke);
       });
-
-      const rowsHtml = shelfKeys.map((ke) => {
-        const slotMap = zEntry.shelves.get(ke);
-        let cells = `<tr><th class="row-hdr">${escapeHtml(ke)}</th>`;
-
-        for (let n = 1; n <= maxCol; n++) {
-          if (slotMap.has(n)) {
-            const item = slotMap.get(n);
-            const colorInfo = COLOR_MAP[item.colorCode] || COLOR_MAP.o;
-            const hiCls = state.highlightKeys.has(normalizeSlotKey(state.floor, item.stt)) ? " c-hi" : "";
-            const tip = `${item.stt} | ${colorInfo.label} (Nhấn xem chi tiết)`;
-
-            cells += `
-              <td>
-                <button type="button"
-                  class="slot-cell ${colorInfo.cls}${hiCls}"
-                  data-open-slot="${escapeHtml(item.stt)}"
-                  title="${escapeHtml(tip)}">
-                  ${escapeHtml(ke + n)}
-                </button>
-              </td>
-            `;
-          } else {
-            cells += `<td><div class="slot-empty"></div></td>`;
-          }
-        }
-        cells += `</tr>`;
-        return cells;
-      }).join("");
-
-      bodyHtml = `<table class="grid-tbl">${colHdr}${rowsHtml}${colHdr}</table>`;
+      zEntry.shelves.forEach((_, ke) => {
+        if (!activeShelves.includes(ke)) activeShelves.push(ke);
+      });
     }
 
-    stageEl.innerHTML = `
-      <div class="zoom-viewport">
-        <div class="zoom-inner" style="zoom:${state.zoom}%;">
-          <div class="cabinet-wrap">
-            <div class="cabinet-hdr">
-              <span class="cabinet-title">CỬA ${escapeHtml(z)}</span>
-              <span class="cabinet-sub">${escapeHtml(state.sheetName)} | Trống: ${st.g} | Đã ĐK: ${st.r} | Sinh phần: ${st.b} | Thủy táng: ${st.y} | Khác: ${st.o}</span>
+    const numShelves = activeShelves.length;
+    const isTang6 = appStore.isSpecialFloor(state.floor) || /(TANG|TẦNG)\s*6\b/i.test(String(state.sheetName || ""));
+    // Chỉ hiển thị mô hình người 1m7 ở các tầng tủ đứng nhiều kệ (Tầng 1–5); Tầng 6 tắt hẳn giống MapRenderer.ahk
+    const isVerticalCabinet = !isTang6 && numShelves > 1;
+    const showHuman = Boolean(snap.showHumanScale) && isVerticalCabinet;
+    const humanW = showHuman ? (availW < 620 ? 84 : 100) : 0;
+
+    const cabCfg = {
+      personHeightCm: Number(snap.personHeightCm) || 170,
+      shelfHeightCm: Number(snap.shelfHeightCm) || 11,
+      baseHeightCm: Number(snap.baseHeightCm) || 10
+    };
+
+    if (!zEntry || numShelves === 0 || maxCol === 0) {
+      stageEl.innerHTML = `
+        <div class="map-stage-scroll">
+          <div class="cabinet-frame">
+            <div style="padding:20px; color:#ffeaa7;">
+              Không có dữ liệu kệ cho Cửa ${escapeHtml(z)} tại ${escapeHtml(state.sheetName)}. &nbsp;
+              <button type="button" class="cab-back-btn" data-nav="FLOOR">⬅ Quay lại</button>
             </div>
-            <div class="cabinet-frame">${bodyHtml}</div>
           </div>
+        </div>
+      `;
+      return;
+    }
+
+    const rowHdrW = 30;
+    const gridGap = 2;
+    const bannerH = 32;
+    const extraW = humanW + rowHdrW + (maxCol + (showHuman ? 3 : 2)) * gridGap + 18;
+    const extraH = bannerH + (numShelves + 4) * gridGap + 18;
+
+    let cellW = 34;
+    let cellH = 22;
+    let hdrH  = 20;
+
+    switch (mode) {
+      case "FIT": {
+        let rawW = (availW - extraW) / maxCol;
+        let rawH = (availH - extraH) / (numShelves + 1.8);
+        if (!isVerticalCabinet) {
+          // Tầng 6 (1 hàng ngang): giữ kích thước ô rõ nét dễ nhìn
+          cellW = Math.max(30, Math.min(46, Math.floor(rawW)));
+          cellH = Math.max(24, Math.min(34, Math.floor(cellW * 0.72)));
+          hdrH  = 22;
+        } else {
+          if (rawW > rawH * 2.0) rawW = rawH * 2.0;
+          if (rawH > rawW * 0.95) rawH = rawW * 0.95;
+          cellW = Math.max(20, Math.floor(rawW));
+          cellH = Math.max(16, Math.floor(rawH));
+          hdrH  = Math.max(16, Math.min(24, Math.floor(cellH * 0.92)));
+        }
+        break;
+      }
+      case "STRETCH":
+        cellW = Math.max(18, Math.floor((availW - extraW) / maxCol));
+        if (!isVerticalCabinet) {
+          cellH = Math.max(24, Math.min(42, Math.floor((availH - extraH) / 3)));
+          hdrH  = 22;
+        } else {
+          cellH = Math.max(15, Math.floor((availH - extraH) / (numShelves + 1.8)));
+          hdrH  = Math.max(15, Math.min(28, Math.floor((availH - extraH - numShelves * cellH) / 2)));
+        }
+        break;
+      case "FIT_WIDTH":
+        cellW = Math.max(22, Math.floor((vpW - 18 - extraW) / maxCol));
+        cellH = Math.max(20, Math.min(30, Math.floor(cellW * 0.65)));
+        hdrH  = 20;
+        break;
+      case "ORIGINAL":
+        cellW = 36;
+        cellH = 23;
+        hdrH  = 20;
+        break;
+      default: // CUSTOM
+        cellW = Math.max(18, Math.round((36 * state.zoom) / 100));
+        cellH = Math.max(15, Math.round((23 * state.zoom) / 100));
+        hdrH  = Math.max(15, Math.round((20 * state.zoom) / 100));
+        break;
+    }
+
+    const cellFont =
+      cellW <= 24 || cellH <= 16
+        ? 8.5
+        : cellW <= 30 || cellH <= 19
+          ? 9.5
+          : cellW >= 42 && cellH >= 26
+            ? 12
+            : 10.5;
+
+    const totalCols = maxCol + 1 + (showHuman ? 1 : 0);
+    const titleSuffix = isVerticalCabinet ? " (A↑S)" : "";
+    const rowHdrLbl = isTang6 ? "Dãi" : "Kệ";
+    const keHdrLbl = isVerticalCabinet ? `↑ ${rowHdrLbl}` : rowHdrLbl;
+
+    const bannerRow = `
+      <tr>
+        <th class="cab-banner" colspan="${totalCols}">
+          <div class="cab-banner-inner">
+            <div>
+              <span class="cab-title">CỬA ${escapeHtml(z)}${titleSuffix}</span>
+              <span class="cab-stats">${escapeHtml(state.sheetName)} | Trống: ${st.g} | ĐK: ${st.r} | SP: ${st.b} | TT: ${st.y} | Khác: ${st.o}</span>
+            </div>
+            <button type="button" class="cab-back-btn" data-nav="FLOOR">⬅ Sơ đồ tổng</button>
+          </div>
+        </th>
+      </tr>
+    `;
+
+    const colHdrStyle = `width:${cellW}px; min-width:${cellW}px; height:${hdrH}px; line-height:${hdrH}px; font-size:${cellFont}px;`;
+    const rowHdrTopStyle = `width:${rowHdrW}px; height:${hdrH}px; line-height:${hdrH}px; font-size:${cellFont}px;`;
+    const rowHdrCellStyle = `width:${rowHdrW}px; height:${cellH}px; line-height:${cellH}px; font-size:${cellFont}px;`;
+    const cellStyle = `width:${cellW}px; height:${cellH}px; line-height:${cellH - 2}px; font-size:${cellFont}px;`;
+
+    let colNumsHtml = "";
+    for (let n = 1; n <= maxCol; n++) {
+      colNumsHtml += `<th class="col-hdr" style="${colHdrStyle}">${n}</th>`;
+    }
+
+    const topHdr = `
+      <tr>
+        ${showHuman ? `<th class="human-hdr" style="width:${humanW}px;height:${hdrH}px;line-height:${hdrH}px;">Người ${formatCmToMeters(cabCfg.personHeightCm)}</th>` : ""}
+        <th class="row-hdr" style="${rowHdrTopStyle}">${keHdrLbl}</th>
+        ${colNumsHtml}
+      </tr>
+    `;
+
+    // Chiều cao SVG mô hình người khớp từ đỉnh kệ trên cùng xuống tận hàng đáy (sàn dưới Kệ A)
+    const shelvesPx = numShelves * cellH + (numShelves - 1) * gridGap;
+    const basePx = gridGap + hdrH;
+    const humanSvg = showHuman
+      ? buildHumanScaleSvg(humanW, shelvesPx, basePx, numShelves, cabCfg)
+      : "";
+
+    const rowsHtml = activeShelves.map((ke, idx) => {
+      const slotMap = zEntry.shelves.get(ke);
+      const shelfIdxFromBottom = numShelves - 1 - idx; // A = 0, B = 1, ...
+      const estHeightCm = cabCfg.baseHeightCm + Math.round((shelfIdxFromBottom + 0.5) * cabCfg.shelfHeightCm);
+      const heightTag = isVerticalCabinet ? ` (~${formatCmToMeters(estHeightCm)})` : "";
+
+      let cells = "<tr>";
+      if (showHuman && idx === 0) {
+        cells += `<td class="human-td" rowspan="${numShelves + 1}" style="width:${humanW}px;">${humanSvg}</td>`;
+      }
+      cells += `<th class="row-hdr" style="${rowHdrCellStyle}">${escapeHtml(ke)}</th>`;
+
+      for (let n = 1; n <= maxCol; n++) {
+        if (slotMap.has(n)) {
+          const item = slotMap.get(n);
+          const colorMeta = COLOR_MAP[item.colorCode] || COLOR_MAP.o;
+          const slotKey = normalizeSlotKey(state.floor, item.stt);
+          const isHi = state.highlightKeys.has(slotKey);
+          const pre = state.slotDetailsMap.get(slotKey);
+          const recName = pre && pre.record && !pre.isEmpty ? (pre.record.hoTen || pre.record.phapDanh || "") : "";
+          const tipParts = [`${item.stt}${heightTag}`, colorMeta.label];
+          if (recName) tipParts.push(recName);
+
+          cells += `
+            <td>
+              <button type="button"
+                class="slot-cell ${colorMeta.cls}${isHi ? " c-hi" : ""}"
+                style="${cellStyle}"
+                data-open-slot="${escapeHtml(item.stt)}"
+                title="${escapeHtml(tipParts.join(" | "))}">
+                ${escapeHtml(ke)}${n}
+              </button>
+            </td>
+          `;
+        } else {
+          cells += `<td><div class="slot-empty" style="width:${cellW}px;height:${cellH}px;"></div></td>`;
+        }
+      }
+      cells += "</tr>";
+      return cells;
+    }).join("");
+
+    // Hàng tiêu đề số cột ở đáy tủ (ngay dưới Kệ A)
+    const botHdr = `
+      <tr>
+        <th class="row-hdr" style="${rowHdrTopStyle}">${rowHdrLbl}</th>
+        ${colNumsHtml}
+      </tr>
+    `;
+
+    stageEl.innerHTML = `
+      <div class="map-stage-scroll">
+        <div class="cabinet-frame">
+          <table class="grid-tbl">
+            ${bannerRow}
+            ${topHdr}
+            ${rowsHtml}
+            ${botHdr}
+          </table>
         </div>
       </div>
     `;
@@ -545,7 +894,6 @@ export function createTowerMapController({
         appStore.applyServerSettings({ photoMode: data.photoServerMode });
       }
       if (!data.ok) {
-        // Nếu tầng bị khóa hoặc vừa cập nhật trạng thái ẩn -> giữ nguyên hình Tháp 2D và hiện thông báo ngay trên Tháp
         if (data.locked || !appStore.canEnterFloor(floorStr)) {
           if (appStore.isFloorVisible(floorStr)) {
             showTowerLockNotice(floorStr, data.msg);
@@ -604,6 +952,12 @@ export function createTowerMapController({
   }
 
   function openZone(zone) {
+    if (!zone || zone === "OVERVIEW") {
+      state.zone = null;
+      state.view = "FLOOR";
+      renderFloorView();
+      return;
+    }
     state.zone = zone;
     state.view = "DOOR";
     renderDoorView();
@@ -683,14 +1037,35 @@ export function createTowerMapController({
     }
   });
 
+  toolbarActionsEl.addEventListener("change", (e) => {
+    const zoneSel = e.target.closest("[data-zone-quick]");
+    if (zoneSel) {
+      openZone(zoneSel.value);
+      return;
+    }
+
+    const modeSel = e.target.closest("[data-display-mode]");
+    if (modeSel) {
+      state.userOverrodeDisplayMode = true;
+      state.displayMode = modeSel.value;
+      if (state.displayMode === "ORIGINAL") state.zoom = 100;
+      if (state.view === "FLOOR") renderFloorView();
+      else if (state.view === "DOOR") renderDoorView();
+    }
+  });
+
   toolbarActionsEl.addEventListener("click", (e) => {
     const zoomBtn = e.target.closest("[data-zoom]");
     if (zoomBtn) {
       const action = zoomBtn.dataset.zoom;
-      if (action === "in") state.zoom = Math.min(180, state.zoom + 15);
-      else if (action === "out") state.zoom = Math.max(55, state.zoom - 15);
-      else state.zoom = 100;
-
+      const curMode = getActiveDisplayMode();
+      state.userOverrodeDisplayMode = true;
+      if (curMode !== "CUSTOM") {
+        state.displayMode = "CUSTOM";
+        state.zoom = 100 + (action === "in" ? 15 : -15);
+      } else {
+        state.zoom = Math.max(50, Math.min(250, state.zoom + (action === "in" ? 15 : -15)));
+      }
       if (state.view === "FLOOR") renderFloorView();
       else if (state.view === "DOOR") renderDoorView();
       return;
@@ -719,6 +1094,14 @@ export function createTowerMapController({
       return;
     }
 
+    const backFloorBtn = e.target.closest('[data-nav="FLOOR"]');
+    if (backFloorBtn) {
+      state.view = "FLOOR";
+      state.zone = null;
+      renderFloorView();
+      return;
+    }
+
     const floorBtn = e.target.closest("[data-open-floor]");
     if (floorBtn) {
       openFloor(floorBtn.dataset.openFloor);
@@ -736,6 +1119,33 @@ export function createTowerMapController({
       openSlotDetail(slotBtn.dataset.openSlot);
     }
   });
+
+  // Tự vẽ lại khi thay đổi kích thước khung / xoay màn hình (như DebouncedAutoResizeRender trong AppGui.ahk)
+  let resizeTimer = null;
+  const scheduleResizeRender = () => {
+    const mode = getActiveDisplayMode();
+    if (state.view === "TOWER" || (mode !== "FIT" && mode !== "STRETCH" && mode !== "FIT_WIDTH")) return;
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (state.view === "FLOOR") renderFloorView();
+      else if (state.view === "DOOR") renderDoorView();
+    }, 140);
+  };
+
+  window.addEventListener("resize", scheduleResizeRender);
+  if (typeof ResizeObserver !== "undefined") {
+    try {
+      let lastObsW = 0;
+      const ro = new ResizeObserver((entries) => {
+        const w = Math.floor((entries[0] && entries[0].contentRect && entries[0].contentRect.width) || 0);
+        if (w > 150 && Math.abs(w - lastObsW) > 10) {
+          lastObsW = w;
+          scheduleResizeRender();
+        }
+      });
+      ro.observe(stageEl);
+    } catch (e) {}
+  }
 
   renderTowerView();
 

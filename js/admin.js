@@ -6,9 +6,9 @@ import {
   adminVerify,
   clearAllCaches,
   setAdminReadContext
-} from "./api.js?v=4.12";
-import { buildF15PreviewPath, buildF6PreviewPath } from "./f6Helper.js?v=4.12";
-import { escapeHtml } from "./ui.js?v=4.12";
+} from "./api.js?v=4.13";
+import { buildF15PreviewPath, buildF6PreviewPath } from "./f6Helper.js?v=4.13";
+import { escapeHtml } from "./ui.js?v=4.13";
 
 const SESSION_TOKEN_KEY = "thapPhoDong_admin_token_v1";
 const DEFAULT_F15_TPL = "{TangFolder}/{Cua}/{Ke}/{HoTen} {STT}";
@@ -33,6 +33,12 @@ export function createAdminController({
   showMap2DChk,
   totalFloorsInput,
   maxResultsInput,
+  mapDisplayModeSelect,
+  showHumanScaleChk,
+  personHeightCmInput,
+  shelfHeightCmInput,
+  baseHeightCmInput,
+  resetCabinetScaleBtn,
   floorsGridEl,
   showAllFloorsBtn,
   lockAllFloorsBtn,
@@ -257,6 +263,11 @@ export function createAdminController({
     showMap2DChk.checked = Boolean(adm.showMap2D);
     totalFloorsInput.value = adm.totalFloors || 6;
     maxResultsInput.value = adm.maxResults || 15;
+    mapDisplayModeSelect.value = adm.mapDisplayMode || "FIT";
+    showHumanScaleChk.checked = adm.showHumanScale !== false;
+    personHeightCmInput.value = adm.personHeightCm || 170;
+    shelfHeightCmInput.value = adm.shelfHeightCm || 11;
+    baseHeightCmInput.value = adm.baseHeightCm !== undefined ? adm.baseHeightCm : 10;
     ageAddOneSelect.value = adm.ageAddOne === false ? "0" : "1";
     lunarYearFmtSelect.value = adm.lunarYearFormat === "Number" ? "Number" : "CanChi";
     siteTitleInput.value = adm.siteTitle || "";
@@ -409,6 +420,11 @@ export function createAdminController({
       lockedNoticeMsg: lockedNoticeMsgInput.value.trim(),
       totalFloors,
       maxResults: Number(maxResultsInput.value) || 15,
+      mapDisplayMode: mapDisplayModeSelect.value || "FIT",
+      showHumanScale: showHumanScaleChk.checked,
+      personHeightCm: Math.max(100, Math.min(220, Number(personHeightCmInput.value) || 170)),
+      shelfHeightCm: Math.max(5, Math.min(50, Number(shelfHeightCmInput.value) || 11)),
+      baseHeightCm: Math.max(0, Math.min(100, Number(baseHeightCmInput.value) || 0)),
       siteTitle: siteTitleInput.value.trim(),
       siteSubtitle: siteSubtitleInput.value.trim(),
       searchLbl1: searchLbl1Input.value.trim() || "Họ Tên",
@@ -594,6 +610,14 @@ export function createAdminController({
     .forEach((el) => el.addEventListener("input", updateF6Preview));
   [f6StripPVChk, f6StripCGChk, f6CleanHTChk, f6PadZeroChk]
     .forEach((el) => el.addEventListener("change", updateF6Preview));
+
+  resetCabinetScaleBtn.addEventListener("click", () => {
+    mapDisplayModeSelect.value = "FIT";
+    showHumanScaleChk.checked = true;
+    personHeightCmInput.value = 170;
+    shelfHeightCmInput.value = 11;
+    baseHeightCmInput.value = 10;
+  });
 
   resetSearchUiBtn.addEventListener("click", () => {
     searchLbl1Input.value = "Họ Tên";

@@ -6,8 +6,8 @@
   <title>Tháp Phổ Đồng - Tra Cứu &amp; Sơ Đồ 2D</title>
   <meta property="og:title" content="Cổng Thông Tin, Tra Cứu &amp; Sơ Đồ 2D Tháp Phổ Đồng">
   <meta property="og:description" content="Tra cứu nhanh vị trí Tầng - Cửa - Kệ - Số và xem sơ đồ Tháp trực tuyến.">
-  <link rel="stylesheet" href="css/style.css?v=4.12">
-  <link rel="stylesheet" href="css/tower.css?v=4.12">
+  <link rel="stylesheet" href="css/style.css?v=4.13">
+  <link rel="stylesheet" href="css/tower.css?v=4.13">
 </head>
 <body>
   <header class="site-header">
@@ -150,6 +150,45 @@
                   <label for="admMaxResults">Kết quả tìm tối đa</label>
                   <input type="number" id="admMaxResults" min="5" max="50" value="15">
                 </div>
+              </div>
+
+              <div class="admin-field admin-floors-box">
+                <div class="admin-floors-head">
+                  <label style="margin:0;">Sơ đồ 11 Cửa &amp; Mô hình người đối chiếu tủ (A↑S)</label>
+                  <button type="button" class="mini-link-btn" id="btnResetCabinetScale">Mặc định 1m7</button>
+                </div>
+                <div class="admin-grid-2" style="margin-bottom:8px;">
+                  <div class="admin-field" style="margin-bottom:0;">
+                    <label for="admMapDisplayMode" class="mini-lbl">Chế độ hiển thị mặc định</label>
+                    <select id="admMapDisplayMode" class="admin-select" style="padding:7px 9px;font-size:13px;">
+                      <option value="FIT">Fit (Vừa khung)</option>
+                      <option value="STRETCH">Stretch (Giãn đầy)</option>
+                      <option value="FIT_WIDTH">Fit ngang</option>
+                      <option value="ORIGINAL">Gốc (100%)</option>
+                    </select>
+                  </div>
+                  <div class="admin-field" style="margin-bottom:0;display:flex;align-items:flex-end;">
+                    <label class="floor-chk-pill" style="width:100%;margin:0;padding:7px 9px;">
+                      <input type="checkbox" id="admShowHumanScale" checked>
+                      <span>Hiện mô hình người</span>
+                    </label>
+                  </div>
+                </div>
+                <div class="admin-grid-3">
+                  <div class="admin-field" style="margin-bottom:0;">
+                    <label for="admPersonHeightCm" class="mini-lbl">Người mẫu (cm)</label>
+                    <input type="number" id="admPersonHeightCm" min="100" max="220" value="170">
+                  </div>
+                  <div class="admin-field" style="margin-bottom:0;">
+                    <label for="admShelfHeightCm" class="mini-lbl">Mỗi kệ A..S (cm)</label>
+                    <input type="number" id="admShelfHeightCm" min="5" max="50" value="11">
+                  </div>
+                  <div class="admin-field" style="margin-bottom:0;">
+                    <label for="admBaseHeightCm" class="mini-lbl">Chân đế (cm)</label>
+                    <input type="number" id="admBaseHeightCm" min="0" max="100" value="10">
+                  </div>
+                </div>
+                <div class="hint">Tủ Tầng 1–5 tự vẽ Kệ A ở dưới → S ở trên kèm người mẫu đối chiếu; Tầng 6 tự tắt người mẫu.</div>
               </div>
 
               <div class="admin-field admin-floors-box">
@@ -710,6 +749,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=4.12"></script>
+  <script type="module" src="js/main.js?v=4.13"></script>
 </body>
 </html>

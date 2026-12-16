@@ -1,4 +1,4 @@
-import * as ConfigModule from "./config.js?v=4.12";
+import * as ConfigModule from "./config.js?v=4.13";
 
 const CFG = ConfigModule.CONFIG || {};
 const DEFAULT_NEWS = ConfigModule.FALLBACK_NEWS || ConfigModule.NEWS_ITEMS || [
@@ -46,6 +46,11 @@ export function createAppStateStore() {
     adminSettings: null,
     maxResults: 15,
     totalFloors: Number(CFG.TOTAL_FLOORS) || 6,
+    mapDisplayMode: "FIT",
+    showHumanScale: true,
+    personHeightCm: 170,
+    shelfHeightCm: 11,
+    baseHeightCm: 10,
     siteTitle: CFG.SITE_TITLE || "THÁP PHỔ ĐỒNG",
     siteSubtitle: CFG.SITE_SUBTITLE || "Cổng Thông Tin, Tra Cứu & Sơ Đồ 2D Trực Tuyến",
     searchLbl1: "Họ Tên",
@@ -93,6 +98,11 @@ export function createAppStateStore() {
     assign("showMap2D", srvSettings.showMap2D);
     assign("maxResults", srvSettings.maxResults);
     assign("totalFloors", srvSettings.totalFloors);
+    assign("mapDisplayMode", srvSettings.mapDisplayMode);
+    assign("showHumanScale", srvSettings.showHumanScale);
+    assign("personHeightCm", srvSettings.personHeightCm);
+    assign("shelfHeightCm", srvSettings.shelfHeightCm);
+    assign("baseHeightCm", srvSettings.baseHeightCm);
     assign("siteTitle", srvSettings.siteTitle);
     assign("siteSubtitle", srvSettings.siteSubtitle);
     assign("searchLbl1", srvSettings.searchLbl1);
