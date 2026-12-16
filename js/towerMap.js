@@ -1,7 +1,7 @@
-import * as ConfigModule from "./config.js?v=4.6";
-import { clearAllCaches, fetchFloorMap, fetchSlotDetail } from "./api.js?v=4.6";
-import { COLOR_MAP, normalizeSlotKey, parseLocation } from "./locationParser.js?v=4.6";
-import { escapeHtml, hydrateCardPhotos, renderEmptySlotCard, renderUrnCard } from "./ui.js?v=4.6";
+import * as ConfigModule from "./config.js?v=4.7";
+import { clearAllCaches, fetchFloorMap, fetchSlotDetail } from "./api.js?v=4.7";
+import { COLOR_MAP, normalizeSlotKey, parseLocation } from "./locationParser.js?v=4.7";
+import { escapeHtml, hydrateCardPhotos, renderEmptySlotCard, renderUrnCard } from "./ui.js?v=4.7";
 
 const ALL_ZONES = ConfigModule.ALL_ZONES || ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
 const DEFAULT_SHELVES = ConfigModule.DEFAULT_SHELVES || [
@@ -72,7 +72,7 @@ export function createTowerMapController({
 
   function renderCurrentModalCard() {
     if (modalEl.hidden || !state.lastModalData) return;
-    if (state.floor && !appStore.isFloorVisible(state.floor)) {
+    if (state.floor && !appStore.canEnterFloor(state.floor)) {
       closeModal();
       return;
     }
@@ -97,7 +97,7 @@ export function createTowerMapController({
   }
 
   appStore.subscribe(() => {
-    if (state.view !== "TOWER" && state.floor && !appStore.isFloorVisible(state.floor)) {
+    if (state.view !== "TOWER" && state.floor && !appStore.canEnterFloor(state.floor)) {
       closeModal();
       state.view = "TOWER";
       state.floor = null;
@@ -207,18 +207,28 @@ export function createTowerMapController({
       const step = visibleFloors.length > 1 ? (32 / (visibleFloors.length - 1)) : 0;
       const widthPct = Math.round(64 + idx * step);
       const hiCount = state.highlightFloors.get(String(f)) || 0;
-      const isLockedPublic = appStore.isFloorHiddenForPublic(f);
+      const isHiddenPublic = appStore.isFloorHiddenForPublic(f);
+      const isLockedPublic = appStore.isFloorLockedForPublic(f);
+      const isAdmin = Boolean(snap.isAdminLoggedIn);
 
       let subHtml = `<div class="tier-sub">11 Cửa (I – XI) • Nhấn để xem</div>`;
       if (hiCount > 0) {
         subHtml = `<div class="tier-badge-hi">★ ${hiCount} hồ sơ tìm thấy</div>`;
+      } else if (isLockedPublic && !isAdmin) {
+        subHtml = `<div class="tier-badge-lock-amber">🔒 Chỉ Quản trị viên được xem</div>`;
       }
-      if (isLockedPublic) {
-        subHtml += `<div class="tier-badge-locked">🔒 Đang ẩn với khách</div>`;
+      if (isHiddenPublic) {
+        subHtml += `<div class="tier-badge-locked">🚫 Đang ẩn với khách</div>`;
+      } else if (isLockedPublic && isAdmin) {
+        subHtml += `<div class="tier-badge-lock-admin">🔓 Đang khóa khách (Admin xem được)</div>`;
       }
 
+      const extraTierCls = isHiddenPublic
+        ? " tier-hidden-preview"
+        : (isLockedPublic ? " tier-locked-public" : "");
+
       return `
-        <button type="button" class="pagoda-tier-btn${isLockedPublic ? " tier-hidden-preview" : ""}" style="--tier-w:${widthPct}%;" data-open-floor="${f}">
+        <button type="button" class="pagoda-tier-btn${extraTierCls}" style="--tier-w:${widthPct}%;" data-open-floor="${f}">
           <div class="tier-roof"></div>
           <div class="tier-body">
             <div class="tier-pillars"><span class="tier-window"></span><span class="tier-window"></span></div>
@@ -379,6 +389,21 @@ export function createTowerMapController({
     if (!appStore.isFloorVisible(floorStr)) {
       state.view = "TOWER";
       renderTowerView();
+      return;
+    }
+    if (!appStore.canEnterFloor(floorStr)) {
+      openModal(
+        `🔒 Tầng ${floorStr} — Khu vực giới hạn`,
+        `
+          <div class="locked-notice-box">
+            <div class="locked-notice-icon">🔒</div>
+            <h3 class="locked-notice-title">Tầng ${escapeHtml(floorStr)} đang được khóa</h3>
+            <p class="locked-notice-desc">
+              Khu vực này chỉ cho phép <strong>Quản trị viên</strong> vào xem thông tin chi tiết.
+            </p>
+          </div>
+        `
+      );
       return;
     }
 

@@ -1,4 +1,4 @@
-import * as ConfigModule from "./config.js?v=4.6";
+import * as ConfigModule from "./config.js?v=4.7";
 
 const CFG = ConfigModule.CONFIG || {};
 const floorCache = new Map();
@@ -16,10 +16,12 @@ export function setAdminReadContext({ token = "", previewHidden = false } = {}) 
 }
 
 function withAdminReadCtx(payload) {
-  if (adminReadContext.token && adminReadContext.previewHidden) {
-    return { ...payload, token: adminReadContext.token, adminPreviewHidden: true };
+  if (!adminReadContext.token) return payload;
+  const out = { ...payload, token: adminReadContext.token };
+  if (adminReadContext.previewHidden) {
+    out.adminPreviewHidden = true;
   }
-  return payload;
+  return out;
 }
 
 async function postApi(payload) {

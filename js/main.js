@@ -1,9 +1,9 @@
-import { fetchServerConfig, searchRecords } from "./api.js?v=4.6";
-import { createAppStateStore } from "./settings.js?v=4.6";
-import { renderError, renderNews, renderResults } from "./ui.js?v=4.6";
-import { createTowerMapController } from "./towerMap.js?v=4.6";
-import { createAdminController } from "./admin.js?v=4.6";
-import { createRecordEditorController } from "./recordEditor.js?v=4.6";
+import { fetchServerConfig, searchRecords } from "./api.js?v=4.7";
+import { createAppStateStore } from "./settings.js?v=4.7";
+import { renderError, renderNews, renderResults } from "./ui.js?v=4.7";
+import { createTowerMapController } from "./towerMap.js?v=4.7";
+import { createAdminController } from "./admin.js?v=4.7";
+import { createRecordEditorController } from "./recordEditor.js?v=4.7";
 
 const elements = {
   siteTitle: document.getElementById("siteTitle"),
@@ -60,7 +60,7 @@ function applyAppUi(snap) {
   if (lastSearchData) {
     const filteredRecords = (lastSearchData.records || []).filter((rec) => {
       const m = String(rec.khuVuc || "").match(/\d+/);
-      return !m || appStore.isFloorVisible(parseInt(m[0], 10));
+      return !m || appStore.canEnterFloor(parseInt(m[0], 10));
     });
     if (filteredRecords.length === 0) {
       elements.resultArea.innerHTML = "";
@@ -127,6 +127,7 @@ const adminCtrl = createAdminController({
   maxResultsInput: document.getElementById("admMaxResults"),
   floorsGridEl: document.getElementById("admFloorsGrid"),
   showAllFloorsBtn: document.getElementById("btnShowAllFloors"),
+  lockAllFloorsBtn: document.getElementById("btnLockAllFloors"),
   hideAllFloorsBtn: document.getElementById("btnHideAllFloors"),
   previewHiddenChk: document.getElementById("admPreviewHidden"),
   ageAddOneSelect: document.getElementById("admAgeAddOne"),

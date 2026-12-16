@@ -6,9 +6,9 @@ import {
   adminVerify,
   clearAllCaches,
   setAdminReadContext
-} from "./api.js?v=4.6";
-import { buildF15PreviewPath, buildF6PreviewPath } from "./f6Helper.js?v=4.6";
-import { escapeHtml } from "./ui.js?v=4.6";
+} from "./api.js?v=4.7";
+import { buildF15PreviewPath, buildF6PreviewPath } from "./f6Helper.js?v=4.7";
+import { escapeHtml } from "./ui.js?v=4.7";
 
 const SESSION_TOKEN_KEY = "thapPhoDong_admin_token_v1";
 const DEFAULT_F15_TPL = "{TangFolder}/{Cua}/{Ke}/{HoTen} {STT}";
@@ -35,6 +35,7 @@ export function createAdminController({
   maxResultsInput,
   floorsGridEl,
   showAllFloorsBtn,
+  lockAllFloorsBtn,
   hideAllFloorsBtn,
   previewHiddenChk,
   ageAddOneSelect,
@@ -107,6 +108,7 @@ export function createAdminController({
   let token = "";
   let draftNews = [];
   let draftHiddenSet = new Set();
+  let draftLockedSet = new Set();
   let draftSkipPhotoSet = new Set();
   let lastAdminSettings = null;
   let tapCount = 0;
@@ -163,11 +165,17 @@ export function createAdminController({
     for (let f = 1; f <= total; f++) {
       const fStr = String(f);
       const isHidden = draftHiddenSet.has(fStr);
+      const isLocked = !isHidden && draftLockedSet.has(fStr);
+      const curMode = isHidden ? "hide" : (isLocked ? "lock" : "show");
       visHtml.push(`
-        <label class="floor-chk-pill${isHidden ? " is-hidden" : ""}">
-          <input type="checkbox" data-floor-vis="${fStr}" ${isHidden ? "" : "checked"}>
-          <span>Tầng ${fStr}${isHidden ? " (Ẩn)" : ""}</span>
-        </label>
+        <div class="floor-perm-card state-${curMode}">
+          <span class="floor-perm-name">Tầng ${fStr}</span>
+          <select class="floor-perm-select" data-floor-perm="${fStr}" aria-label="Quyền Tầng ${fStr}">
+            <option value="show"${curMode === "show" ? " selected" : ""}>✅ Hiện</option>
+            <option value="lock"${curMode === "lock" ? " selected" : ""}>🔒 Khóa</option>
+            <option value="hide"${curMode === "hide" ? " selected" : ""}>🚫 Ẩn</option>
+          </select>
+        </div>
       `);
 
       const isSkipPhoto = draftSkipPhotoSet.has(fStr);
@@ -296,6 +304,7 @@ export function createAdminController({
     f6FilePatternInput.value = adm.f6FileNamePattern || "{HoTen} {PhapDanh} {STT}";
 
     draftHiddenSet = new Set((adm.hiddenFloors || []).map((x) => String(x)));
+    draftLockedSet = new Set((adm.lockedFloors || []).map((x) => String(x)).filter((x) => !draftHiddenSet.has(x)));
     draftSkipPhotoSet = new Set((adm.skipPhotoFloors || []).map((x) => String(x)));
     renderFloorsCheckboxes(adm.totalFloors || 6);
     updateF15Preview();
@@ -363,6 +372,9 @@ export function createAdminController({
     const hiddenFloors = Array.from(draftHiddenSet)
       .filter((f) => Number(f) >= 1 && Number(f) <= totalFloors)
       .sort((a, b) => Number(a) - Number(b));
+    const lockedFloors = Array.from(draftLockedSet)
+      .filter((f) => Number(f) >= 1 && Number(f) <= totalFloors && !draftHiddenSet.has(f))
+      .sort((a, b) => Number(a) - Number(b));
     const skipPhotoFloors = Array.from(draftSkipPhotoSet)
       .filter((f) => Number(f) >= 1 && Number(f) <= totalFloors)
       .sort((a, b) => Number(a) - Number(b));
@@ -379,6 +391,7 @@ export function createAdminController({
       showFeeVisit: showFeeVisitChk.checked,
       showMap2D: showMap2DChk.checked,
       hiddenFloors,
+      lockedFloors,
       totalFloors,
       maxResults: Number(maxResultsInput.value) || 15,
       siteTitle: siteTitleInput.value.trim(),
@@ -491,10 +504,14 @@ export function createAdminController({
 
   // Event listeners
   floorsGridEl.addEventListener("change", (e) => {
-    const chk = e.target.closest("[data-floor-vis]");
-    if (!chk) return;
-    if (chk.checked) draftHiddenSet.delete(chk.dataset.floorVis);
-    else draftHiddenSet.add(chk.dataset.floorVis);
+    const sel = e.target.closest("[data-floor-perm]");
+    if (!sel) return;
+    const fStr = sel.dataset.floorPerm;
+    const mode = sel.value;
+    draftHiddenSet.delete(fStr);
+    draftLockedSet.delete(fStr);
+    if (mode === "hide") draftHiddenSet.add(fStr);
+    else if (mode === "lock") draftLockedSet.add(fStr);
     renderFloorsCheckboxes(totalFloorsInput.value);
   });
 
@@ -509,11 +526,20 @@ export function createAdminController({
   totalFloorsInput.addEventListener("input", () => renderFloorsCheckboxes(totalFloorsInput.value));
   showAllFloorsBtn.addEventListener("click", () => {
     draftHiddenSet.clear();
+    draftLockedSet.clear();
     renderFloorsCheckboxes(totalFloorsInput.value);
+  });
+  lockAllFloorsBtn.addEventListener("click", () => {
+    const total = Math.max(1, Math.min(12, Number(totalFloorsInput.value) || 6));
+    draftHiddenSet.clear();
+    draftLockedSet.clear();
+    for (let f = 1; f <= total; f++) draftLockedSet.add(String(f));
+    renderFloorsCheckboxes(total);
   });
   hideAllFloorsBtn.addEventListener("click", () => {
     const total = Math.max(1, Math.min(12, Number(totalFloorsInput.value) || 6));
     draftHiddenSet.clear();
+    draftLockedSet.clear();
     for (let f = 1; f <= total; f++) draftHiddenSet.add(String(f));
     renderFloorsCheckboxes(total);
   });
@@ -721,6 +747,7 @@ export function createAdminController({
   if (token) {
     navAdminBtn.hidden = false;
     appStore.setAdminLoggedIn(true);
+    syncAdminPreviewContext();
     // Tự nạp adminSettings ngầm để form sửa có sẵn cấu hình Tầng 6 ngay cả khi chưa mở hộp thoại Quản trị
     adminVerify(token)
       .then((res) => {

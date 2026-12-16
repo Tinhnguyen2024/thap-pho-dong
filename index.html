@@ -6,8 +6,8 @@
   <title>Tháp Phổ Đồng - Tra Cứu &amp; Sơ Đồ 2D</title>
   <meta property="og:title" content="Cổng Thông Tin, Tra Cứu &amp; Sơ Đồ 2D Tháp Phổ Đồng">
   <meta property="og:description" content="Tra cứu nhanh vị trí Tầng - Cửa - Kệ - Số và xem sơ đồ Tháp trực tuyến.">
-  <link rel="stylesheet" href="css/style.css?v=4.6">
-  <link rel="stylesheet" href="css/tower.css?v=4.6">
+  <link rel="stylesheet" href="css/style.css?v=4.7">
+  <link rel="stylesheet" href="css/tower.css?v=4.7">
 </head>
 <body>
   <header class="site-header">
@@ -154,15 +154,17 @@
 
               <div class="admin-field admin-floors-box">
                 <div class="admin-floors-head">
-                  <label style="margin:0;">Phân quyền hiển thị từng tầng (với khách)</label>
+                  <label style="margin:0;">Phân quyền từng tầng (với khách)</label>
                   <div class="admin-floors-quick">
-                    <button type="button" class="mini-link-btn" id="btnShowAllFloors">Hiện tất cả</button>
+                    <button type="button" class="mini-link-btn" id="btnShowAllFloors">Hiện hết</button>
                     <span>•</span>
-                    <button type="button" class="mini-link-btn" id="btnHideAllFloors">Ẩn tất cả</button>
+                    <button type="button" class="mini-link-btn" id="btnLockAllFloors">Khóa hết</button>
+                    <span>•</span>
+                    <button type="button" class="mini-link-btn" id="btnHideAllFloors">Ẩn hết</button>
                   </div>
                 </div>
-                <div id="admFloorsGrid" class="admin-floors-grid"></div>
-                <div class="hint">Tầng nào bỏ tích sẽ bị khóa ẩn khỏi Sơ đồ 2D, Tìm kiếm và Ảnh với khách.</div>
+                <div id="admFloorsGrid" class="admin-floors-grid admin-floors-perm-grid"></div>
+                <div class="hint"><strong>Hiện:</strong> ai cũng xem • <strong>Khóa:</strong> vẫn hiện trên Tháp nhưng chỉ Admin vào xem thông tin • <strong>Ẩn:</strong> ẩn hẳn khỏi Tháp &amp; Tìm kiếm.</div>
               </div>
 
               <div class="admin-toggle-row admin-preview-row">
@@ -678,6 +680,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=4.6"></script>
+  <script type="module" src="js/main.js?v=4.7"></script>
 </body>
 </html>

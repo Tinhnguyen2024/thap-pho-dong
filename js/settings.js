@@ -1,4 +1,4 @@
-import * as ConfigModule from "./config.js?v=4.6";
+import * as ConfigModule from "./config.js?v=4.7";
 
 const CFG = ConfigModule.CONFIG || {};
 const DEFAULT_NEWS = ConfigModule.FALLBACK_NEWS || ConfigModule.NEWS_ITEMS || [
@@ -34,6 +34,7 @@ export function createAppStateStore() {
     showFeeVisit: true,
     showMap2D: true,
     hiddenFloors: [],
+    lockedFloors: [],
     specialFloors: ["6"],
     f6DaiPrefix: "DÃI",
     adminPreviewHidden: false,
@@ -61,6 +62,7 @@ export function createAppStateStore() {
     return {
       ...state,
       hiddenFloors: [...state.hiddenFloors],
+      lockedFloors: [...state.lockedFloors],
       skipPhotoFloors: [...state.skipPhotoFloors],
       specialFloors: [...state.specialFloors],
       adminSettings: state.adminSettings ? { ...state.adminSettings } : null,
@@ -100,6 +102,16 @@ export function createAppStateStore() {
       const nextHidden = normalizeFloorArray(srvSettings.hiddenFloors);
       if (nextHidden.join(",") !== state.hiddenFloors.join(",")) {
         state.hiddenFloors = nextHidden;
+        changed = true;
+      }
+    }
+
+    if (Array.isArray(srvSettings.lockedFloors)) {
+      const nextLocked = normalizeFloorArray(srvSettings.lockedFloors).filter(
+        (f) => !state.hiddenFloors.includes(f)
+      );
+      if (nextLocked.join(",") !== state.lockedFloors.join(",")) {
+        state.lockedFloors = nextLocked;
         changed = true;
       }
     }
@@ -162,9 +174,22 @@ export function createAppStateStore() {
     return state.hiddenFloors.includes(String(floorNum));
   }
 
+  function isFloorLockedForPublic(floorNum) {
+    const fStr = String(floorNum);
+    return !state.hiddenFloors.includes(fStr) && state.lockedFloors.includes(fStr);
+  }
+
+  // Tầng có hiển thị trên mô hình Tháp 2D không (KHÓA vẫn luôn hiển thị!)
   function isFloorVisible(floorNum) {
     if (state.adminPreviewHidden) return true;
     return !isFloorHiddenForPublic(floorNum);
+  }
+
+  // Người dùng hiện tại có được phép vào xem dữ liệu tầng này không
+  function canEnterFloor(floorNum) {
+    if (!isFloorVisible(floorNum)) return false;
+    if (isFloorLockedForPublic(floorNum) && !state.isAdminLoggedIn) return false;
+    return true;
   }
 
   function shouldDisplayPhoto(source = "search") {
@@ -187,7 +212,9 @@ export function createAppStateStore() {
     setAdminPreviewHidden,
     isSpecialFloor,
     isFloorHiddenForPublic,
+    isFloorLockedForPublic,
     isFloorVisible,
+    canEnterFloor,
     shouldDisplayPhoto,
     subscribe
   };
