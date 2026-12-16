@@ -1,7 +1,7 @@
-import * as ConfigModule from "./config.js?v=4.7";
-import { clearAllCaches, fetchFloorMap, fetchSlotDetail } from "./api.js?v=4.7";
-import { COLOR_MAP, normalizeSlotKey, parseLocation } from "./locationParser.js?v=4.7";
-import { escapeHtml, hydrateCardPhotos, renderEmptySlotCard, renderUrnCard } from "./ui.js?v=4.7";
+import * as ConfigModule from "./config.js?v=4.8";
+import { clearAllCaches, fetchFloorMap, fetchSlotDetail } from "./api.js?v=4.8";
+import { COLOR_MAP, normalizeSlotKey, parseLocation } from "./locationParser.js?v=4.8";
+import { escapeHtml, hydrateCardPhotos, renderEmptySlotCard, renderUrnCard } from "./ui.js?v=4.8";
 
 const ALL_ZONES = ConfigModule.ALL_ZONES || ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
 const DEFAULT_SHELVES = ConfigModule.DEFAULT_SHELVES || [
@@ -211,11 +211,18 @@ export function createTowerMapController({
       const isLockedPublic = appStore.isFloorLockedForPublic(f);
       const isAdmin = Boolean(snap.isAdminLoggedIn);
 
+      const isIconOnlyMode = snap.lockedDisplayMode === "ICON_ONLY";
+      const customTierLbl = String(snap.lockedTierLabel || "").trim();
+
       let subHtml = `<div class="tier-sub">11 Cửa (I – XI) • Nhấn để xem</div>`;
       if (hiCount > 0) {
         subHtml = `<div class="tier-badge-hi">★ ${hiCount} hồ sơ tìm thấy</div>`;
       } else if (isLockedPublic && !isAdmin) {
-        subHtml = `<div class="tier-badge-lock-amber">🔒 Chỉ Quản trị viên được xem</div>`;
+        if (isIconOnlyMode || !customTierLbl) {
+          subHtml = `<div class="tier-badge-lock-icon" aria-label="Đã khóa">🔒</div>`;
+        } else {
+          subHtml = `<div class="tier-badge-lock-amber">🔒 ${escapeHtml(customTierLbl)}</div>`;
+        }
       }
       if (isHiddenPublic) {
         subHtml += `<div class="tier-badge-locked">🚫 Đang ẩn với khách</div>`;
@@ -223,9 +230,10 @@ export function createTowerMapController({
         subHtml += `<div class="tier-badge-lock-admin">🔓 Đang khóa khách (Admin xem được)</div>`;
       }
 
+      const silentCls = isLockedPublic && !isAdmin && isIconOnlyMode ? " tier-locked-silent" : "";
       const extraTierCls = isHiddenPublic
         ? " tier-hidden-preview"
-        : (isLockedPublic ? " tier-locked-public" : "");
+        : (isLockedPublic ? ` tier-locked-public${silentCls}` : "");
 
       return `
         <button type="button" class="pagoda-tier-btn${extraTierCls}" style="--tier-w:${widthPct}%;" data-open-floor="${f}">
@@ -392,15 +400,19 @@ export function createTowerMapController({
       return;
     }
     if (!appStore.canEnterFloor(floorStr)) {
+      const snap = appStore.getSnapshot();
+      // Chế độ chỉ hiện ổ khóa -> không bật hộp thoại thông báo
+      if (snap.lockedDisplayMode === "ICON_ONLY") {
+        return;
+      }
+      const noticeMsg = String(snap.lockedNoticeMsg || "").trim() || "Tăng Chúng Chùa mới được xem.";
       openModal(
-        `🔒 Tầng ${floorStr} — Khu vực giới hạn`,
+        `🔒 Tầng ${floorStr}`,
         `
           <div class="locked-notice-box">
             <div class="locked-notice-icon">🔒</div>
-            <h3 class="locked-notice-title">Tầng ${escapeHtml(floorStr)} đang được khóa</h3>
-            <p class="locked-notice-desc">
-              Khu vực này chỉ cho phép <strong>Quản trị viên</strong> vào xem thông tin chi tiết.
-            </p>
+            <h3 class="locked-notice-title">Tầng ${escapeHtml(floorStr)}</h3>
+            <p class="locked-notice-desc">${escapeHtml(noticeMsg)}</p>
           </div>
         `
       );

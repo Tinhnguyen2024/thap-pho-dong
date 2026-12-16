@@ -560,3 +560,28 @@ table.grid-tbl td { padding: 0; }
   font-size: 10.5px;
   font-weight: 700;
 }
+
+.tier-badge-lock-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 3px;
+  padding: 1px 10px;
+  border-radius: 999px;
+  background: rgba(217, 119, 6, 0.14);
+  border: 1px solid rgba(217, 119, 6, 0.45);
+  color: #92400e;
+  font-size: 12px;
+  line-height: 1.3;
+}
+.pagoda-tier-btn.tier-locked-silent {
+  cursor: default;
+}
+.pagoda-tier-btn.tier-locked-silent:hover {
+  transform: none;
+}
+.tier-badge-lock-amber {
+  max-width: 100%;
+  line-height: 1.25;
+  padding: 2px 9px;
+}

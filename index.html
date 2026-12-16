@@ -6,8 +6,8 @@
   <title>Tháp Phổ Đồng - Tra Cứu &amp; Sơ Đồ 2D</title>
   <meta property="og:title" content="Cổng Thông Tin, Tra Cứu &amp; Sơ Đồ 2D Tháp Phổ Đồng">
   <meta property="og:description" content="Tra cứu nhanh vị trí Tầng - Cửa - Kệ - Số và xem sơ đồ Tháp trực tuyến.">
-  <link rel="stylesheet" href="css/style.css?v=4.7">
-  <link rel="stylesheet" href="css/tower.css?v=4.7">
+  <link rel="stylesheet" href="css/style.css?v=4.8">
+  <link rel="stylesheet" href="css/tower.css?v=4.8">
 </head>
 <body>
   <header class="site-header">
@@ -164,7 +164,27 @@
                   </div>
                 </div>
                 <div id="admFloorsGrid" class="admin-floors-grid admin-floors-perm-grid"></div>
-                <div class="hint"><strong>Hiện:</strong> ai cũng xem • <strong>Khóa:</strong> vẫn hiện trên Tháp nhưng chỉ Admin vào xem thông tin • <strong>Ẩn:</strong> ẩn hẳn khỏi Tháp &amp; Tìm kiếm.</div>
+                <div class="hint"><strong>Hiện:</strong> ai cũng xem • <strong>Khóa:</strong> vẫn hiện trên Tháp nhưng chỉ Admin vào xem • <strong>Ẩn:</strong> ẩn hẳn khỏi Tháp &amp; Tìm kiếm.</div>
+
+                <div class="admin-lock-custom-box">
+                  <div class="admin-grid-2">
+                    <div class="admin-field" style="margin-bottom:8px;">
+                      <label for="admLockedDisplayMode" class="mini-lbl">Hiển thị tầng bị Khóa (với khách)</label>
+                      <select id="admLockedDisplayMode" class="admin-select" style="padding:8px 10px;font-size:13px;">
+                        <option value="POPUP">Hiện ổ khóa &amp; thông báo khi nhấn</option>
+                        <option value="ICON_ONLY">Chỉ hiện biểu tượng ổ khóa 🔒 (không thông báo)</option>
+                      </select>
+                    </div>
+                    <div class="admin-field" style="margin-bottom:8px;" id="admLockedTierLabelWrap">
+                      <label for="admLockedTierLabel" class="mini-lbl">Nhãn trên tầng Khóa (trống = chỉ 🔒)</label>
+                      <input type="text" id="admLockedTierLabel" maxlength="40" placeholder="VD: Tăng Chúng Chùa">
+                    </div>
+                  </div>
+                  <div class="admin-field" style="margin-bottom:0;" id="admLockedNoticeMsgWrap">
+                    <label for="admLockedNoticeMsg" class="mini-lbl">Nội dung thông báo khi khách nhấn vào tầng Khóa</label>
+                    <input type="text" id="admLockedNoticeMsg" maxlength="160" placeholder="Tăng Chúng Chùa mới được xem.">
+                  </div>
+                </div>
               </div>
 
               <div class="admin-toggle-row admin-preview-row">
@@ -680,6 +700,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=4.7"></script>
+  <script type="module" src="js/main.js?v=4.8"></script>
 </body>
 </html>

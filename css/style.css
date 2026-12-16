@@ -1051,3 +1051,9 @@ select.admin-select:focus {
   line-height: 1.55;
   color: #5c4028;
 }
+
+.admin-lock-custom-box {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #d8c8b6;
+}

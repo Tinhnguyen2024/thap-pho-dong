@@ -6,9 +6,9 @@ import {
   adminVerify,
   clearAllCaches,
   setAdminReadContext
-} from "./api.js?v=4.7";
-import { buildF15PreviewPath, buildF6PreviewPath } from "./f6Helper.js?v=4.7";
-import { escapeHtml } from "./ui.js?v=4.7";
+} from "./api.js?v=4.8";
+import { buildF15PreviewPath, buildF6PreviewPath } from "./f6Helper.js?v=4.8";
+import { escapeHtml } from "./ui.js?v=4.8";
 
 const SESSION_TOKEN_KEY = "thapPhoDong_admin_token_v1";
 const DEFAULT_F15_TPL = "{TangFolder}/{Cua}/{Ke}/{HoTen} {STT}";
@@ -37,6 +37,11 @@ export function createAdminController({
   showAllFloorsBtn,
   lockAllFloorsBtn,
   hideAllFloorsBtn,
+  lockedDisplayModeSelect,
+  lockedTierLabelWrap,
+  lockedTierLabelInput,
+  lockedNoticeMsgWrap,
+  lockedNoticeMsgInput,
   previewHiddenChk,
   ageAddOneSelect,
   lunarYearFmtSelect,
@@ -305,6 +310,10 @@ export function createAdminController({
 
     draftHiddenSet = new Set((adm.hiddenFloors || []).map((x) => String(x)));
     draftLockedSet = new Set((adm.lockedFloors || []).map((x) => String(x)).filter((x) => !draftHiddenSet.has(x)));
+    lockedDisplayModeSelect.value = adm.lockedDisplayMode === "ICON_ONLY" ? "ICON_ONLY" : "POPUP";
+    lockedTierLabelInput.value = adm.lockedTierLabel !== undefined ? adm.lockedTierLabel : "Tăng Chúng Chùa";
+    lockedNoticeMsgInput.value = adm.lockedNoticeMsg !== undefined ? adm.lockedNoticeMsg : "Tăng Chúng Chùa mới được xem.";
+    syncLockedModeFieldVisibility();
     draftSkipPhotoSet = new Set((adm.skipPhotoFloors || []).map((x) => String(x)));
     renderFloorsCheckboxes(adm.totalFloors || 6);
     updateF15Preview();
@@ -392,6 +401,9 @@ export function createAdminController({
       showMap2D: showMap2DChk.checked,
       hiddenFloors,
       lockedFloors,
+      lockedDisplayMode: lockedDisplayModeSelect.value === "ICON_ONLY" ? "ICON_ONLY" : "POPUP",
+      lockedTierLabel: lockedTierLabelInput.value.trim(),
+      lockedNoticeMsg: lockedNoticeMsgInput.value.trim(),
       totalFloors,
       maxResults: Number(maxResultsInput.value) || 15,
       siteTitle: siteTitleInput.value.trim(),
@@ -543,6 +555,13 @@ export function createAdminController({
     for (let f = 1; f <= total; f++) draftHiddenSet.add(String(f));
     renderFloorsCheckboxes(total);
   });
+  function syncLockedModeFieldVisibility() {
+    const iconOnly = lockedDisplayModeSelect.value === "ICON_ONLY";
+    lockedTierLabelWrap.hidden = iconOnly;
+    lockedNoticeMsgWrap.hidden = iconOnly;
+  }
+
+  lockedDisplayModeSelect.addEventListener("change", syncLockedModeFieldVisibility);
   previewHiddenChk.addEventListener("change", syncAdminPreviewContext);
 
   // Live preview 5 tầng dưới

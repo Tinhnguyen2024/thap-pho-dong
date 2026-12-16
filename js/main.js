@@ -1,9 +1,9 @@
-import { fetchServerConfig, searchRecords } from "./api.js?v=4.7";
-import { createAppStateStore } from "./settings.js?v=4.7";
-import { renderError, renderNews, renderResults } from "./ui.js?v=4.7";
-import { createTowerMapController } from "./towerMap.js?v=4.7";
-import { createAdminController } from "./admin.js?v=4.7";
-import { createRecordEditorController } from "./recordEditor.js?v=4.7";
+import { fetchServerConfig, searchRecords } from "./api.js?v=4.8";
+import { createAppStateStore } from "./settings.js?v=4.8";
+import { renderError, renderNews, renderResults } from "./ui.js?v=4.8";
+import { createTowerMapController } from "./towerMap.js?v=4.8";
+import { createAdminController } from "./admin.js?v=4.8";
+import { createRecordEditorController } from "./recordEditor.js?v=4.8";
 
 const elements = {
   siteTitle: document.getElementById("siteTitle"),
@@ -129,6 +129,11 @@ const adminCtrl = createAdminController({
   showAllFloorsBtn: document.getElementById("btnShowAllFloors"),
   lockAllFloorsBtn: document.getElementById("btnLockAllFloors"),
   hideAllFloorsBtn: document.getElementById("btnHideAllFloors"),
+  lockedDisplayModeSelect: document.getElementById("admLockedDisplayMode"),
+  lockedTierLabelWrap: document.getElementById("admLockedTierLabelWrap"),
+  lockedTierLabelInput: document.getElementById("admLockedTierLabel"),
+  lockedNoticeMsgWrap: document.getElementById("admLockedNoticeMsgWrap"),
+  lockedNoticeMsgInput: document.getElementById("admLockedNoticeMsg"),
   previewHiddenChk: document.getElementById("admPreviewHidden"),
   ageAddOneSelect: document.getElementById("admAgeAddOne"),
   lunarYearFmtSelect: document.getElementById("admLunarYearFmt"),

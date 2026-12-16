@@ -1,4 +1,4 @@
-import * as ConfigModule from "./config.js?v=4.7";
+import * as ConfigModule from "./config.js?v=4.8";
 
 const CFG = ConfigModule.CONFIG || {};
 const DEFAULT_NEWS = ConfigModule.FALLBACK_NEWS || ConfigModule.NEWS_ITEMS || [
@@ -35,6 +35,9 @@ export function createAppStateStore() {
     showMap2D: true,
     hiddenFloors: [],
     lockedFloors: [],
+    lockedDisplayMode: "POPUP",
+    lockedTierLabel: "Tăng Chúng Chùa",
+    lockedNoticeMsg: "Tăng Chúng Chùa mới được xem.",
     specialFloors: ["6"],
     f6DaiPrefix: "DÃI",
     adminPreviewHidden: false,
@@ -97,6 +100,9 @@ export function createAppStateStore() {
     assign("searchPh2", srvSettings.searchPh2);
     assign("searchHint2", srvSettings.searchHint2);
     assign("f6DaiPrefix", srvSettings.f6DaiPrefix);
+    assign("lockedDisplayMode", srvSettings.lockedDisplayMode);
+    assign("lockedTierLabel", srvSettings.lockedTierLabel);
+    assign("lockedNoticeMsg", srvSettings.lockedNoticeMsg);
 
     if (Array.isArray(srvSettings.hiddenFloors)) {
       const nextHidden = normalizeFloorArray(srvSettings.hiddenFloors);
