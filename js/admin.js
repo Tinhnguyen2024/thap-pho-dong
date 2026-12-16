@@ -6,9 +6,9 @@ import {
   adminVerify,
   clearAllCaches,
   setAdminReadContext
-} from "./api.js?v=4.5";
-import { buildF15PreviewPath, buildF6PreviewPath } from "./f6Helper.js?v=4.5";
-import { escapeHtml } from "./ui.js?v=4.5";
+} from "./api.js?v=4.6";
+import { buildF15PreviewPath, buildF6PreviewPath } from "./f6Helper.js?v=4.6";
+import { escapeHtml } from "./ui.js?v=4.6";
 
 const SESSION_TOKEN_KEY = "thapPhoDong_admin_token_v1";
 const DEFAULT_F15_TPL = "{TangFolder}/{Cua}/{Ke}/{HoTen} {STT}";
@@ -41,6 +41,13 @@ export function createAdminController({
   lunarYearFmtSelect,
   siteTitleInput,
   siteSubtitleInput,
+  searchLbl1Input,
+  searchPh1Input,
+  searchHint1Input,
+  searchLbl2Input,
+  searchPh2Input,
+  searchHint2Input,
+  resetSearchUiBtn,
   saveSettingsBtn,
   // Tab 2: Ảnh & 5 tầng dưới
   photoModeSelect,
@@ -240,6 +247,12 @@ export function createAdminController({
     lunarYearFmtSelect.value = adm.lunarYearFormat === "Number" ? "Number" : "CanChi";
     siteTitleInput.value = adm.siteTitle || "";
     siteSubtitleInput.value = adm.siteSubtitle || "";
+    searchLbl1Input.value = adm.searchLbl1 || "Họ Tên";
+    searchPh1Input.value = adm.searchPh1 !== undefined ? adm.searchPh1 : "Nhập tên, mã vị trí hoặc SĐT...";
+    searchHint1Input.value = adm.searchHint1 !== undefined ? adm.searchHint1 : "Không cần dấu, tìm từ 1 chữ.";
+    searchLbl2Input.value = adm.searchLbl2 || "Lọc thêm";
+    searchPh2Input.value = adm.searchPh2 !== undefined ? adm.searchPh2 : "Năm mất, tầng hoặc SĐT (tùy chọn)...";
+    searchHint2Input.value = adm.searchHint2 !== undefined ? adm.searchHint2 : "Bỏ trống nếu không cần lọc.";
 
     // Tab 2
     photoModeSelect.value = adm.photoMode || "ALL";
@@ -370,6 +383,12 @@ export function createAdminController({
       maxResults: Number(maxResultsInput.value) || 15,
       siteTitle: siteTitleInput.value.trim(),
       siteSubtitle: siteSubtitleInput.value.trim(),
+      searchLbl1: searchLbl1Input.value.trim() || "Họ Tên",
+      searchPh1: searchPh1Input.value.trim(),
+      searchHint1: searchHint1Input.value.trim(),
+      searchLbl2: searchLbl2Input.value.trim() || "Lọc thêm",
+      searchPh2: searchPh2Input.value.trim(),
+      searchHint2: searchHint2Input.value.trim(),
       ageAddOne: ageAddOneSelect.value === "1",
       lunarYearFormat: lunarYearFmtSelect.value === "Number" ? "Number" : "CanChi",
       thayTrucList: thayTrucListInput.value.trim(),
@@ -527,6 +546,15 @@ export function createAdminController({
     .forEach((el) => el.addEventListener("input", updateF6Preview));
   [f6StripPVChk, f6StripCGChk, f6CleanHTChk, f6PadZeroChk]
     .forEach((el) => el.addEventListener("change", updateF6Preview));
+
+  resetSearchUiBtn.addEventListener("click", () => {
+    searchLbl1Input.value = "Họ Tên";
+    searchPh1Input.value = "Nhập tên, mã vị trí hoặc SĐT...";
+    searchHint1Input.value = "Không cần dấu, tìm từ 1 chữ.";
+    searchLbl2Input.value = "Lọc thêm";
+    searchPh2Input.value = "Năm mất, tầng hoặc SĐT (tùy chọn)...";
+    searchHint2Input.value = "Bỏ trống nếu không cần lọc.";
+  });
 
   resetF6DefaultsBtn.addEventListener("click", () => {
     specialFloorsInput.value = "6";

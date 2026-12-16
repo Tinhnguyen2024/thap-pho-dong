@@ -1,7 +1,7 @@
-import * as ConfigModule from "./config.js?v=4.5";
-import { clearAllCaches, fetchFloorMap, fetchSlotDetail } from "./api.js?v=4.5";
-import { COLOR_MAP, normalizeSlotKey, parseLocation } from "./locationParser.js?v=4.5";
-import { escapeHtml, hydrateCardPhotos, renderEmptySlotCard, renderUrnCard } from "./ui.js?v=4.5";
+import * as ConfigModule from "./config.js?v=4.6";
+import { clearAllCaches, fetchFloorMap, fetchSlotDetail } from "./api.js?v=4.6";
+import { COLOR_MAP, normalizeSlotKey, parseLocation } from "./locationParser.js?v=4.6";
+import { escapeHtml, hydrateCardPhotos, renderEmptySlotCard, renderUrnCard } from "./ui.js?v=4.6";
 
 const ALL_ZONES = ConfigModule.ALL_ZONES || ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
 const DEFAULT_SHELVES = ConfigModule.DEFAULT_SHELVES || [

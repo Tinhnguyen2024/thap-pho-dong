@@ -6,8 +6,8 @@
   <title>Tháp Phổ Đồng - Tra Cứu &amp; Sơ Đồ 2D</title>
   <meta property="og:title" content="Cổng Thông Tin, Tra Cứu &amp; Sơ Đồ 2D Tháp Phổ Đồng">
   <meta property="og:description" content="Tra cứu nhanh vị trí Tầng - Cửa - Kệ - Số và xem sơ đồ Tháp trực tuyến.">
-  <link rel="stylesheet" href="css/style.css?v=4.5">
-  <link rel="stylesheet" href="css/tower.css?v=4.5">
+  <link rel="stylesheet" href="css/style.css?v=4.6">
+  <link rel="stylesheet" href="css/tower.css?v=4.6">
 </head>
 <body>
   <header class="site-header">
@@ -28,13 +28,13 @@
         <div class="search-column">
           <div class="card">
             <form id="searchForm">
-              <label for="tuKhoa">Họ và tên (hoặc 1 chữ trong tên / Mã vị trí / SĐT)</label>
-              <input type="text" id="tuKhoa" placeholder="VD: dat, lam thanh dat hoặc II.L15" required>
-              <div class="hint">Không cần gõ dấu tiếng Việt, hỗ trợ tìm từ 1 chữ, không phân biệt hoa thường.</div>
+              <label for="tuKhoa" id="lblSearch1">Họ Tên</label>
+              <input type="text" id="tuKhoa" placeholder="Nhập tên, mã vị trí hoặc SĐT..." required>
+              <div class="hint search-hint-single" id="hintSearch1">Không cần dấu, tìm từ 1 chữ.</div>
 
-              <label for="locThem">Lọc thêm khi trùng tên <span class="opt-tag">(Không bắt buộc)</span></label>
-              <input type="text" id="locThem" placeholder="VD: 1979, Tang 3 hoặc SĐT liên hệ...">
-              <div class="hint">Để trống nếu chỉ nhớ Họ và tên.</div>
+              <label for="locThem" id="lblSearch2">Lọc thêm</label>
+              <input type="text" id="locThem" placeholder="Năm mất, tầng hoặc SĐT (tùy chọn)...">
+              <div class="hint search-hint-single" id="hintSearch2">Bỏ trống nếu không cần lọc.</div>
 
               <button type="submit" class="btn-primary" id="btnSubmit">Tra cứu thông tin</button>
             </form>
@@ -201,6 +201,41 @@
               <div class="admin-field">
                 <label for="admSiteSubtitle">Phụ đề trang web</label>
                 <input type="text" id="admSiteSubtitle" maxlength="120">
+              </div>
+
+              <div class="admin-field admin-floors-box">
+                <div class="admin-floors-head">
+                  <label style="margin:0;">Tùy chỉnh khung Tìm kiếm (Chú thích gọn 1 dòng)</label>
+                  <button type="button" class="mini-link-btn" id="btnResetSearchUi">Mặc định gọn</button>
+                </div>
+                <div class="admin-grid-2">
+                  <div class="admin-field" style="margin-bottom:8px;">
+                    <label for="admSearchLbl1" class="mini-lbl">Nhãn ô trên</label>
+                    <input type="text" id="admSearchLbl1" maxlength="40" placeholder="Họ Tên">
+                  </div>
+                  <div class="admin-field" style="margin-bottom:8px;">
+                    <label for="admSearchLbl2" class="mini-lbl">Nhãn ô dưới</label>
+                    <input type="text" id="admSearchLbl2" maxlength="40" placeholder="Lọc thêm">
+                  </div>
+                </div>
+                <div class="admin-grid-2">
+                  <div class="admin-field" style="margin-bottom:8px;">
+                    <label for="admSearchPh1" class="mini-lbl">Gợi ý trong ô trên</label>
+                    <input type="text" id="admSearchPh1" maxlength="60" placeholder="Nhập tên, mã vị trí hoặc SĐT...">
+                  </div>
+                  <div class="admin-field" style="margin-bottom:8px;">
+                    <label for="admSearchPh2" class="mini-lbl">Gợi ý trong ô dưới</label>
+                    <input type="text" id="admSearchPh2" maxlength="60" placeholder="Năm mất, tầng hoặc SĐT (tùy chọn)...">
+                  </div>
+                </div>
+                <div class="admin-field" style="margin-bottom:8px;">
+                  <label for="admSearchHint1" class="mini-lbl">Chú thích nhỏ ô trên (1 dòng, để trống = ẩn)</label>
+                  <input type="text" id="admSearchHint1" maxlength="80" placeholder="Không cần dấu, tìm từ 1 chữ.">
+                </div>
+                <div class="admin-field" style="margin-bottom:0;">
+                  <label for="admSearchHint2" class="mini-lbl">Chú thích nhỏ ô dưới (1 dòng, để trống = ẩn)</label>
+                  <input type="text" id="admSearchHint2" maxlength="80" placeholder="Bỏ trống nếu không cần lọc.">
+                </div>
               </div>
 
               <button type="submit" class="btn-primary" id="btnSaveAdminSettings">💾 Lưu thay đổi lên Google Sheets</button>
@@ -643,6 +678,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=4.5"></script>
+  <script type="module" src="js/main.js?v=4.6"></script>
 </body>
 </html>

@@ -1,9 +1,9 @@
-import { fetchServerConfig, searchRecords } from "./api.js?v=4.5";
-import { createAppStateStore } from "./settings.js?v=4.5";
-import { renderError, renderNews, renderResults } from "./ui.js?v=4.5";
-import { createTowerMapController } from "./towerMap.js?v=4.5";
-import { createAdminController } from "./admin.js?v=4.5";
-import { createRecordEditorController } from "./recordEditor.js?v=4.5";
+import { fetchServerConfig, searchRecords } from "./api.js?v=4.6";
+import { createAppStateStore } from "./settings.js?v=4.6";
+import { renderError, renderNews, renderResults } from "./ui.js?v=4.6";
+import { createTowerMapController } from "./towerMap.js?v=4.6";
+import { createAdminController } from "./admin.js?v=4.6";
+import { createRecordEditorController } from "./recordEditor.js?v=4.6";
 
 const elements = {
   siteTitle: document.getElementById("siteTitle"),
@@ -13,8 +13,12 @@ const elements = {
   sections: document.querySelectorAll(".section"),
   workspaceGrid: document.getElementById("workspaceGrid"),
   form: document.getElementById("searchForm"),
+  lblSearch1: document.getElementById("lblSearch1"),
   tuKhoa: document.getElementById("tuKhoa"),
+  hintSearch1: document.getElementById("hintSearch1"),
+  lblSearch2: document.getElementById("lblSearch2"),
   locThem: document.getElementById("locThem"),
+  hintSearch2: document.getElementById("hintSearch2"),
   btnSubmit: document.getElementById("btnSubmit"),
   errorBox: document.getElementById("errorBox"),
   resultArea: document.getElementById("resultArea"),
@@ -29,6 +33,20 @@ const appStore = createAppStateStore();
 function applyAppUi(snap) {
   elements.siteTitle.textContent = snap.siteTitle;
   elements.siteSubtitle.textContent = snap.siteSubtitle;
+
+  elements.lblSearch1.textContent = snap.searchLbl1 || "Họ Tên";
+  elements.tuKhoa.placeholder = snap.searchPh1 || "";
+  const h1 = String(snap.searchHint1 || "").trim();
+  elements.hintSearch1.textContent = h1;
+  elements.hintSearch1.title = h1;
+  elements.hintSearch1.hidden = !h1;
+
+  elements.lblSearch2.textContent = snap.searchLbl2 || "Lọc thêm";
+  elements.locThem.placeholder = snap.searchPh2 || "";
+  const h2 = String(snap.searchHint2 || "").trim();
+  elements.hintSearch2.textContent = h2;
+  elements.hintSearch2.title = h2;
+  elements.hintSearch2.hidden = !h2;
   document.title = snap.showMap2D
     ? `${snap.siteTitle} - Tra Cứu & Sơ Đồ 2D`
     : `${snap.siteTitle} - Tra Cứu Hồ Sơ`;
@@ -115,6 +133,13 @@ const adminCtrl = createAdminController({
   lunarYearFmtSelect: document.getElementById("admLunarYearFmt"),
   siteTitleInput: document.getElementById("admSiteTitle"),
   siteSubtitleInput: document.getElementById("admSiteSubtitle"),
+  searchLbl1Input: document.getElementById("admSearchLbl1"),
+  searchPh1Input: document.getElementById("admSearchPh1"),
+  searchHint1Input: document.getElementById("admSearchHint1"),
+  searchLbl2Input: document.getElementById("admSearchLbl2"),
+  searchPh2Input: document.getElementById("admSearchPh2"),
+  searchHint2Input: document.getElementById("admSearchHint2"),
+  resetSearchUiBtn: document.getElementById("btnResetSearchUi"),
   saveSettingsBtn: document.getElementById("btnSaveAdminSettings"),
   // Tab 2
   photoModeSelect: document.getElementById("admPhotoMode"),

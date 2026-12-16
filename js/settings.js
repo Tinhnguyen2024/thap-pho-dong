@@ -1,4 +1,4 @@
-import * as ConfigModule from "./config.js?v=4.5";
+import * as ConfigModule from "./config.js?v=4.6";
 
 const CFG = ConfigModule.CONFIG || {};
 const DEFAULT_NEWS = ConfigModule.FALLBACK_NEWS || ConfigModule.NEWS_ITEMS || [
@@ -43,6 +43,12 @@ export function createAppStateStore() {
     totalFloors: Number(CFG.TOTAL_FLOORS) || 6,
     siteTitle: CFG.SITE_TITLE || "THÁP PHỔ ĐỒNG",
     siteSubtitle: CFG.SITE_SUBTITLE || "Cổng Thông Tin, Tra Cứu & Sơ Đồ 2D Trực Tuyến",
+    searchLbl1: "Họ Tên",
+    searchPh1: "Nhập tên, mã vị trí hoặc SĐT...",
+    searchHint1: "Không cần dấu, tìm từ 1 chữ.",
+    searchLbl2: "Lọc thêm",
+    searchPh2: "Năm mất, tầng hoặc SĐT (tùy chọn)...",
+    searchHint2: "Bỏ trống nếu không cần lọc.",
     news: DEFAULT_NEWS
   };
 
@@ -82,6 +88,12 @@ export function createAppStateStore() {
     assign("totalFloors", srvSettings.totalFloors);
     assign("siteTitle", srvSettings.siteTitle);
     assign("siteSubtitle", srvSettings.siteSubtitle);
+    assign("searchLbl1", srvSettings.searchLbl1);
+    assign("searchPh1", srvSettings.searchPh1);
+    assign("searchHint1", srvSettings.searchHint1);
+    assign("searchLbl2", srvSettings.searchLbl2);
+    assign("searchPh2", srvSettings.searchPh2);
+    assign("searchHint2", srvSettings.searchHint2);
     assign("f6DaiPrefix", srvSettings.f6DaiPrefix);
 
     if (Array.isArray(srvSettings.hiddenFloors)) {
