@@ -1,7 +1,7 @@
-import * as ConfigModule from "./config.js?v=4.8";
-import { clearAllCaches, fetchFloorMap, fetchSlotDetail } from "./api.js?v=4.8";
-import { COLOR_MAP, normalizeSlotKey, parseLocation } from "./locationParser.js?v=4.8";
-import { escapeHtml, hydrateCardPhotos, renderEmptySlotCard, renderUrnCard } from "./ui.js?v=4.8";
+import * as ConfigModule from "./config.js?v=4.9";
+import { clearAllCaches, fetchFloorMap, fetchSlotDetail } from "./api.js?v=4.9";
+import { COLOR_MAP, normalizeSlotKey, parseLocation } from "./locationParser.js?v=4.9";
+import { escapeHtml, hydrateCardPhotos, renderEmptySlotCard, renderUrnCard } from "./ui.js?v=4.9";
 
 const ALL_ZONES = ConfigModule.ALL_ZONES || ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
 const DEFAULT_SHELVES = ConfigModule.DEFAULT_SHELVES || [
@@ -43,7 +43,8 @@ export function createTowerMapController({
     zoneMap: new Map(),
     highlightKeys: new Set(),
     highlightFloors: new Map(),
-    lastModalData: null
+    lastModalData: null,
+    towerNotice: null
   };
 
   function getTotalFloors() {
@@ -97,6 +98,9 @@ export function createTowerMapController({
   }
 
   appStore.subscribe(() => {
+    if (state.towerNotice && appStore.canEnterFloor(state.towerNotice.floor)) {
+      state.towerNotice = null;
+    }
     if (state.view !== "TOWER" && state.floor && !appStore.canEnterFloor(state.floor)) {
       closeModal();
       state.view = "TOWER";
@@ -250,9 +254,23 @@ export function createTowerMapController({
       `;
     });
 
+    const noticeBannerHtml =
+      state.towerNotice && snap.lockedDisplayMode !== "ICON_ONLY"
+        ? `
+          <div class="tower-lock-banner" role="status">
+            <span class="tower-lock-banner-icon">🔒</span>
+            <div class="tower-lock-banner-text">
+              <strong>Tầng ${escapeHtml(state.towerNotice.floor)}:</strong> ${escapeHtml(state.towerNotice.msg)}
+            </div>
+            <button type="button" class="tower-lock-banner-close" data-dismiss-lock-notice="true" aria-label="Đóng thông báo">✕</button>
+          </div>
+        `
+        : "";
+
     stageEl.innerHTML = `
       <div class="pagoda-wrap">
         <p class="pagoda-intro">Nhấn vào từng tầng để mở sơ đồ 11 Cửa và xem chi tiết từng ô hũ cốt</p>
+        ${noticeBannerHtml}
         <div class="pagoda-spire">
           <div class="spire-tip"></div>
           <div class="spire-orb"></div>
@@ -392,33 +410,36 @@ export function createTowerMapController({
     `;
   }
 
+  function showTowerLockNotice(floorStr, serverMsg = "") {
+    const snap = appStore.getSnapshot();
+    state.view = "TOWER";
+    state.floor = null;
+    state.zone = null;
+    if (snap.lockedDisplayMode === "ICON_ONLY") {
+      state.towerNotice = null;
+    } else {
+      const msg = String(serverMsg || snap.lockedNoticeMsg || "").trim() || "Tăng Chúng Chùa mới được xem.";
+      state.towerNotice = { floor: String(floorStr), msg };
+    }
+    renderTowerView();
+  }
+
   async function openFloor(floor, { forceRefresh = false, targetZone = null, focusStt = null } = {}) {
     const floorStr = String(floor);
     if (!appStore.isFloorVisible(floorStr)) {
       state.view = "TOWER";
+      state.floor = null;
+      state.zone = null;
+      state.towerNotice = null;
       renderTowerView();
       return;
     }
     if (!appStore.canEnterFloor(floorStr)) {
-      const snap = appStore.getSnapshot();
-      // Chế độ chỉ hiện ổ khóa -> không bật hộp thoại thông báo
-      if (snap.lockedDisplayMode === "ICON_ONLY") {
-        return;
-      }
-      const noticeMsg = String(snap.lockedNoticeMsg || "").trim() || "Tăng Chúng Chùa mới được xem.";
-      openModal(
-        `🔒 Tầng ${floorStr}`,
-        `
-          <div class="locked-notice-box">
-            <div class="locked-notice-icon">🔒</div>
-            <h3 class="locked-notice-title">Tầng ${escapeHtml(floorStr)}</h3>
-            <p class="locked-notice-desc">${escapeHtml(noticeMsg)}</p>
-          </div>
-        `
-      );
+      showTowerLockNotice(floorStr);
       return;
     }
 
+    state.towerNotice = null;
     state.floor = floorStr;
     state.view = "FLOOR";
     state.zone = null;
@@ -435,7 +456,28 @@ export function createTowerMapController({
         appStore.applyServerSettings({ photoMode: data.photoServerMode });
       }
       if (!data.ok) {
-        stageEl.innerHTML = `<div class="stage-error">${escapeHtml(data.msg || "Không tải được dữ liệu tầng.")}</div>`;
+        // Nếu tầng bị khóa hoặc vừa cập nhật trạng thái ẩn -> giữ nguyên hình Tháp 2D và hiện thông báo ngay trên Tháp
+        if (data.locked || !appStore.canEnterFloor(floorStr)) {
+          if (appStore.isFloorVisible(floorStr)) {
+            showTowerLockNotice(floorStr, data.msg);
+          } else {
+            state.view = "TOWER";
+            state.floor = null;
+            state.zone = null;
+            state.towerNotice = null;
+            renderTowerView();
+          }
+          return;
+        }
+        state.view = "FLOOR";
+        state.floor = floorStr;
+        renderToolbar();
+        stageEl.innerHTML = `
+          <div class="stage-error-wrap">
+            <div class="stage-error" style="padding:8px 0;">${escapeHtml(data.msg || "Không tải được dữ liệu tầng.")}</div>
+            <button type="button" class="stage-error-back" data-nav="TOWER">⬅ Quay lại sơ đồ Tháp</button>
+          </div>
+        `;
         return;
       }
 
@@ -455,7 +497,15 @@ export function createTowerMapController({
         renderFloorView();
       }
     } catch (err) {
-      stageEl.innerHTML = `<div class="stage-error">Không thể kết nối máy chủ để tải Tầng ${escapeHtml(state.floor)}. Vui lòng thử lại.</div>`;
+      state.view = "FLOOR";
+      state.floor = floorStr;
+      renderToolbar();
+      stageEl.innerHTML = `
+        <div class="stage-error-wrap">
+          <div class="stage-error" style="padding:8px 0;">Không thể kết nối máy chủ để tải Tầng ${escapeHtml(floorStr)}. Vui lòng thử lại.</div>
+          <button type="button" class="stage-error-back" data-nav="TOWER">⬅ Quay lại sơ đồ Tháp</button>
+        </div>
+      `;
     }
   }
 
@@ -547,6 +597,21 @@ export function createTowerMapController({
   });
 
   stageEl.addEventListener("click", (e) => {
+    if (e.target.closest('[data-dismiss-lock-notice="true"]')) {
+      state.towerNotice = null;
+      renderTowerView();
+      return;
+    }
+
+    const backTowerBtn = e.target.closest('[data-nav="TOWER"]');
+    if (backTowerBtn) {
+      state.view = "TOWER";
+      state.floor = null;
+      state.zone = null;
+      renderTowerView();
+      return;
+    }
+
     const floorBtn = e.target.closest("[data-open-floor]");
     if (floorBtn) {
       openFloor(floorBtn.dataset.openFloor);

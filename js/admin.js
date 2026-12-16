@@ -6,9 +6,9 @@ import {
   adminVerify,
   clearAllCaches,
   setAdminReadContext
-} from "./api.js?v=4.8";
-import { buildF15PreviewPath, buildF6PreviewPath } from "./f6Helper.js?v=4.8";
-import { escapeHtml } from "./ui.js?v=4.8";
+} from "./api.js?v=4.9";
+import { buildF15PreviewPath, buildF6PreviewPath } from "./f6Helper.js?v=4.9";
+import { escapeHtml } from "./ui.js?v=4.9";
 
 const SESSION_TOKEN_KEY = "thapPhoDong_admin_token_v1";
 const DEFAULT_F15_TPL = "{TangFolder}/{Cua}/{Ke}/{HoTen} {STT}";

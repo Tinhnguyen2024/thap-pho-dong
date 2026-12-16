@@ -1,9 +1,9 @@
-import { fetchServerConfig, searchRecords } from "./api.js?v=4.8";
-import { createAppStateStore } from "./settings.js?v=4.8";
-import { renderError, renderNews, renderResults } from "./ui.js?v=4.8";
-import { createTowerMapController } from "./towerMap.js?v=4.8";
-import { createAdminController } from "./admin.js?v=4.8";
-import { createRecordEditorController } from "./recordEditor.js?v=4.8";
+import { fetchServerConfig, searchRecords } from "./api.js?v=4.9";
+import { createAppStateStore } from "./settings.js?v=4.9";
+import { renderError, renderNews, renderResults } from "./ui.js?v=4.9";
+import { createTowerMapController } from "./towerMap.js?v=4.9";
+import { createAdminController } from "./admin.js?v=4.9";
+import { createRecordEditorController } from "./recordEditor.js?v=4.9";
 
 const elements = {
   siteTitle: document.getElementById("siteTitle"),

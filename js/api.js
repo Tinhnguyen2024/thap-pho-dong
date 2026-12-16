@@ -1,4 +1,4 @@
-import * as ConfigModule from "./config.js?v=4.8";
+import * as ConfigModule from "./config.js?v=4.9";
 
 const CFG = ConfigModule.CONFIG || {};
 const floorCache = new Map();
