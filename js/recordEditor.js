@@ -3,12 +3,12 @@ import {
   adminGetSlotFull,
   adminSaveSlot,
   clearAllCaches
-} from "./api.js?v=4.9";
+} from "./api.js?v=4.10";
 import {
   buildF15PreviewPath,
   buildF6PreviewPath,
   splitPipeList
-} from "./f6Helper.js?v=4.9";
+} from "./f6Helper.js?v=4.10";
 import {
   convertLunar2Solar,
   convertSolar2Lunar,
@@ -17,8 +17,8 @@ import {
   parseLunarDateStr,
   parseSolarDateStr,
   timNamCanChi
-} from "./lunar.js?v=4.9";
-import { escapeHtml } from "./ui.js?v=4.9";
+} from "./lunar.js?v=4.10";
+import { escapeHtml } from "./ui.js?v=4.10";
 
 function isNoPhotoStatusVal(val) {
   const s = String(val || "")
@@ -704,7 +704,7 @@ export function createRecordEditorController({
         return;
       }
 
-      clearAllCaches();
+      clearAllCaches(undefined, { includePhotos: true });
       showMsg(res.msg || "Đã lưu thành công!");
       if (onSaved) onSaved(res);
       setTimeout(() => closeModal(), 900);
@@ -751,7 +751,7 @@ export function createRecordEditorController({
         showMsg((res && res.msg) || "Không xóa được dữ liệu.", true);
         return;
       }
-      clearAllCaches();
+      clearAllCaches(undefined, { includePhotos: true });
       showMsg(res.msg || "Đã xóa sạch dữ liệu.");
       if (onSaved) onSaved(res);
       setTimeout(() => closeModal(), 800);

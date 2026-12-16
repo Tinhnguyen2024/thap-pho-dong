@@ -1,6 +1,6 @@
-import * as ConfigModule from "./config.js?v=4.9";
-import { fetchSlotPhoto } from "./api.js?v=4.9";
-import { parseLocation } from "./locationParser.js?v=4.9";
+import * as ConfigModule from "./config.js?v=4.10";
+import { fetchSlotPhoto, fetchSlotPhotosBatch, lookupLocalPhoto } from "./api.js?v=4.10";
+import { parseLocation } from "./locationParser.js?v=4.10";
 
 const CFG = ConfigModule.CONFIG || {};
 
@@ -163,7 +163,10 @@ export function renderUrnCard(
            data-hoten="${escapeHtml(item.hoTen)}"
            data-phapdanh="${escapeHtml(item.phapDanh || "")}"
            data-sinhphan="${escapeHtml(item.sinhPhan || "")}"
-           data-photoref="${escapeHtml(item.photoRef || "")}">
+           data-photoref="${escapeHtml(item.photoRef || "")}"
+           data-photoid="${escapeHtml(item.photoId || "")}"
+           data-photomod="${escapeHtml(item.photoMod || "")}"
+           data-photosig="${escapeHtml(item.photoSig || "")}">
            Đang tải ảnh...
          </div>`;
 
@@ -214,45 +217,97 @@ export function renderUrnCard(
   `;
 }
 
+function paintPhotoFrame(frame, dataUrl, hoTen, failLabel = "Chưa có ảnh") {
+  if (!frame || !frame.isConnected) return;
+  if (dataUrl) {
+    const img = document.createElement("img");
+    img.className = "urn-photo-img";
+    img.alt = `Ảnh chân dung ${hoTen || ""}`;
+    img.src = dataUrl;
+    frame.innerHTML = "";
+    frame.appendChild(img);
+  } else {
+    frame.innerHTML = `<div class="urn-photo-placeholder">${NO_PHOTO_SVG}<span>${escapeHtml(failLabel)}</span></div>`;
+  }
+}
+
 export async function hydrateCardPhotos(container) {
-  const placeholders = container.querySelectorAll('[data-lazy-photo="true"]');
+  const placeholders = Array.from(container.querySelectorAll('[data-lazy-photo="true"]'));
   if (!placeholders.length) return;
 
-  const tasks = Array.from(placeholders).map(async (el) => {
-    const frame = el.parentElement;
-    if (!frame) return;
+  const entries = placeholders.map((el, idx) => ({
+    key: `p_${idx}`,
+    el,
+    frame: el.parentElement,
+    khuVuc: el.dataset.khuvuc || "",
+    stt: el.dataset.stt || "",
+    hoTen: el.dataset.hoten || "",
+    phapDanh: el.dataset.phapdanh || "",
+    sinhPhan: el.dataset.sinhphan || "",
+    photoRef: el.dataset.photoref || "",
+    photoId: el.dataset.photoid || "",
+    photoMod: el.dataset.photomod || "",
+    photoSig: el.dataset.photosig || "",
+    source: el.dataset.source || "search"
+  }));
 
-    try {
-      const res = await fetchSlotPhoto({
-        khuVuc: el.dataset.khuvuc,
-        stt: el.dataset.stt,
-        hoTen: el.dataset.hoten,
-        phapDanh: el.dataset.phapdanh || "",
-        sinhPhan: el.dataset.sinhphan || "",
-        photoRef: el.dataset.photoref,
-        source: el.dataset.source || "search"
-      });
-
-      if (!frame.isConnected) return;
-
-      if (res && res.ok && res.allowed && res.found && res.dataUrl) {
-        const img = document.createElement("img");
-        img.className = "urn-photo-img";
-        img.alt = `Ảnh chân dung ${el.dataset.hoten || ""}`;
-        img.src = res.dataUrl;
-        frame.innerHTML = "";
-        frame.appendChild(img);
+  // Bước 1: Đọc tức thì từ bộ đệm RAM / IndexedDB (0ms cho ảnh đã xem)
+  const uncached = [];
+  await Promise.all(
+    entries.map(async (item) => {
+      if (!item.frame || !item.frame.isConnected) return;
+      const localUrl = await lookupLocalPhoto(item);
+      if (localUrl) {
+        paintPhotoFrame(item.frame, localUrl, item.hoTen);
       } else {
-        frame.innerHTML = `<div class="urn-photo-placeholder">${NO_PHOTO_SVG}<span>Chưa có ảnh</span></div>`;
+        uncached.push(item);
+      }
+    })
+  );
+
+  if (!uncached.length) return;
+
+  // Nếu chỉ có 1 ảnh (VD: bấm mở chi tiết 1 ô trên Sơ đồ 2D) -> gọi thẳng getPhoto
+  if (uncached.length === 1) {
+    const it = uncached[0];
+    try {
+      const res = await fetchSlotPhoto(it);
+      if (res && res.ok && res.allowed && res.found && res.dataUrl) {
+        paintPhotoFrame(it.frame, res.dataUrl, it.hoTen);
+      } else {
+        paintPhotoFrame(it.frame, "", it.hoTen, "Chưa có ảnh");
       }
     } catch (e) {
-      if (frame.isConnected) {
-        frame.innerHTML = `<div class="urn-photo-placeholder">${NO_PHOTO_SVG}<span>Không tải được</span></div>`;
-      }
+      paintPhotoFrame(it.frame, "", it.hoTen, "Không tải được");
     }
-  });
+    return;
+  }
 
-  await Promise.allSettled(tasks);
+  // Bước 2: Gom thành từng lô 6 ảnh -> 1 lượt gọi getPhotosBatch thay vì bắn rời từng ảnh
+  const BATCH_SIZE = 6;
+  const batches = [];
+  for (let i = 0; i < uncached.length; i += BATCH_SIZE) {
+    batches.push(uncached.slice(i, i + BATCH_SIZE));
+  }
+
+  await Promise.allSettled(
+    batches.map(async (batch) => {
+      try {
+        const res = await fetchSlotPhotosBatch(batch, batch[0].source || "search");
+        const map = (res && res.ok && res.results) || {};
+        batch.forEach((it) => {
+          const r = map[it.key];
+          if (r && r.allowed && r.found && r.dataUrl) {
+            paintPhotoFrame(it.frame, r.dataUrl, it.hoTen);
+          } else {
+            paintPhotoFrame(it.frame, "", it.hoTen, "Chưa có ảnh");
+          }
+        });
+      } catch (e) {
+        batch.forEach((it) => paintPhotoFrame(it.frame, "", it.hoTen, "Không tải được"));
+      }
+    })
+  );
 }
 
 export function renderEmptySlotCard(item, { isAdmin = false } = {}) {

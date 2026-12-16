@@ -6,9 +6,9 @@ import {
   adminVerify,
   clearAllCaches,
   setAdminReadContext
-} from "./api.js?v=4.9";
-import { buildF15PreviewPath, buildF6PreviewPath } from "./f6Helper.js?v=4.9";
-import { escapeHtml } from "./ui.js?v=4.9";
+} from "./api.js?v=4.10";
+import { buildF15PreviewPath, buildF6PreviewPath } from "./f6Helper.js?v=4.10";
+import { escapeHtml } from "./ui.js?v=4.10";
 
 const SESSION_TOKEN_KEY = "thapPhoDong_admin_token_v1";
 const DEFAULT_F15_TPL = "{TangFolder}/{Cua}/{Ke}/{HoTen} {STT}";
@@ -468,7 +468,7 @@ export function createAdminController({
         return;
       }
 
-      clearAllCaches();
+      clearAllCaches(undefined, { includePhotos: true });
       appStore.applyServerSettings(res.settings);
       if (Array.isArray(res.news)) appStore.applyServerNews(res.news);
       populateForm(res.settings, res.adminSettings, res.news, res.stats);
@@ -740,7 +740,7 @@ export function createAdminController({
           showStatus((res && res.msg) || "Đồng bộ thất bại.", true);
           return;
         }
-        clearAllCaches();
+        clearAllCaches(undefined, { includePhotos: target === "photos" || target === "all" });
         if (res.stats) {
           populateForm(appStore.getSnapshot(), lastAdminSettings, appStore.getSnapshot().news, res.stats);
         }

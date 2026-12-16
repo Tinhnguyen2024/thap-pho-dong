@@ -1,9 +1,10 @@
-import { fetchServerConfig, searchRecords } from "./api.js?v=4.9";
-import { createAppStateStore } from "./settings.js?v=4.9";
-import { renderError, renderNews, renderResults } from "./ui.js?v=4.9";
-import { createTowerMapController } from "./towerMap.js?v=4.9";
-import { createAdminController } from "./admin.js?v=4.9";
-import { createRecordEditorController } from "./recordEditor.js?v=4.9";
+import { fetchServerConfig, searchRecords } from "./api.js?v=4.10";
+import { loadCachedSiteConfig, saveCachedSiteConfig } from "./localCache.js?v=4.10";
+import { createAppStateStore } from "./settings.js?v=4.10";
+import { renderError, renderNews, renderResults } from "./ui.js?v=4.10";
+import { createTowerMapController } from "./towerMap.js?v=4.10";
+import { createAdminController } from "./admin.js?v=4.10";
+import { createRecordEditorController } from "./recordEditor.js?v=4.10";
 
 const elements = {
   siteTitle: document.getElementById("siteTitle"),
@@ -80,6 +81,12 @@ function applyAppUi(snap) {
   }
 }
 
+const cachedCfg = loadCachedSiteConfig();
+if (cachedCfg) {
+  if (cachedCfg.settings) appStore.applyServerSettings(cachedCfg.settings);
+  if (Array.isArray(cachedCfg.news)) appStore.applyServerNews(cachedCfg.news);
+}
+
 appStore.subscribe(applyAppUi);
 applyAppUi(appStore.getSnapshot());
 
@@ -89,6 +96,7 @@ fetchServerConfig()
       if (res.settings) appStore.applyServerSettings(res.settings);
       else if (res.photoServerMode) appStore.applyServerSettings({ photoMode: res.photoServerMode });
       if (Array.isArray(res.news)) appStore.applyServerNews(res.news);
+      saveCachedSiteConfig({ settings: res.settings, news: res.news });
     }
   })
   .catch(() => {});
