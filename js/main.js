@@ -1,10 +1,10 @@
-import { fetchServerConfig, searchRecords } from "./api.js?v=4.10";
-import { loadCachedSiteConfig, saveCachedSiteConfig } from "./localCache.js?v=4.10";
-import { createAppStateStore } from "./settings.js?v=4.10";
-import { renderError, renderNews, renderResults } from "./ui.js?v=4.10";
-import { createTowerMapController } from "./towerMap.js?v=4.10";
-import { createAdminController } from "./admin.js?v=4.10";
-import { createRecordEditorController } from "./recordEditor.js?v=4.10";
+import { fetchServerConfig, searchRecords } from "./api.js?v=4.11";
+import { loadCachedSiteConfig, saveCachedSiteConfig } from "./localCache.js?v=4.11";
+import { createAppStateStore } from "./settings.js?v=4.11";
+import { renderError, renderNews, renderResults } from "./ui.js?v=4.11";
+import { createTowerMapController } from "./towerMap.js?v=4.11";
+import { createAdminController } from "./admin.js?v=4.11";
+import { createRecordEditorController } from "./recordEditor.js?v=4.11";
 
 const elements = {
   siteTitle: document.getElementById("siteTitle"),
@@ -71,6 +71,7 @@ function applyAppUi(snap) {
         { ...lastSearchData, records: filteredRecords, totalFound: filteredRecords.length },
         {
           showPhoto: appStore.shouldDisplayPhoto("search"),
+          photoDeliveryMode: snap.photoDeliveryMode,
           hideEmptyPhotoFrame: snap.hideEmptyPhotoFrame,
           showFeeVisit: snap.showFeeVisit,
           showLocateBtn: snap.showMap2D,
@@ -157,6 +158,7 @@ const adminCtrl = createAdminController({
   saveSettingsBtn: document.getElementById("btnSaveAdminSettings"),
   // Tab 2
   photoModeSelect: document.getElementById("admPhotoMode"),
+  photoDeliveryModeSelect: document.getElementById("admPhotoDeliveryMode"),
   photoFolderHint: document.getElementById("admPhotoFolderHint"),
   hideEmptyPhotoChk: document.getElementById("admHideEmptyPhoto"),
   photoFolderIdInput: document.getElementById("admPhotoFolderId"),
@@ -336,6 +338,7 @@ elements.form.addEventListener("submit", async (e) => {
     const snap = appStore.getSnapshot();
     renderResults(elements.resultArea, data, {
       showPhoto: appStore.shouldDisplayPhoto("search"),
+      photoDeliveryMode: snap.photoDeliveryMode,
       hideEmptyPhotoFrame: snap.hideEmptyPhotoFrame,
       showFeeVisit: snap.showFeeVisit,
       showLocateBtn: snap.showMap2D,

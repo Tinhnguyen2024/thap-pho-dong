@@ -6,8 +6,8 @@
   <title>Tháp Phổ Đồng - Tra Cứu &amp; Sơ Đồ 2D</title>
   <meta property="og:title" content="Cổng Thông Tin, Tra Cứu &amp; Sơ Đồ 2D Tháp Phổ Đồng">
   <meta property="og:description" content="Tra cứu nhanh vị trí Tầng - Cửa - Kệ - Số và xem sơ đồ Tháp trực tuyến.">
-  <link rel="stylesheet" href="css/style.css?v=4.10">
-  <link rel="stylesheet" href="css/tower.css?v=4.10">
+  <link rel="stylesheet" href="css/style.css?v=4.11">
+  <link rel="stylesheet" href="css/tower.css?v=4.11">
 </head>
 <body>
   <header class="site-header">
@@ -277,6 +277,15 @@
                 <div class="hint" id="admPhotoFolderHint"></div>
               </div>
 
+              <div class="admin-field">
+                <label for="admPhotoDeliveryMode">Phương thức tải ảnh (Tốc độ vs Riêng tư)</label>
+                <select id="admPhotoDeliveryMode" class="admin-select">
+                  <option value="DIRECT">⚡ Hướng B — Tải thẳng Google CDN (Siêu tốc, cần mở quyền xem thư mục ảnh)</option>
+                  <option value="PROXY">🔒 Hướng A — Tải qua Apps Script (Giữ thư mục ảnh Drive riêng tư)</option>
+                </select>
+                <div class="hint">Ở Hướng B, ảnh tự dự phòng tải qua Apps Script nếu có tấm nào chưa mở quyền xem.</div>
+              </div>
+
               <div class="admin-toggle-row" style="margin-bottom:12px;border-bottom:1px solid #ece6dd;">
                 <div>
                   <div class="admin-toggle-title">Ẩn khung ảnh khi hồ sơ chưa có ảnh</div>
@@ -476,6 +485,7 @@
             <div class="admin-sync-actions">
               <button type="button" class="btn-secondary" data-sync-target="excel">📊 Đồng bộ Excel → Google Sheets ngay</button>
               <button type="button" class="btn-secondary" data-sync-target="photos">🖼️ Quét lại chỉ mục ảnh Drive ngay</button>
+              <button type="button" class="btn-secondary" data-sync-target="sharePhotosPublic">🌐 Mở quyền xem liên kết thư mục ảnh (bật Hướng B)</button>
               <button type="button" class="btn-primary" data-sync-target="all" style="margin-top:4px;">🔄 Đồng bộ toàn bộ (Excel + Ảnh)</button>
               <a id="btnAdminExportXlsx" class="btn-secondary btn-link-export" href="#" target="_blank" rel="noopener" hidden>📥 Tải file Excel (.xlsx) từ Google Sheets về máy</a>
             </div>
@@ -700,6 +710,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=4.10"></script>
+  <script type="module" src="js/main.js?v=4.11"></script>
 </body>
 </html>

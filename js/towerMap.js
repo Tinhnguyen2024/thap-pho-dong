@@ -1,7 +1,7 @@
-import * as ConfigModule from "./config.js?v=4.10";
-import { clearAllCaches, fetchFloorMap, fetchSlotDetail } from "./api.js?v=4.10";
-import { COLOR_MAP, normalizeSlotKey, parseLocation } from "./locationParser.js?v=4.10";
-import { escapeHtml, hydrateCardPhotos, renderEmptySlotCard, renderUrnCard } from "./ui.js?v=4.10";
+import * as ConfigModule from "./config.js?v=4.11";
+import { clearAllCaches, fetchFloorMap, fetchSlotDetail } from "./api.js?v=4.11";
+import { COLOR_MAP, normalizeSlotKey, parseLocation } from "./locationParser.js?v=4.11";
+import { escapeHtml, hydrateCardPhotos, renderEmptySlotCard, renderUrnCard } from "./ui.js?v=4.11";
 
 const ALL_ZONES = ConfigModule.ALL_ZONES || ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
 const DEFAULT_SHELVES = ConfigModule.DEFAULT_SHELVES || [
@@ -86,6 +86,7 @@ export function createTowerMapController({
       modalBodyEl.innerHTML = renderUrnCard(data.record, {
         showLocateBtn: false,
         showPhoto,
+        photoDeliveryMode: snap.photoDeliveryMode,
         hideEmptyPhotoFrame: snap.hideEmptyPhotoFrame,
         showFeeVisit: snap.showFeeVisit,
         isAdmin: snap.isAdminLoggedIn,

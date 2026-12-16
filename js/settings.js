@@ -1,4 +1,4 @@
-import * as ConfigModule from "./config.js?v=4.10";
+import * as ConfigModule from "./config.js?v=4.11";
 
 const CFG = ConfigModule.CONFIG || {};
 const DEFAULT_NEWS = ConfigModule.FALLBACK_NEWS || ConfigModule.NEWS_ITEMS || [
@@ -28,6 +28,7 @@ export function createAppStateStore() {
 
   const state = {
     photoMode: "ALL",
+    photoDeliveryMode: "DIRECT",
     photoFolderReady: true,
     skipPhotoFloors: [],
     hideEmptyPhotoFrame: false,
@@ -85,6 +86,7 @@ export function createAppStateStore() {
     };
 
     assign("photoMode", srvSettings.photoMode);
+    assign("photoDeliveryMode", srvSettings.photoDeliveryMode);
     assign("photoFolderReady", srvSettings.photoFolderReady);
     assign("hideEmptyPhotoFrame", srvSettings.hideEmptyPhotoFrame);
     assign("showFeeVisit", srvSettings.showFeeVisit);

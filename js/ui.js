@@ -1,6 +1,6 @@
-import * as ConfigModule from "./config.js?v=4.10";
-import { fetchSlotPhoto, fetchSlotPhotosBatch, lookupLocalPhoto } from "./api.js?v=4.10";
-import { parseLocation } from "./locationParser.js?v=4.10";
+import * as ConfigModule from "./config.js?v=4.11";
+import { fetchSlotPhoto, fetchSlotPhotosBatch, lookupLocalPhoto } from "./api.js?v=4.11";
+import { parseLocation } from "./locationParser.js?v=4.11";
 
 const CFG = ConfigModule.CONFIG || {};
 
@@ -79,6 +79,7 @@ export function renderUrnCard(
   {
     showLocateBtn = true,
     showPhoto = false,
+    photoDeliveryMode = "DIRECT",
     hideEmptyPhotoFrame = false,
     showFeeVisit = true,
     isAdmin = false,
@@ -153,9 +154,31 @@ export function renderUrnCard(
 
   let photoColHtml = "";
   if (effectiveShowPhoto) {
-    const innerPhoto = item.hasPhoto === false
-      ? `<div class="urn-photo-placeholder">${NO_PHOTO_SVG}<span>Chưa có ảnh</span></div>`
-      : `<div class="urn-photo-loading"
+    const useDirectCdn = photoDeliveryMode !== "PROXY" && Boolean(item.photoId);
+    let innerPhoto = "";
+    if (item.hasPhoto === false) {
+      innerPhoto = `<div class="urn-photo-placeholder">${NO_PHOTO_SVG}<span>Chưa có ảnh</span></div>`;
+    } else if (useDirectCdn) {
+      const cdnUrl = `https://lh3.googleusercontent.com/d/${encodeURIComponent(item.photoId)}=w360`;
+      innerPhoto = `<img class="urn-photo-img"
+           src="${cdnUrl}"
+           alt="Ảnh chân dung ${escapeHtml(item.hoTen || "")}"
+           loading="lazy"
+           decoding="async"
+           referrerpolicy="no-referrer"
+           data-direct-photo="true"
+           data-source="${escapeHtml(source)}"
+           data-khuvuc="${escapeHtml(item.khuVuc)}"
+           data-stt="${escapeHtml(item.stt)}"
+           data-hoten="${escapeHtml(item.hoTen)}"
+           data-phapdanh="${escapeHtml(item.phapDanh || "")}"
+           data-sinhphan="${escapeHtml(item.sinhPhan || "")}"
+           data-photoref="${escapeHtml(item.photoRef || "")}"
+           data-photoid="${escapeHtml(item.photoId || "")}"
+           data-photomod="${escapeHtml(item.photoMod || "")}"
+           data-photosig="${escapeHtml(item.photoSig || "")}">`;
+    } else {
+      innerPhoto = `<div class="urn-photo-loading"
            data-lazy-photo="true"
            data-source="${escapeHtml(source)}"
            data-khuvuc="${escapeHtml(item.khuVuc)}"
@@ -169,6 +192,7 @@ export function renderUrnCard(
            data-photosig="${escapeHtml(item.photoSig || "")}">
            Đang tải ảnh...
          </div>`;
+    }
 
     photoColHtml = `
       <div class="urn-photo-col">
@@ -231,7 +255,62 @@ function paintPhotoFrame(frame, dataUrl, hoTen, failLabel = "Chưa có ảnh") {
   }
 }
 
+function attachDirectPhotoFallbacks(container) {
+  const directImgs = container.querySelectorAll('img[data-direct-photo="true"]');
+  directImgs.forEach((img) => {
+    if (img.dataset.fbBound === "1") return;
+    img.dataset.fbBound = "1";
+    let step = 0;
+
+    const handleErr = async () => {
+      const frame = img.parentElement;
+      if (!frame || !frame.isConnected) return;
+      const fid = img.dataset.photoid || "";
+      step++;
+
+      // Bước dự phòng 1: thử endpoint drive.google.com/thumbnail trực tiếp
+      if (step === 1 && fid) {
+        img.src = `https://drive.google.com/thumbnail?id=${encodeURIComponent(fid)}&sz=w360`;
+        return;
+      }
+
+      // Bước dự phòng 2: ảnh chưa mở quyền xem công khai -> tự rơi về Hướng A qua Apps Script
+      img.removeEventListener("error", handleErr);
+      frame.innerHTML = `<div class="urn-photo-loading">Đang tải ảnh...</div>`;
+      try {
+        const res = await fetchSlotPhoto({
+          khuVuc: img.dataset.khuvuc || "",
+          stt: img.dataset.stt || "",
+          hoTen: img.dataset.hoten || "",
+          phapDanh: img.dataset.phapdanh || "",
+          sinhPhan: img.dataset.sinhphan || "",
+          photoRef: img.dataset.photoref || "",
+          photoId: fid,
+          photoMod: img.dataset.photomod || "",
+          photoSig: img.dataset.photosig || "",
+          source: img.dataset.source || "search"
+        });
+        if (res && res.ok && res.allowed && res.found && res.dataUrl) {
+          paintPhotoFrame(frame, res.dataUrl, img.dataset.hoten || "");
+        } else {
+          paintPhotoFrame(frame, "", img.dataset.hoten || "", "Chưa có ảnh");
+        }
+      } catch (e) {
+        paintPhotoFrame(frame, "", img.dataset.hoten || "", "Không tải được");
+      }
+    };
+
+    img.addEventListener("error", handleErr);
+    // Nếu ảnh lỡ báo lỗi ngay trước khi gắn listener
+    if (img.complete && img.naturalWidth === 0) {
+      handleErr();
+    }
+  });
+}
+
 export async function hydrateCardPhotos(container) {
+  attachDirectPhotoFallbacks(container);
+
   const placeholders = Array.from(container.querySelectorAll('[data-lazy-photo="true"]'));
   if (!placeholders.length) return;
 
@@ -357,7 +436,14 @@ export function renderError(container, message) {
 export function renderResults(
   container,
   data,
-  { showPhoto = false, hideEmptyPhotoFrame = false, showFeeVisit = true, showLocateBtn = true, isAdmin = false } = {}
+  {
+    showPhoto = false,
+    photoDeliveryMode = "DIRECT",
+    hideEmptyPhotoFrame = false,
+    showFeeVisit = true,
+    showLocateBtn = true,
+    isAdmin = false
+  } = {}
 ) {
   let html = `<div class="result-count">Tìm thấy ${data.totalFound} hồ sơ phù hợp:</div>`;
 
@@ -375,6 +461,7 @@ export function renderResults(
       renderUrnCard(item, {
         showLocateBtn,
         showPhoto,
+        photoDeliveryMode,
         hideEmptyPhotoFrame,
         showFeeVisit,
         isAdmin,

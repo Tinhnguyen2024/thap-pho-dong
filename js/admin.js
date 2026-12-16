@@ -6,9 +6,9 @@ import {
   adminVerify,
   clearAllCaches,
   setAdminReadContext
-} from "./api.js?v=4.10";
-import { buildF15PreviewPath, buildF6PreviewPath } from "./f6Helper.js?v=4.10";
-import { escapeHtml } from "./ui.js?v=4.10";
+} from "./api.js?v=4.11";
+import { buildF15PreviewPath, buildF6PreviewPath } from "./f6Helper.js?v=4.11";
+import { escapeHtml } from "./ui.js?v=4.11";
 
 const SESSION_TOKEN_KEY = "thapPhoDong_admin_token_v1";
 const DEFAULT_F15_TPL = "{TangFolder}/{Cua}/{Ke}/{HoTen} {STT}";
@@ -57,6 +57,7 @@ export function createAdminController({
   saveSettingsBtn,
   // Tab 2: Ảnh & 5 tầng dưới
   photoModeSelect,
+  photoDeliveryModeSelect,
   photoFolderHint,
   hideEmptyPhotoChk,
   photoFolderIdInput,
@@ -269,6 +270,7 @@ export function createAdminController({
 
     // Tab 2
     photoModeSelect.value = adm.photoMode || "ALL";
+    photoDeliveryModeSelect.value = adm.photoDeliveryMode === "PROXY" ? "PROXY" : "DIRECT";
     photoFolderHint.textContent = adm.photoFolderReady
       ? "Thư mục ảnh Google Drive đã kết nối sẵn sàng."
       : "Chưa có ID thư mục ảnh Drive hợp lệ nên ảnh đang tạm khóa OFF.";
@@ -390,6 +392,7 @@ export function createAdminController({
 
     return {
       photoMode: photoModeSelect.value,
+      photoDeliveryMode: photoDeliveryModeSelect.value === "PROXY" ? "PROXY" : "DIRECT",
       photoFolderId: photoFolderIdInput.value.trim(),
       floorFolderPrefix: floorPrefixInput.value.trim() || "TẦNG",
       photoPathTemplate: photoTemplateInput.value.trim() || DEFAULT_F15_TPL,

@@ -3,12 +3,12 @@ import {
   adminGetSlotFull,
   adminSaveSlot,
   clearAllCaches
-} from "./api.js?v=4.10";
+} from "./api.js?v=4.11";
 import {
   buildF15PreviewPath,
   buildF6PreviewPath,
   splitPipeList
-} from "./f6Helper.js?v=4.10";
+} from "./f6Helper.js?v=4.11";
 import {
   convertLunar2Solar,
   convertSolar2Lunar,
@@ -17,8 +17,8 @@ import {
   parseLunarDateStr,
   parseSolarDateStr,
   timNamCanChi
-} from "./lunar.js?v=4.10";
-import { escapeHtml } from "./ui.js?v=4.10";
+} from "./lunar.js?v=4.11";
+import { escapeHtml } from "./ui.js?v=4.11";
 
 function isNoPhotoStatusVal(val) {
   const s = String(val || "")
