@@ -91,11 +91,28 @@
 .c-gray { background: #7f8c8d; color: #fff; }
 
 .tower-stage {
-  padding: 16px 12px 20px;
+  padding: 12px 10px 16px;
   background: #fdfbf7;
-  min-height: 460px;
+  min-height: 440px;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+}
+.tower-stage.stage-fit-lock {
+  overflow-x: hidden;
+}
+@media (max-width: 640px) {
+  .tower-stage {
+    padding: 8px 4px 12px;
+    min-height: 320px;
+  }
+  .tower-toolbar {
+    padding: 8px 10px;
+  }
+  .legend-bar {
+    padding: 6px 10px;
+    gap: 6px 10px;
+    font-size: 11px;
+  }
 }
 
 .stage-loading,
@@ -414,11 +431,32 @@ table.grid-tbl {
 table.grid-tbl th.cab-banner {
   background: #5d2e17;
   color: #fff8e7;
-  padding: 4px 8px;
+  padding: 5px 8px;
   border: 1px solid #3d1c0c;
   text-align: left;
   font-weight: normal;
-  white-space: nowrap;
+  white-space: normal;
+}
+
+/* Hộp co giãn vector chuẩn tỉ lệ (giữ nguyên độ sắc nét, không mất chữ, không thanh trượt thừa) */
+.fit-stage-box {
+  position: relative;
+  display: inline-block;
+  margin: 0 auto;
+  vertical-align: top;
+  overflow: visible;
+}
+.fit-scale-inner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: top left;
+}
+.wide-scroll-hint {
+  font-size: 11.5px;
+  color: #7c5230;
+  margin-bottom: 6px;
+  text-align: center;
 }
 .cab-banner-inner {
   display: flex;

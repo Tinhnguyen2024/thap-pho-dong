@@ -1,10 +1,10 @@
-import { fetchServerConfig, searchRecords } from "./api.js?v=4.13";
-import { loadCachedSiteConfig, saveCachedSiteConfig } from "./localCache.js?v=4.13";
-import { createAppStateStore } from "./settings.js?v=4.13";
-import { renderError, renderNews, renderResults } from "./ui.js?v=4.13";
-import { createTowerMapController } from "./towerMap.js?v=4.13";
-import { createAdminController } from "./admin.js?v=4.13";
-import { createRecordEditorController } from "./recordEditor.js?v=4.13";
+import { fetchServerConfig, searchRecords } from "./api.js?v=4.14";
+import { loadCachedSiteConfig, saveCachedSiteConfig } from "./localCache.js?v=4.14";
+import { createAppStateStore } from "./settings.js?v=4.14";
+import { renderError, renderNews, renderResults } from "./ui.js?v=4.14";
+import { createTowerMapController } from "./towerMap.js?v=4.14";
+import { createAdminController } from "./admin.js?v=4.14";
+import { createRecordEditorController } from "./recordEditor.js?v=4.14";
 
 const elements = {
   siteTitle: document.getElementById("siteTitle"),

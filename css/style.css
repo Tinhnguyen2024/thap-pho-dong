@@ -85,9 +85,16 @@ body {
 
 /* === BỐ CỤC 2 CỘT RESPONSIVE === */
 .workspace-container {
-  max-width: 1260px;
+  max-width: 1380px;
   margin: 16px auto 40px;
   padding: 0 14px;
+}
+
+@media (max-width: 640px) {
+  .workspace-container {
+    padding: 0 6px;
+    margin-top: 10px;
+  }
 }
 
 .workspace-grid {
@@ -99,8 +106,8 @@ body {
 @media (min-width: 860px) {
   .workspace-grid {
     display: grid;
-    grid-template-columns: minmax(330px, 410px) minmax(0, 1fr);
-    gap: 18px;
+    grid-template-columns: minmax(300px, 370px) minmax(0, 1fr);
+    gap: 16px;
     align-items: start;
   }
   .workspace-grid.single-col {

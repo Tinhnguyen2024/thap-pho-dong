@@ -1,6 +1,6 @@
-import * as ConfigModule from "./config.js?v=4.13";
-import { fetchSlotPhoto, fetchSlotPhotosBatch, lookupLocalPhoto } from "./api.js?v=4.13";
-import { parseLocation } from "./locationParser.js?v=4.13";
+import * as ConfigModule from "./config.js?v=4.14";
+import { fetchSlotPhoto, fetchSlotPhotosBatch, lookupLocalPhoto } from "./api.js?v=4.14";
+import { parseLocation } from "./locationParser.js?v=4.14";
 
 const CFG = ConfigModule.CONFIG || {};
 
