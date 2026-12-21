@@ -5,7 +5,7 @@ import { hydrateCardPhotos, renderEmptySlotCard, renderError, renderNews, render
 import { parseLocation } from "./locationParser.js?v=4.14";
 import { createTowerMapController } from "./towerMap.js?v=5.2";
 import { createTower3DController } from "./tower3d.js?v=5.5";
-import { createDoorCabinet3DController } from "./doorCabinet3d.js?v=5.5";
+import { createDoorCabinet3DController } from "./doorCabinet3d.js?v=5.6";
 import { createMonkAgentController } from "./monkAgent3d.js?v=5.3";
 import { createAdminController } from "./admin.js?v=5.1";
 import { createRecordEditorController } from "./recordEditor.js?v=4.14";
