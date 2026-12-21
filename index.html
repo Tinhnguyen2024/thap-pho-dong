@@ -2,11 +2,22 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Tháp Phổ Đồng - Tra Cứu &amp; Sơ Đồ 2D</title>
+  <meta name="description" content="Tra cứu nhanh vị trí Tầng - Cửa - Kệ - Số và xem sơ đồ Tháp Phổ Đồng trực tuyến.">
+  <meta name="theme-color" content="#8b1e1e">
+  <meta name="application-name" content="Tháp Phổ Đồng">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Tháp Phổ Đồng">
   <meta property="og:title" content="Cổng Thông Tin, Tra Cứu &amp; Sơ Đồ 2D Tháp Phổ Đồng">
   <meta property="og:description" content="Tra cứu nhanh vị trí Tầng - Cửa - Kệ - Số và xem sơ đồ Tháp trực tuyến.">
-  <link rel="stylesheet" href="css/style.css?v=4.14">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/style.css?v=4.15">
   <link rel="stylesheet" href="css/tower.css?v=4.14">
 </head>
 <body>
@@ -18,8 +29,27 @@
   <nav class="tabs" aria-label="Điều hướng chính">
     <button type="button" class="tab-btn active" data-tab="tracuu" id="tabTraCuuBtn">Tra cứu &amp; Sơ đồ 2D</button>
     <button type="button" class="tab-btn" data-tab="tintuc">Thông báo</button>
+    <button type="button" class="tab-install-btn" id="btnPwaInstall" hidden>📲 Cài app</button>
     <button type="button" class="tab-admin-btn" id="btnOpenAdminPanel" hidden>🛡️ Quản trị</button>
   </nav>
+
+  <div class="pwa-offline-bar" id="pwaOfflineBar" role="status" hidden>
+    📡 Thiết bị đang ngoại tuyến — Tra cứu &amp; Sơ đồ cần kết nối mạng.
+  </div>
+
+  <div class="pwa-install-banner-wrap" id="pwaInstallBanner" hidden>
+    <div class="pwa-install-banner">
+      <img class="pwa-banner-icon" src="./icons/icon-192.png" alt="Tháp Phổ Đồng" width="44" height="44">
+      <div class="pwa-banner-text">
+        <div class="pwa-banner-title">Cài ứng dụng Tháp Phổ Đồng</div>
+        <div class="pwa-banner-desc" id="pwaBannerDesc">Mở nhanh từ màn hình chính, toàn màn hình như app thật.</div>
+      </div>
+      <div class="pwa-banner-actions">
+        <button type="button" class="pwa-banner-btn" id="btnPwaBannerInstall">Cài ngay</button>
+        <button type="button" class="pwa-banner-close" id="btnPwaBannerDismiss" aria-label="Đóng gợi ý cài đặt">✕</button>
+      </div>
+    </div>
+  </div>
 
   <main class="workspace-container">
     <section id="tracuu" class="section active">
@@ -749,6 +779,30 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=4.14"></script>
+  <!-- MODAL HƯỚNG DẪN CÀI ỨNG DỤNG (iOS / ANDROID / ZALO) -->
+  <div class="slot-modal" id="pwaGuideModal" hidden aria-modal="true" role="dialog">
+    <div class="slot-modal-backdrop" data-close-pwa-guide="true"></div>
+    <div class="slot-modal-dialog pwa-guide-dialog">
+      <div class="slot-modal-head">
+        <span>📲 Cài Tháp Phổ Đồng thành ứng dụng</span>
+        <button type="button" class="slot-modal-close" id="btnClosePwaGuide" aria-label="Đóng">✕</button>
+      </div>
+      <div class="slot-modal-body" id="pwaGuideBody"></div>
+    </div>
+  </div>
+
+  <!-- THÔNG BÁO CẬP NHẬT PHIÊN BẢN MỚI -->
+  <div class="pwa-update-toast" id="pwaUpdateToast" role="status" hidden>
+    <span>✨ Đã có phiên bản ứng dụng mới</span>
+    <div class="pwa-update-actions">
+      <button type="button" class="pwa-update-btn" id="btnPwaUpdateReload">Cập nhật</button>
+      <button type="button" class="pwa-update-close" id="btnPwaUpdateDismiss" aria-label="Đóng">✕</button>
+    </div>
+  </div>
+
+  <!-- THÔNG BÁO TRẠNG THÁI NGẮN -->
+  <div class="pwa-status-toast" id="pwaStatusToast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="js/main.js?v=4.15"></script>
 </body>
 </html>

@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#5c1111"/>
+      <stop offset="55%" stop-color="#8b1e1e"/>
+      <stop offset="100%" stop-color="#6d1515"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="50%" cy="38%" r="42%">
+      <stop offset="0%" stop-color="#fde68a" stop-opacity="0.34"/>
+      <stop offset="60%" stop-color="#f59e0b" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#8b1e1e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="45%" stop-color="#f5c542"/>
+      <stop offset="100%" stop-color="#c98a18"/>
+    </linearGradient>
+    <linearGradient id="roof" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="100%" stop-color="#d4931d"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="108" fill="url(#bg)"/>
+  <rect x="20" y="20" width="472" height="472" rx="92" fill="none" stroke="#f5c542" stroke-opacity="0.35" stroke-width="4"/>
+  <circle cx="256" cy="215" r="195" fill="url(#halo)"/>
+
+  <!-- Spire -->
+  <path d="M256 60 L262 94 L250 94 Z" fill="url(#gold)"/>
+  <circle cx="256" cy="100" r="10" fill="#fef08a"/>
+  <rect x="242" y="110" width="28" height="8" rx="4" fill="url(#gold)"/>
+
+  <!-- Tier 6 (top) -->
+  <path d="M196 134 Q256 116 316 134 L302 146 L210 146 Z" fill="url(#roof)"/>
+  <rect x="220" y="146" width="72" height="22" rx="2" fill="#fdf2d0"/>
+  <rect x="249" y="151" width="14" height="17" rx="5" fill="#7a1818"/>
+
+  <!-- Tier 5 -->
+  <path d="M174 178 Q256 160 338 178 L322 191 L190 191 Z" fill="url(#roof)"/>
+  <rect x="204" y="191" width="104" height="25" rx="2" fill="#fdf2d0"/>
+  <rect x="248" y="197" width="16" height="19" rx="6" fill="#7a1818"/>
+  <rect x="220" y="198" width="11" height="13" rx="3" fill="#9a3412" opacity="0.75"/>
+  <rect x="281" y="198" width="11" height="13" rx="3" fill="#9a3412" opacity="0.75"/>
+
+  <!-- Tier 4 -->
+  <path d="M150 227 Q256 208 362 227 L344 241 L168 241 Z" fill="url(#roof)"/>
+  <rect x="184" y="241" width="144" height="28" rx="2" fill="#fdf2d0"/>
+  <rect x="247" y="247" width="18" height="22" rx="6" fill="#7a1818"/>
+  <rect x="206" y="249" width="13" height="15" rx="3" fill="#9a3412" opacity="0.75"/>
+  <rect x="293" y="249" width="13" height="15" rx="3" fill="#9a3412" opacity="0.75"/>
+
+  <!-- Tier 3 -->
+  <path d="M126 280 Q256 260 386 280 L366 295 L146 295 Z" fill="url(#roof)"/>
+  <rect x="164" y="295" width="184" height="31" rx="2" fill="#fdf2d0"/>
+  <rect x="246" y="302" width="20" height="24" rx="7" fill="#7a1818"/>
+  <rect x="188" y="304" width="14" height="16" rx="3" fill="#9a3412" opacity="0.75"/>
+  <rect x="218" y="304" width="14" height="16" rx="3" fill="#9a3412" opacity="0.75"/>
+  <rect x="280" y="304" width="14" height="16" rx="3" fill="#9a3412" opacity="0.75"/>
+  <rect x="310" y="304" width="14" height="16" rx="3" fill="#9a3412" opacity="0.75"/>
+
+  <!-- Tier 2 (lower) -->
+  <path d="M102 338 Q256 316 410 338 L388 354 L124 354 Z" fill="url(#roof)"/>
+  <rect x="142" y="354" width="228" height="36" rx="2" fill="#fdf2d0"/>
+  <rect x="243" y="362" width="26" height="28" rx="9" fill="#7a1818"/>
+  <rect x="168" y="364" width="16" height="18" rx="3" fill="#9a3412" opacity="0.75"/>
+  <rect x="202" y="364" width="16" height="18" rx="3" fill="#9a3412" opacity="0.75"/>
+  <rect x="294" y="364" width="16" height="18" rx="3" fill="#9a3412" opacity="0.75"/>
+  <rect x="328" y="364" width="16" height="18" rx="3" fill="#9a3412" opacity="0.75"/>
+
+  <!-- Base & Lotus Pedestal -->
+  <rect x="116" y="390" width="280" height="18" rx="6" fill="url(#gold)"/>
+  <path d="M138 416 Q256 446 374 416 Q320 426 256 412 Q192 426 138 416 Z" fill="#f5c542" opacity="0.92"/>
+  <path d="M180 428 Q256 456 332 428 Q290 436 256 426 Q222 436 180 428 Z" fill="#fef08a" opacity="0.88"/>
+</svg>

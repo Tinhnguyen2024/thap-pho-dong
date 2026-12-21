@@ -5,6 +5,7 @@ import { renderError, renderNews, renderResults } from "./ui.js?v=4.14";
 import { createTowerMapController } from "./towerMap.js?v=4.14";
 import { createAdminController } from "./admin.js?v=4.14";
 import { createRecordEditorController } from "./recordEditor.js?v=4.14";
+import { initPwaSupport } from "./pwa.js?v=4.15";
 
 const elements = {
   siteTitle: document.getElementById("siteTitle"),
@@ -307,12 +308,37 @@ document.addEventListener("click", (e) => {
   });
 });
 
+function activateTab(targetId) {
+  elements.sections.forEach((sec) => sec.classList.toggle("active", sec.id === targetId));
+  elements.tabButtons.forEach((b) => b.classList.toggle("active", b.dataset.tab === targetId));
+}
+
 elements.tabButtons.forEach((btn) => {
   btn.addEventListener("click", () => {
-    const targetId = btn.dataset.tab;
-    elements.sections.forEach((sec) => sec.classList.toggle("active", sec.id === targetId));
-    elements.tabButtons.forEach((b) => b.classList.toggle("active", b === btn));
+    activateTab(btn.dataset.tab);
   });
+});
+
+// Hỗ trợ mở thẳng tab từ lối tắt PWA (shortcuts: ?tab=tintuc / ?tab=tracuu)
+const initialTab = new URLSearchParams(window.location.search).get("tab");
+if (initialTab === "tintuc" || initialTab === "tracuu") {
+  activateTab(initialTab);
+}
+
+initPwaSupport({
+  navInstallBtn: document.getElementById("btnPwaInstall"),
+  bannerEl: document.getElementById("pwaInstallBanner"),
+  bannerDescEl: document.getElementById("pwaBannerDesc"),
+  bannerActionBtn: document.getElementById("btnPwaBannerInstall"),
+  bannerDismissBtn: document.getElementById("btnPwaBannerDismiss"),
+  guideModalEl: document.getElementById("pwaGuideModal"),
+  guideBodyEl: document.getElementById("pwaGuideBody"),
+  guideCloseBtn: document.getElementById("btnClosePwaGuide"),
+  offlineBarEl: document.getElementById("pwaOfflineBar"),
+  updateToastEl: document.getElementById("pwaUpdateToast"),
+  updateReloadBtn: document.getElementById("btnPwaUpdateReload"),
+  updateDismissBtn: document.getElementById("btnPwaUpdateDismiss"),
+  statusToastEl: document.getElementById("pwaStatusToast")
 });
 
 elements.form.addEventListener("submit", async (e) => {

@@ -1,0 +1,64 @@
+{
+  "id": "./",
+  "name": "Tháp Phổ Đồng - Tra Cứu & Sơ Đồ 2D",
+  "short_name": "Tháp Phổ Đồng",
+  "description": "Cổng Thông Tin, Tra Cứu vị trí Tầng - Cửa - Kệ - Số và Sơ Đồ 2D Tháp Phổ Đồng trực tuyến.",
+  "lang": "vi",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#f5f2ed",
+  "theme_color": "#8b1e1e",
+  "categories": ["utilities", "reference"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Tra cứu & Sơ đồ 2D",
+      "short_name": "Tra cứu",
+      "description": "Mở nhanh ô tra cứu và sơ đồ Tháp 2D",
+      "url": "./?tab=tracuu",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Thông báo",
+      "short_name": "Thông báo",
+      "description": "Xem các thông báo mới từ Tháp Phổ Đồng",
+      "url": "./?tab=tintuc",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}
