@@ -150,7 +150,8 @@ export function createTowerMapController({
   modalTitleEl,
   modalBodyEl,
   closeModalBtn,
-  appStore
+  appStore,
+  onBackToTower
 }) {
   const state = {
     view: "TOWER",
@@ -1045,6 +1046,7 @@ export function createTowerMapController({
     if (!btn) return;
     const nav = btn.dataset.nav;
     if (nav === "TOWER") {
+      if (onBackToTower && onBackToTower() === true) return;
       state.view = "TOWER";
       renderTowerView();
     } else if (nav === "FLOOR") {
@@ -1105,6 +1107,7 @@ export function createTowerMapController({
 
     const backTowerBtn = e.target.closest('[data-nav="TOWER"]');
     if (backTowerBtn) {
+      if (onBackToTower && onBackToTower() === true) return;
       state.view = "TOWER";
       state.floor = null;
       state.zone = null;

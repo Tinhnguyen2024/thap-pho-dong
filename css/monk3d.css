@@ -148,6 +148,93 @@
   background: #fff3d6;
 }
 
+/* Thanh chọn nhanh Tầng T6..T1 dọc mép phải Tháp 3D */
+.t3d-floor-rail {
+  position: absolute;
+  top: 52px;
+  right: 10px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.t3d-rail-btn {
+  min-width: 44px;
+  padding: 6px 7px;
+  border-radius: 8px;
+  border: 1px solid rgba(139, 30, 30, 0.28);
+  background: rgba(255, 253, 248, 0.92);
+  color: #6d1515;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(45, 36, 30, 0.12);
+  transition: transform 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+.t3d-rail-btn:hover {
+  background: #fef3c7;
+  transform: translateX(-2px);
+}
+.t3d-rail-btn.active {
+  background: var(--primary, #8b1e1e);
+  color: #fff;
+  border-color: #fde047;
+}
+.t3d-rail-btn.is-hi:not(.active) {
+  background: #ffedd5;
+  border-color: #f97316;
+  color: #9a3412;
+}
+.t3d-rail-btn.is-locked:not(.active) {
+  background: rgba(243, 244, 246, 0.92);
+  color: #6b7280;
+  border-color: #d1d5db;
+}
+
+/* Dải chọn nhanh 11 Cửa I..XI trong HUD Tháp 3D */
+.t3d-zone-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 7px;
+}
+.t3d-zone-pill {
+  min-width: 29px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  border: 1px solid #d6c3a5;
+  background: #fff8eb;
+  color: #5c2c12;
+  font-size: 11.5px;
+  font-weight: 700;
+  font-family: Georgia, serif;
+  cursor: pointer;
+}
+.t3d-zone-pill:hover {
+  background: #fde68a;
+  border-color: #d97706;
+}
+.t3d-zone-pill.active {
+  background: var(--primary, #8b1e1e);
+  color: #fff;
+  border-color: var(--primary-dark, #6d1515);
+}
+.t3d-zone-pill.is-hi:not(.active) {
+  background: #ffedd5;
+  border-color: #f97316;
+  color: #c2410c;
+}
+.t3d-hud-lock-msg {
+  margin-top: 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #92400e;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  border-radius: 7px;
+  padding: 6px 9px;
+}
+
 .t3d-hud {
   position: absolute;
   left: 12px;

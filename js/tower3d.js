@@ -152,17 +152,64 @@ export function createTower3DController({
     autoRotate: true,
     dragging: false,
     moved: false,
+    downX: 0,
+    downY: 0,
     lastX: 0,
     lastY: 0,
     pinchDist: 0
   };
+  let floorRailEl = null;
 
   function getTotalFloors() {
     const snap = appStore.getSnapshot();
     return Math.max(1, Math.min(12, Number(snap.totalFloors) || 6));
   }
 
+  function renderFloorRail() {
+    if (!mountEl || !mountEl.parentElement) return;
+    if (!floorRailEl) {
+      floorRailEl = document.createElement("div");
+      floorRailEl.className = "t3d-floor-rail";
+      floorRailEl.setAttribute("aria-label", "Chọn nhanh tầng Tháp 3D");
+      mountEl.parentElement.appendChild(floorRailEl);
+      floorRailEl.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-t3d-floor]");
+        if (!btn) return;
+        const floorStr = btn.dataset.t3dFloor;
+        if (!floorStr) return;
+        if (!appStore.canEnterFloor(floorStr)) {
+          focusLocation({ floor: floorStr, zone: null, isLocked: true });
+          return;
+        }
+        focusLocation({ floor: floorStr, zone: null });
+      });
+    }
+
+    const totalFloors = getTotalFloors();
+    const snap = appStore.getSnapshot();
+    const isAdmin = Boolean(snap.isAdminLoggedIn);
+    const items = [];
+    for (let f = totalFloors; f >= 1; f--) {
+      if (!appStore.isFloorVisible(f)) continue;
+      const fStr = String(f);
+      const isCur = focusedLocation && String(focusedLocation.floor) === fStr;
+      const isLocked = appStore.isFloorLockedForPublic(f) && !isAdmin;
+      const hiCount = highlightFloors.get(fStr) || 0;
+      const cls = [
+        "t3d-rail-btn",
+        isCur ? "active" : "",
+        isLocked ? "is-locked" : "",
+        hiCount > 0 ? "is-hi" : ""
+      ].filter(Boolean).join(" ");
+      items.push(
+        `<button type="button" class="${cls}" data-t3d-floor="${fStr}" title="Xem Tầng ${fStr}">T${fStr}${isLocked ? "🔒" : hiCount > 0 ? "★" : ""}</button>`
+      );
+    }
+    floorRailEl.innerHTML = items.join("");
+  }
+
   function renderHud() {
+    renderFloorRail();
     if (!hudEl) return;
     if (!focusedLocation) {
       hudEl.hidden = true;
@@ -183,22 +230,37 @@ export function createTower3DController({
       : "";
 
     const snap = appStore.getSnapshot();
-    const canOpen2D = Boolean(snap.allowMap2D);
+    const lockMsg = String(snap.lockedNoticeMsg || "").trim() || "Tăng Chúng Chùa mới được xem.";
+
+    const zonePillsHtml = !isLocked
+      ? `<div class="t3d-zone-strip" aria-label="Chọn Cửa Tầng ${escapeHtml(floor)}">
+          ${ALL_ZONES.map((z) => {
+            const activeCls = zone === z ? " active" : "";
+            const hiCls = highlightZones.has(`${floor}|${z}`) ? " is-hi" : "";
+            return `<button type="button" class="t3d-zone-pill${activeCls}${hiCls}" data-t3d-pick-zone="${z}" title="Xoay tới Cửa ${z}">${z}</button>`;
+          }).join("")}
+        </div>`
+      : `<div class="t3d-hud-lock-msg">🔒 ${escapeHtml(lockMsg)}</div>`;
+
+    const openDetailLabel = zone
+      ? `📂 Mở tủ Kệ Cửa ${escapeHtml(zone)}`
+      : `📂 Mở sơ đồ Tầng ${escapeHtml(floor)}`;
 
     const actionBtns = isLocked
       ? `<button type="button" class="t3d-hud-btn secondary" data-t3d-reset="true">🔄 Toàn cảnh</button>`
       : `
         ${record ? `<button type="button" class="t3d-hud-btn primary" data-t3d-open-card="true">📋 Xem thẻ chi tiết</button>` : ""}
-        ${canOpen2D ? `<button type="button" class="t3d-hud-btn ${record ? "secondary" : "primary"}" data-t3d-open-door="true">📂 Mở sơ đồ tủ ${zone ? "Cửa " + escapeHtml(zone) : "Tầng " + escapeHtml(floor)}</button>` : ""}
+        <button type="button" class="t3d-hud-btn ${record ? "secondary" : "primary"}" data-t3d-open-door="true">${openDetailLabel}</button>
         <button type="button" class="t3d-hud-btn ghost" data-t3d-reset="true">🔄 Toàn cảnh</button>
       `;
 
     hudEl.hidden = false;
     hudEl.innerHTML = `
       <div class="t3d-hud-card">
-        <div class="t3d-hud-badge">📍 ĐANG ĐỊNH VỊ TRÊN THÁP 3D</div>
+        <div class="t3d-hud-badge">${isLocked ? "🔒 TẦNG ĐANG KHÓA" : "📍 ĐANG ĐỊNH VỊ TRÊN THÁP 3D"}</div>
         ${nameLine}
         <div class="t3d-hud-loc">${escapeHtml(posParts.join(" • "))}</div>
+        ${zonePillsHtml}
         <div class="t3d-hud-actions">${actionBtns}</div>
       </div>
     `;
@@ -210,13 +272,23 @@ export function createTower3DController({
         resetView();
         return;
       }
+      const zoneBtn = e.target.closest("[data-t3d-pick-zone]");
+      if (zoneBtn && focusedLocation) {
+        focusLocation({
+          floor: focusedLocation.floor,
+          zone: zoneBtn.dataset.t3dPickZone
+        });
+        return;
+      }
       if (e.target.closest("[data-t3d-open-door]") && focusedLocation) {
-        if (onSelectDoor) {
+        if (focusedLocation.zone && onSelectDoor) {
           onSelectDoor({
             floor: focusedLocation.floor,
             zone: focusedLocation.zone,
             stt: focusedLocation.stt
           });
+        } else if (onOpenFloorDetail) {
+          onOpenFloorDetail(focusedLocation.floor);
         }
         return;
       }
@@ -432,7 +504,7 @@ export function createTower3DController({
         tierGroup.add(tip);
       }
 
-      // Bảng tên tầng nổi bên cạnh
+      // Bảng tên tầng nổi bên cạnh (nhấn được trực tiếp!)
       const badgeTex = makeFloorBadgeTexture(THREE, floorNum, { hiCount, locked: isLockedPublic });
       const badgeSprite = new THREE.Sprite(
         new THREE.SpriteMaterial({ map: badgeTex, transparent: true, depthTest: false })
@@ -441,6 +513,7 @@ export function createTower3DController({
       badgeSprite.position.set(-(roofRadius + 0.72), yCenter + 0.12, 0);
       badgeSprite.userData = { type: "tier", floor: floorStr };
       tierGroup.add(badgeSprite);
+      clickableMeshes.push(badgeSprite);
 
       tierMetaMap.set(floorStr, {
         floor: floorStr,
@@ -569,10 +642,10 @@ export function createTower3DController({
     scene.add(particles);
   }
 
-  function handleCanvasClick(clientX, clientY) {
-    if (!ready || !renderer || !camera) return;
+  function raycastAt(clientX, clientY) {
+    if (!ready || !renderer || !camera) return null;
     const rect = renderer.domElement.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
+    if (!rect.width || !rect.height) return null;
 
     const ndc = new THREE.Vector2(
       ((clientX - rect.left) / rect.width) * 2 - 1,
@@ -581,10 +654,13 @@ export function createTower3DController({
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera(ndc, camera);
     const hits = raycaster.intersectObjects(clickableMeshes, false);
-    if (!hits.length) return;
+    if (!hits.length) return null;
+    return hits[0].object.userData || null;
+  }
 
-    const info = hits[0].object.userData || {};
-    if (!info.floor) return;
+  function handleCanvasClick(clientX, clientY) {
+    const info = raycastAt(clientX, clientY);
+    if (!info || !info.floor) return;
 
     if (!appStore.canEnterFloor(info.floor)) {
       focusLocation({
@@ -592,7 +668,31 @@ export function createTower3DController({
         zone: info.zone || null,
         isLocked: true
       });
-      if (appStore.getSnapshot().allowMap2D && onOpenFloorDetail) {
+      return;
+    }
+
+    // Nhấn lần 2 vào đúng Cửa đang chọn -> mở thẳng tủ chi tiết Cửa đó
+    if (
+      info.type === "door" &&
+      info.zone &&
+      focusedLocation &&
+      String(focusedLocation.floor) === String(info.floor) &&
+      focusedLocation.zone === info.zone
+    ) {
+      if (onSelectDoor) {
+        onSelectDoor({ floor: info.floor, zone: info.zone, stt: "" });
+      }
+      return;
+    }
+
+    // Nhấn lần 2 vào đúng Tầng đang chọn (khi chưa chọn cửa) -> mở thẳng sơ đồ tầng
+    if (
+      info.type === "tier" &&
+      focusedLocation &&
+      String(focusedLocation.floor) === String(info.floor) &&
+      !focusedLocation.zone
+    ) {
+      if (onOpenFloorDetail) {
         onOpenFloorDetail(info.floor);
       }
       return;
@@ -616,16 +716,24 @@ export function createTower3DController({
       orbit.dragging = true;
       orbit.moved = false;
       orbit.autoRotate = false;
+      orbit.downX = e.clientX;
+      orbit.downY = e.clientY;
       orbit.lastX = e.clientX;
       orbit.lastY = e.clientY;
       canvas.setPointerCapture(e.pointerId);
     });
 
     canvas.addEventListener("pointermove", (e) => {
-      if (!orbit.dragging) return;
+      if (!orbit.dragging) {
+        const hoverInfo = raycastAt(e.clientX, e.clientY);
+        canvas.style.cursor = hoverInfo && hoverInfo.floor ? "pointer" : "grab";
+        return;
+      }
       const dx = e.clientX - orbit.lastX;
       const dy = e.clientY - orbit.lastY;
-      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) orbit.moved = true;
+      if (Math.hypot(e.clientX - orbit.downX, e.clientY - orbit.downY) > 9) {
+        orbit.moved = true;
+      }
       orbit.lastX = e.clientX;
       orbit.lastY = e.clientY;
 
@@ -806,6 +914,7 @@ export function createTower3DController({
       buildBeacon();
       buildAmbientParticles();
       buildPagodaScene();
+      renderFloorRail();
       bindPointerControls(renderer.domElement);
 
       if (typeof ResizeObserver !== "undefined") {

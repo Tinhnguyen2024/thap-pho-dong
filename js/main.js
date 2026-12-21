@@ -3,8 +3,8 @@ import { loadCachedSiteConfig, saveCachedSiteConfig } from "./localCache.js?v=4.
 import { createAppStateStore } from "./settings.js?v=5.1";
 import { hydrateCardPhotos, renderError, renderNews, renderResults, renderUrnCard } from "./ui.js?v=4.14";
 import { parseLocation } from "./locationParser.js?v=4.14";
-import { createTowerMapController } from "./towerMap.js?v=4.14";
-import { createTower3DController } from "./tower3d.js?v=5.1";
+import { createTowerMapController } from "./towerMap.js?v=5.2";
+import { createTower3DController } from "./tower3d.js?v=5.2";
 import { createMonkAgentController } from "./monkAgent3d.js?v=5.0";
 import { createAdminController } from "./admin.js?v=5.1";
 import { createRecordEditorController } from "./recordEditor.js?v=4.14";
@@ -33,6 +33,7 @@ const elements = {
 
 let lastSearchData = null;
 let towerViewMode = "3d";
+let viewingDetailFrom3D = false;
 let tower3d = null;
 
 const appStore = createAppStateStore();
@@ -68,7 +69,7 @@ function applyAppUi(snap) {
   if (modeBarEl) {
     modeBarEl.hidden = !snap.allowMap2D;
   }
-  if (!snap.allowMap2D && towerViewMode !== "3d" && tower3d) {
+  if (!snap.allowMap2D && !viewingDetailFrom3D && towerViewMode !== "3d" && tower3d) {
     setTowerViewMode("3d");
   }
   elements.workspaceGrid.classList.toggle("mode-3d", Boolean(snap.showMap2D) && towerViewMode === "3d");
@@ -128,7 +129,15 @@ const towerMap = createTowerMapController({
   modalTitleEl: document.getElementById("slotModalTitle"),
   modalBodyEl: document.getElementById("slotModalBody"),
   closeModalBtn: document.getElementById("btnCloseModal"),
-  appStore
+  appStore,
+  onBackToTower: () => {
+    const snap = appStore.getSnapshot();
+    if (!snap.allowMap2D) {
+      setTowerViewMode("3d");
+      return true;
+    }
+    return false;
+  }
 });
 
 const towerModeBarEl = document.getElementById("towerModeBar");
@@ -169,11 +178,11 @@ tower3d = createTower3DController({
   hudEl: document.getElementById("tower3dHud"),
   appStore,
   onSelectDoor: ({ floor, zone, stt }) => {
-    setTowerViewMode("2d");
+    setTowerViewMode("2d", { forceOpenDetail: true });
     towerMap.openFloor(floor, { targetZone: zone, focusStt: stt });
   },
   onOpenFloorDetail: (floor) => {
-    setTowerViewMode("2d");
+    setTowerViewMode("2d", { forceOpenDetail: true });
     towerMap.openFloor(floor);
   },
   onOpenSlotRecord: (loc) => {
@@ -183,9 +192,11 @@ tower3d = createTower3DController({
   }
 });
 
-function setTowerViewMode(mode) {
+function setTowerViewMode(mode, { forceOpenDetail = false } = {}) {
   const snap = appStore.getSnapshot();
-  towerViewMode = mode === "2d" && snap.allowMap2D ? "2d" : "3d";
+  const can2D = Boolean(snap.allowMap2D) || forceOpenDetail;
+  towerViewMode = mode === "2d" && can2D ? "2d" : "3d";
+  viewingDetailFrom3D = towerViewMode === "2d" && Boolean(forceOpenDetail) && !snap.allowMap2D;
   const is3d = towerViewMode === "3d";
   if (towerModeBarEl) towerModeBarEl.hidden = !snap.allowMap2D;
   if (tower3dStageEl) tower3dStageEl.hidden = !is3d;
