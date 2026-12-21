@@ -1,5 +1,6 @@
-const CACHE_NAME = "tpd-pwa-shell-v4.15";
+const CACHE_NAME = "tpd-pwa-shell-v5.0";
 const FONT_CACHE_NAME = "tpd-pwa-fonts-v1";
+const CDN_CACHE_NAME = "tpd-pwa-cdn-v1";
 
 const APP_SHELL_ASSETS = [
   "./",
@@ -7,8 +8,12 @@ const APP_SHELL_ASSETS = [
   "./manifest.webmanifest",
   "./css/style.css?v=4.15",
   "./css/tower.css?v=4.14",
-  "./js/main.js?v=4.15",
+  "./css/monk3d.css?v=5.0",
+  "./js/main.js?v=5.0",
   "./js/pwa.js?v=4.15",
+  "./js/threeLoader.js?v=5.0",
+  "./js/tower3d.js?v=5.0",
+  "./js/monkAgent3d.js?v=5.0",
   "./js/api.js?v=4.14",
   "./js/config.js?v=4.14",
   "./js/localCache.js?v=4.14",
@@ -45,7 +50,7 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== CACHE_NAME && key !== FONT_CACHE_NAME)
+            .filter((key) => key !== CACHE_NAME && key !== FONT_CACHE_NAME && key !== CDN_CACHE_NAME)
             .map((key) => caches.delete(key))
         )
       )
@@ -101,6 +106,12 @@ self.addEventListener("fetch", (event) => {
   // Cache Google Fonts nhẹ nhàng để hiển thị ổn định khi offline
   if (url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com") {
     event.respondWith(staleWhileRevalidate(request, FONT_CACHE_NAME));
+    return;
+  }
+
+  // Cache thư viện Three.js từ CDN để tải Tháp 3D & Chú Tiểu 3D siêu nhanh
+  if (url.hostname === "cdn.jsdelivr.net" || url.hostname === "unpkg.com") {
+    event.respondWith(staleWhileRevalidate(request, CDN_CACHE_NAME));
     return;
   }
 

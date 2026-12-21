@@ -1,8 +1,11 @@
 import { fetchServerConfig, searchRecords } from "./api.js?v=4.14";
 import { loadCachedSiteConfig, saveCachedSiteConfig } from "./localCache.js?v=4.14";
 import { createAppStateStore } from "./settings.js?v=4.14";
-import { renderError, renderNews, renderResults } from "./ui.js?v=4.14";
+import { hydrateCardPhotos, renderError, renderNews, renderResults, renderUrnCard } from "./ui.js?v=4.14";
+import { parseLocation } from "./locationParser.js?v=4.14";
 import { createTowerMapController } from "./towerMap.js?v=4.14";
+import { createTower3DController } from "./tower3d.js?v=5.0";
+import { createMonkAgentController } from "./monkAgent3d.js?v=5.0";
 import { createAdminController } from "./admin.js?v=4.14";
 import { createRecordEditorController } from "./recordEditor.js?v=4.14";
 import { initPwaSupport } from "./pwa.js?v=4.15";
@@ -53,7 +56,7 @@ function applyAppUi(snap) {
     ? `${snap.siteTitle} - Tra Cứu & Sơ Đồ 2D`
     : `${snap.siteTitle} - Tra Cứu Hồ Sơ`;
 
-  elements.tabTraCuuBtn.textContent = snap.showMap2D ? "Tra cứu & Sơ đồ 2D" : "Tra cứu hồ sơ";
+  elements.tabTraCuuBtn.textContent = snap.showMap2D ? "Tra cứu & Sơ đồ 3D/2D" : "Tra cứu hồ sơ";
   elements.towerPanel.hidden = !snap.showMap2D;
   elements.workspaceGrid.classList.toggle("single-col", !snap.showMap2D);
 
@@ -114,6 +117,86 @@ const towerMap = createTowerMapController({
   closeModalBtn: document.getElementById("btnCloseModal"),
   appStore
 });
+
+const tower3dStageEl = document.getElementById("tower3dStage");
+const tower2dWrapEl = document.getElementById("tower2dWrap");
+const btnMode3D = document.getElementById("btnMode3D");
+const btnMode2D = document.getElementById("btnMode2D");
+const towerModeTipEl = document.getElementById("towerModeTip");
+const btnTower3dReset = document.getElementById("btnTower3dReset");
+const slotModalEl = document.getElementById("slotModal");
+const slotModalTitleEl = document.getElementById("slotModalTitle");
+const slotModalBodyEl = document.getElementById("slotModalBody");
+
+let towerViewMode = "3d";
+
+function openRecordDetailModal(rec) {
+  if (!rec || !slotModalEl || !slotModalBodyEl) return;
+  const snap = appStore.getSnapshot();
+  const showPhoto = appStore.shouldDisplayPhoto("search");
+  if (slotModalTitleEl) {
+    slotModalTitleEl.textContent = `Hồ sơ ${rec.stt || ""} (${rec.khuVuc || "Tháp Phổ Đồng"})`;
+  }
+  slotModalBodyEl.innerHTML = renderUrnCard(rec, {
+    showLocateBtn: false,
+    showPhoto,
+    photoDeliveryMode: snap.photoDeliveryMode,
+    hideEmptyPhotoFrame: snap.hideEmptyPhotoFrame,
+    showFeeVisit: snap.showFeeVisit,
+    isAdmin: snap.isAdminLoggedIn,
+    source: "search"
+  });
+  if (showPhoto) {
+    hydrateCardPhotos(slotModalBodyEl);
+  }
+  slotModalEl.hidden = false;
+}
+
+const tower3d = createTower3DController({
+  mountEl: document.getElementById("tower3dMount"),
+  hudEl: document.getElementById("tower3dHud"),
+  appStore,
+  onSelectDoor: ({ floor, zone, stt }) => {
+    setTowerViewMode("2d");
+    towerMap.openFloor(floor, { targetZone: zone, focusStt: stt });
+  },
+  onOpenFloorDetail: (floor) => {
+    setTowerViewMode("2d");
+    towerMap.openFloor(floor);
+  },
+  onOpenSlotRecord: (loc) => {
+    if (loc && loc.record) {
+      openRecordDetailModal(loc.record);
+    }
+  }
+});
+
+function setTowerViewMode(mode) {
+  towerViewMode = mode === "2d" ? "2d" : "3d";
+  const is3d = towerViewMode === "3d";
+  if (tower3dStageEl) tower3dStageEl.hidden = !is3d;
+  if (tower2dWrapEl) tower2dWrapEl.hidden = is3d;
+  if (btnMode3D) {
+    btnMode3D.classList.toggle("active", is3d);
+    btnMode3D.setAttribute("aria-selected", String(is3d));
+  }
+  if (btnMode2D) {
+    btnMode2D.classList.toggle("active", !is3d);
+    btnMode2D.setAttribute("aria-selected", String(!is3d));
+  }
+  if (towerModeTipEl) {
+    towerModeTipEl.textContent = is3d
+      ? "Kéo xoay 360° • Chạm Tầng/Cửa để định vị"
+      : "Nhấn Tầng → Cửa → Ô để xem thẻ chi tiết";
+  }
+  tower3d.setActive(is3d);
+}
+
+if (btnMode3D) btnMode3D.addEventListener("click", () => setTowerViewMode("3d"));
+if (btnMode2D) btnMode2D.addEventListener("click", () => setTowerViewMode("2d"));
+if (btnTower3dReset) btnTower3dReset.addEventListener("click", () => tower3d.resetView());
+
+setTowerViewMode("3d");
 
 const adminCtrl = createAdminController({
   titleTriggerEl: elements.siteTitle,
@@ -363,6 +446,7 @@ elements.form.addEventListener("submit", async (e) => {
     if (!data.ok) {
       renderError(elements.errorBox, data.msg);
       towerMap.setSearchHighlights([]);
+      tower3d.setSearchHighlights([]);
       return;
     }
 
@@ -377,6 +461,22 @@ elements.form.addEventListener("submit", async (e) => {
       isAdmin: snap.isAdminLoggedIn
     });
     towerMap.setSearchHighlights(data.records || []);
+    tower3d.setSearchHighlights(data.records || []);
+    if (towerViewMode === "3d" && data.records && data.records.length === 1) {
+      const rec = data.records[0];
+      const loc = parseLocation(rec.khuVuc, rec.stt);
+      if (loc.tang) {
+        tower3d.focusLocation({
+          floor: loc.tang,
+          zone: loc.cua || null,
+          stt: rec.stt || "",
+          hoTen: rec.hoTen || "",
+          phapDanh: rec.phapDanh || "",
+          sheetName: rec.khuVuc || `Tầng ${loc.tang}`,
+          record: rec
+        });
+      }
+    }
   } catch (err) {
     renderError(
       elements.errorBox,
@@ -396,6 +496,68 @@ elements.resultArea.addEventListener("click", (e) => {
   const zone  = btn.dataset.locateZone;
   const stt   = btn.dataset.locateStt;
 
-  towerMap.openFloor(floor, { targetZone: zone, focusStt: stt });
+  if (towerViewMode === "3d") {
+    const matched = (lastSearchData && lastSearchData.records || []).find(
+      (r) => String(r.stt || "").toUpperCase() === String(stt || "").toUpperCase()
+    );
+    tower3d.focusLocation({
+      floor,
+      zone,
+      stt,
+      hoTen: matched ? matched.hoTen : "",
+      phapDanh: matched ? matched.phapDanh : "",
+      sheetName: matched ? matched.khuVuc : `Tầng ${floor}`,
+      record: matched || null
+    });
+  } else {
+    towerMap.openFloor(floor, { targetZone: zone, focusStt: stt });
+  }
   elements.towerPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+});
+
+createMonkAgentController({
+  widgetEl: document.getElementById("monkWidget"),
+  avatarMountEl: document.getElementById("monkAvatarMount"),
+  avatarBtnEl: document.getElementById("btnMonkAvatar"),
+  bubbleEl: document.getElementById("monkBubble"),
+  bubbleCloseBtn: document.getElementById("btnMonkBubbleClose"),
+  panelEl: document.getElementById("monkPanel"),
+  panelCloseBtn: document.getElementById("btnMonkPanelClose"),
+  voiceToggleBtn: document.getElementById("btnMonkVoiceToggle"),
+  messagesEl: document.getElementById("monkMessages"),
+  formEl: document.getElementById("monkForm"),
+  inputEl: document.getElementById("monkInput"),
+  micBtnEl: document.getElementById("btnMonkMic"),
+  micStatusEl: document.getElementById("monkMicStatus"),
+  appStore,
+  onSearchResults: (data, { tuKhoa, locThem }) => {
+    activateTab("tracuu");
+    if (elements.tuKhoa) elements.tuKhoa.value = tuKhoa || "";
+    if (elements.locThem) elements.locThem.value = locThem || "";
+    elements.errorBox.innerHTML = "";
+    lastSearchData = data;
+    const snap = appStore.getSnapshot();
+    renderResults(elements.resultArea, data, {
+      showPhoto: appStore.shouldDisplayPhoto("search"),
+      photoDeliveryMode: snap.photoDeliveryMode,
+      hideEmptyPhotoFrame: snap.hideEmptyPhotoFrame,
+      showFeeVisit: snap.showFeeVisit,
+      showLocateBtn: snap.showMap2D,
+      isAdmin: snap.isAdminLoggedIn
+    });
+    towerMap.setSearchHighlights(data.records || []);
+    tower3d.setSearchHighlights(data.records || []);
+  },
+  onGuideToLocation: (loc) => {
+    activateTab("tracuu");
+    const snap = appStore.getSnapshot();
+    if (snap.showMap2D) {
+      setTowerViewMode("3d");
+      tower3d.focusLocation(loc);
+      elements.towerPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  },
+  onOpenDetailCard: (rec) => {
+    openRecordDetailModal(rec);
+  }
 });

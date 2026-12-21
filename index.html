@@ -19,6 +19,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
   <link rel="stylesheet" href="css/style.css?v=4.15">
   <link rel="stylesheet" href="css/tower.css?v=4.14">
+  <link rel="stylesheet" href="css/monk3d.css?v=5.0">
 </head>
 <body>
   <header class="site-header">
@@ -74,24 +75,42 @@
           <div id="resultArea"></div>
         </div>
 
-        <!-- Cột phải: Mô hình Tháp 2D -> 11 Cửa -> Tủ Kệ A-S -->
+        <!-- Cột phải: Mô hình Tháp 3D & Sơ đồ 2D -> 11 Cửa -> Tủ Kệ A-S -->
         <div class="tower-column" id="towerPanel">
           <div class="tower-card">
-            <div class="tower-toolbar">
-              <div class="breadcrumb" id="mapBreadcrumb"></div>
-              <div class="toolbar-actions" id="mapToolbarActions"></div>
+            <div class="tower-mode-bar">
+              <div class="tower-mode-switch" role="tablist" aria-label="Chế độ xem Tháp">
+                <button type="button" class="tower-mode-btn active" id="btnMode3D" data-tower-mode="3d" role="tab" aria-selected="true">🗿 Tháp 3D</button>
+                <button type="button" class="tower-mode-btn" id="btnMode2D" data-tower-mode="2d" role="tab" aria-selected="false">🏯 Sơ đồ 2D</button>
+              </div>
+              <span class="tower-mode-tip" id="towerModeTip">Kéo xoay 360° • Chạm Tầng/Cửa để định vị</span>
             </div>
 
-            <div class="legend-bar" id="mapLegend" hidden>
-              <span class="lg-item"><span class="lg c-green"></span>Trống</span>
-              <span class="lg-item"><span class="lg c-red"></span>Đã ĐK</span>
-              <span class="lg-item"><span class="lg c-blue"></span>Sinh phần</span>
-              <span class="lg-item"><span class="lg c-yellow"></span>Thủy táng</span>
-              <span class="lg-item"><span class="lg c-gray"></span>Khác</span>
-              <span class="lg-item"><span class="lg lg-hi"></span>Khớp tìm kiếm</span>
+            <div class="tower-3d-stage" id="tower3dStage">
+              <div class="t3d-controls-bar">
+                <button type="button" class="t3d-ctrl-btn" id="btnTower3dReset" title="Quay về góc nhìn toàn cảnh Tháp 3D">🔄 Toàn cảnh</button>
+              </div>
+              <div class="t3d-mount" id="tower3dMount"></div>
+              <div class="t3d-hud" id="tower3dHud" hidden></div>
             </div>
 
-            <div class="tower-stage" id="towerStage"></div>
+            <div id="tower2dWrap" hidden>
+              <div class="tower-toolbar">
+                <div class="breadcrumb" id="mapBreadcrumb"></div>
+                <div class="toolbar-actions" id="mapToolbarActions"></div>
+              </div>
+
+              <div class="legend-bar" id="mapLegend" hidden>
+                <span class="lg-item"><span class="lg c-green"></span>Trống</span>
+                <span class="lg-item"><span class="lg c-red"></span>Đã ĐK</span>
+                <span class="lg-item"><span class="lg c-blue"></span>Sinh phần</span>
+                <span class="lg-item"><span class="lg c-yellow"></span>Thủy táng</span>
+                <span class="lg-item"><span class="lg c-gray"></span>Khác</span>
+                <span class="lg-item"><span class="lg lg-hi"></span>Khớp tìm kiếm</span>
+              </div>
+
+              <div class="tower-stage" id="towerStage"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -800,9 +819,47 @@
     </div>
   </div>
 
+  <!-- CHÚ TIỂU 3D AI AGENT HƯỚNG DẪN TRA CỨU Ở GÓC MÀN HÌNH -->
+  <div class="monk-widget" id="monkWidget" aria-label="Trợ lý Chú Tiểu 3D">
+    <div class="monk-panel" id="monkPanel" hidden>
+      <div class="monk-panel-head">
+        <div>
+          <div class="monk-panel-title">🙏 Chú Tiểu Dẫn Đường</div>
+          <div class="monk-panel-sub">Tra cứu tên &amp; chỉ đường trên Tháp 3D</div>
+        </div>
+        <div class="monk-head-btns">
+          <button type="button" class="monk-icon-btn" id="btnMonkVoiceToggle" title="Bật/tắt giọng nói">🔊</button>
+          <button type="button" class="monk-icon-btn" id="btnMonkPanelClose" aria-label="Thu gọn">✕</button>
+        </div>
+      </div>
+
+      <div class="monk-messages" id="monkMessages" aria-live="polite"></div>
+      <div class="monk-mic-status" id="monkMicStatus" hidden></div>
+
+      <form class="monk-input-form" id="monkForm">
+        <input type="text" class="monk-input" id="monkInput" placeholder="Gõ tên, pháp danh, mã vị trí..." autocomplete="off">
+        <button type="button" class="monk-mic-btn" id="btnMonkMic" title="Nói tên cần tìm bằng giọng nói" aria-label="Nói tên cần tìm">🎤</button>
+        <button type="submit" class="monk-send-btn">Gửi</button>
+      </form>
+    </div>
+
+    <div class="monk-launcher">
+      <div class="monk-speech-bubble" id="monkBubble" role="button" tabindex="0">
+        <div class="monk-speech-text">
+          🙏 Thí chủ tìm ai?
+          <span class="monk-speech-sub">Chạm để gõ hoặc nói tên</span>
+        </div>
+        <button type="button" class="monk-bubble-close" id="btnMonkBubbleClose" data-close-monk-bubble="true" aria-label="Ẩn lời chào">✕</button>
+      </div>
+      <button type="button" class="monk-avatar-btn" id="btnMonkAvatar" aria-label="Mở Chú Tiểu 3D dẫn đường">
+        <div class="monk-avatar-mount" id="monkAvatarMount"></div>
+      </button>
+    </div>
+  </div>
+
   <!-- THÔNG BÁO TRẠNG THÁI NGẮN -->
   <div class="pwa-status-toast" id="pwaStatusToast" role="status" aria-live="polite" hidden></div>
 
-  <script type="module" src="js/main.js?v=4.15"></script>
+  <script type="module" src="js/main.js?v=5.0"></script>
 </body>
 </html>
