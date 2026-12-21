@@ -233,6 +233,7 @@ export function createTower3DController({
   let highlightZones = new Set(); // "floor|zone"
   let focusedLocation = null;
   let hudShowZones = false;
+  let hudShowMore = false;
   let hudSuppressed = false;
 
   // Tham số camera quỹ đạo (orbit + smooth fly-to)
@@ -372,14 +373,21 @@ export function createTower3DController({
       ? `🚪 Vào Cửa 3D (${escapeHtml(zone)})`
       : `🏛️ Vào Tầng ${escapeHtml(floor)}`;
 
+    const extraBtnsHtml = hudShowMore
+      ? `
+        ${zone ? `<button type="button" class="t3d-hud-btn secondary" data-t3d-open-floor3d="true">🏛️ Xem Tầng ${escapeHtml(floor)}</button>` : ""}
+        ${!showZoneStrip ? `<button type="button" class="t3d-hud-btn ghost" data-t3d-toggle-zones="true">🔄 Đổi Cửa</button>` : ""}
+        <button type="button" class="t3d-hud-btn ghost" data-t3d-reset="true">🏯 Toàn cảnh</button>
+      `
+      : "";
+
     const actionBtns = isLocked
       ? `<button type="button" class="t3d-hud-btn secondary" data-t3d-reset="true">🔄 Toàn cảnh</button>`
       : `
         <button type="button" class="t3d-hud-btn primary" data-t3d-open-door="true">${openDetailLabel}</button>
-        ${zone ? `<button type="button" class="t3d-hud-btn secondary" data-t3d-open-floor3d="true">🏛️ Xem Tầng ${escapeHtml(floor)}</button>` : ""}
         ${record ? `<button type="button" class="t3d-hud-btn secondary" data-t3d-open-card="true">📋 Xem thẻ</button>` : ""}
-        ${!showZoneStrip ? `<button type="button" class="t3d-hud-btn ghost" data-t3d-toggle-zones="true">🔄 Đổi Cửa</button>` : ""}
-        <button type="button" class="t3d-hud-btn ghost" data-t3d-reset="true">🏯 Toàn cảnh</button>
+        <button type="button" class="t3d-hud-btn ghost" data-t3d-toggle-more="true">${hudShowMore ? "▲ Thu gọn" : "⋯ Tùy chọn"}</button>
+        ${extraBtnsHtml}
       `;
 
     hudEl.hidden = false;
@@ -401,6 +409,11 @@ export function createTower3DController({
     hudEl.addEventListener("click", (e) => {
       if (e.target.closest("[data-t3d-dismiss]")) {
         hudSuppressed = true;
+        renderHud();
+        return;
+      }
+      if (e.target.closest("[data-t3d-toggle-more]")) {
+        hudShowMore = !hudShowMore;
         renderHud();
         return;
       }
@@ -1264,6 +1277,7 @@ export function createTower3DController({
   function resetView() {
     focusedLocation = null;
     hudShowZones = false;
+    hudShowMore = false;
     hudSuppressed = false;
     orbit.autoRotate = true;
     const totalFloors = getTotalFloors();
@@ -1283,6 +1297,7 @@ export function createTower3DController({
     if (!loc || !loc.floor) return;
     if (showHud && onInteract) onInteract();
     hudShowZones = false;
+    hudShowMore = false;
     hudSuppressed = !showHud;
     const isGround = Boolean(loc.isGround) || String(loc.floor) === "0";
     focusedLocation = {

@@ -703,19 +703,14 @@ export function createMonkAgentController({
     }
   }
 
-  function setBubbleNote(title, sub = "Chạm để hỏi tiếp") {
-    if (!bubbleEl) return;
-    const textEl = bubbleEl.querySelector(".monk-speech-text");
-    if (textEl) {
-      textEl.innerHTML = `${escapeHtml(title)}<span class="monk-speech-sub">${escapeHtml(sub)}</span>`;
-    }
-    bubbleEl.hidden = false;
+  function hideBubble() {
+    if (bubbleEl) bubbleEl.hidden = true;
   }
 
   function openPanel({ focusInput = false } = {}) {
     isOpen = true;
     panelEl.hidden = false;
-    if (bubbleEl) bubbleEl.hidden = true;
+    hideBubble();
     widgetEl.classList.add("is-open");
     if (onPanelOpen) onPanelOpen();
     if (focusInput && inputEl) {
@@ -923,16 +918,12 @@ export function createMonkAgentController({
           .filter(Boolean)
           .join(", ");
 
-        const shortLoc = [loc.tang ? `Tầng ${loc.tang}` : "", loc.cua ? `Cửa ${loc.cua}` : ""]
-          .filter(Boolean)
-          .join(" • ");
-
         const intro = `🙏 A Di Đà Phật! Đã dẫn tới vị trí trên Tháp 3D:`;
         appendMessage("bot", `<div>${escapeHtml(intro)}</div>${buildRecordMiniCardHtml(rec, 0)}`);
 
-        // Thu gọn hộp thoại Chú Tiểu để chỉ hiện 1 bảng vị trí duy nhất, không chồng chéo!
+        // Thu gọn hộp thoại & ẩn bong bóng thoại để CHỈ hiện đúng 1 thẻ vị trí duy nhất, không chồng chéo!
         closePanel();
-        setBubbleNote(`🙏 Đã dẫn tới ${shortLoc || "Tháp 3D"}`, "Chạm Chú Tiểu để hỏi tiếp");
+        hideBubble();
 
         // Tự động dẫn đến đúng Tầng & Cửa trên Tháp 3D
         guideRecordOnTower(rec);
@@ -1030,11 +1021,7 @@ export function createMonkAgentController({
       const rec = lastMatchedRecords[idx];
       if (rec) {
         closePanel();
-        const loc = parseLocation(rec.khuVuc, rec.stt);
-        const shortLoc = [loc.tang ? `Tầng ${loc.tang}` : "", loc.cua ? `Cửa ${loc.cua}` : ""]
-          .filter(Boolean)
-          .join(" • ");
-        setBubbleNote(`🙏 Đã dẫn tới ${shortLoc || "Tháp 3D"}`, "Chạm Chú Tiểu để hỏi tiếp");
+        hideBubble();
         guideRecordOnTower(rec, { openCard: false });
       }
       return;
@@ -1067,6 +1054,7 @@ export function createMonkAgentController({
   return {
     openPanel,
     closePanel,
+    hideBubble,
     setCornerHidden,
     setMood: (m, sec) => avatar3d.setMood(m, sec)
   };

@@ -4,10 +4,10 @@ import { createAppStateStore } from "./settings.js?v=5.1";
 import { hydrateCardPhotos, renderEmptySlotCard, renderError, renderNews, renderResults, renderUrnCard } from "./ui.js?v=4.14";
 import { parseLocation } from "./locationParser.js?v=4.14";
 import { createTowerMapController } from "./towerMap.js?v=5.2";
-import { createTower3DController } from "./tower3d.js?v=6.1";
+import { createTower3DController } from "./tower3d.js?v=6.3";
 import { createFloorMap3DController } from "./floorMap3d.js?v=6.2";
 import { createDoorCabinet3DController } from "./doorCabinet3d.js?v=6.2";
-import { createMonkAgentController } from "./monkAgent3d.js?v=6.0";
+import { createMonkAgentController } from "./monkAgent3d.js?v=6.3";
 import { createAdminController } from "./admin.js?v=5.1";
 import { createRecordEditorController } from "./recordEditor.js?v=4.14";
 import { initPwaSupport } from "./pwa.js?v=4.15";
@@ -300,7 +300,10 @@ tower3d = createTower3DController({
     }
   },
   onInteract: () => {
-    if (monkAgent) monkAgent.closePanel();
+    if (monkAgent) {
+      monkAgent.closePanel();
+      monkAgent.hideBubble();
+    }
   }
 });
 
