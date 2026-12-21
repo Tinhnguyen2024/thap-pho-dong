@@ -1,10 +1,11 @@
-import { fetchServerConfig, searchRecords } from "./api.js?v=4.14";
+import { fetchServerConfig, fetchSlotDetail, searchRecords } from "./api.js?v=4.14";
 import { loadCachedSiteConfig, saveCachedSiteConfig } from "./localCache.js?v=4.14";
 import { createAppStateStore } from "./settings.js?v=5.1";
-import { hydrateCardPhotos, renderError, renderNews, renderResults, renderUrnCard } from "./ui.js?v=4.14";
+import { hydrateCardPhotos, renderEmptySlotCard, renderError, renderNews, renderResults, renderUrnCard } from "./ui.js?v=4.14";
 import { parseLocation } from "./locationParser.js?v=4.14";
 import { createTowerMapController } from "./towerMap.js?v=5.2";
-import { createTower3DController } from "./tower3d.js?v=5.4";
+import { createTower3DController } from "./tower3d.js?v=5.5";
+import { createDoorCabinet3DController } from "./doorCabinet3d.js?v=5.5";
 import { createMonkAgentController } from "./monkAgent3d.js?v=5.3";
 import { createAdminController } from "./admin.js?v=5.1";
 import { createRecordEditorController } from "./recordEditor.js?v=4.14";
@@ -32,9 +33,10 @@ const elements = {
 };
 
 let lastSearchData = null;
-let towerViewMode = "3d";
+let towerViewMode = "3d"; // "3d" | "door3d" | "2d"
 let viewingDetailFrom3D = false;
 let tower3d = null;
+let door3d = null;
 let monkAgent = null;
 
 const appStore = createAppStateStore();
@@ -70,10 +72,11 @@ function applyAppUi(snap) {
   if (modeBarEl) {
     modeBarEl.hidden = !snap.allowMap2D;
   }
-  if (!snap.allowMap2D && !viewingDetailFrom3D && towerViewMode !== "3d" && tower3d) {
+  if (!snap.allowMap2D && !viewingDetailFrom3D && towerViewMode === "2d" && tower3d) {
     setTowerViewMode("3d");
   }
   elements.workspaceGrid.classList.toggle("mode-3d", Boolean(snap.showMap2D) && towerViewMode === "3d");
+  elements.workspaceGrid.classList.toggle("mode-door3d", Boolean(snap.showMap2D) && towerViewMode === "door3d");
 
   renderNews(elements.newsArea, snap.news);
 
@@ -143,6 +146,7 @@ const towerMap = createTowerMapController({
 
 const towerModeBarEl = document.getElementById("towerModeBar");
 const tower3dStageEl = document.getElementById("tower3dStage");
+const door3dStageEl = document.getElementById("door3dStage");
 const tower2dWrapEl = document.getElementById("tower2dWrap");
 const btnMode3D = document.getElementById("btnMode3D");
 const btnMode2D = document.getElementById("btnMode2D");
@@ -152,26 +156,71 @@ const slotModalEl = document.getElementById("slotModal");
 const slotModalTitleEl = document.getElementById("slotModalTitle");
 const slotModalBodyEl = document.getElementById("slotModalBody");
 
-function openRecordDetailModal(rec) {
+function openRecordDetailModal(rec, { isEmpty = false } = {}) {
   if (!rec || !slotModalEl || !slotModalBodyEl) return;
   const snap = appStore.getSnapshot();
-  const showPhoto = appStore.shouldDisplayPhoto("search");
   if (slotModalTitleEl) {
-    slotModalTitleEl.textContent = `Hồ sơ ${rec.stt || ""} (${rec.khuVuc || "Tháp Phổ Đồng"})`;
+    slotModalTitleEl.textContent = `Chi tiết ô ${rec.stt || ""} (${rec.khuVuc || "Tháp Phổ Đồng"})`;
   }
-  slotModalBodyEl.innerHTML = renderUrnCard(rec, {
-    showLocateBtn: false,
-    showPhoto,
-    photoDeliveryMode: snap.photoDeliveryMode,
-    hideEmptyPhotoFrame: snap.hideEmptyPhotoFrame,
-    showFeeVisit: snap.showFeeVisit,
-    isAdmin: snap.isAdminLoggedIn,
-    source: "search"
-  });
-  if (showPhoto) {
-    hydrateCardPhotos(slotModalBodyEl);
+  if (isEmpty) {
+    slotModalBodyEl.innerHTML = renderEmptySlotCard(rec, { isAdmin: snap.isAdminLoggedIn });
+  } else {
+    const showPhoto = appStore.shouldDisplayPhoto("search");
+    slotModalBodyEl.innerHTML = renderUrnCard(rec, {
+      showLocateBtn: false,
+      showPhoto,
+      photoDeliveryMode: snap.photoDeliveryMode,
+      hideEmptyPhotoFrame: snap.hideEmptyPhotoFrame,
+      showFeeVisit: snap.showFeeVisit,
+      isAdmin: snap.isAdminLoggedIn,
+      source: "search"
+    });
+    if (showPhoto) {
+      hydrateCardPhotos(slotModalBodyEl);
+    }
   }
   slotModalEl.hidden = false;
+}
+
+door3d = createDoorCabinet3DController({
+  stageEl: door3dStageEl,
+  mountEl: document.getElementById("door3dMount"),
+  titleEl: document.getElementById("door3dTitle"),
+  zoneSelectEl: document.getElementById("door3dZoneSelect"),
+  backBtnEl: document.getElementById("btnDoor3dBack"),
+  resetBtnEl: document.getElementById("btnDoor3dReset"),
+  hudEl: document.getElementById("door3dHud"),
+  appStore,
+  onBackToTower: () => {
+    setTowerViewMode("3d");
+  },
+  onOpenSlotCard: async ({ floor, sheetName, stt, detail }) => {
+    if (detail && detail.record) {
+      openRecordDetailModal(detail.record, { isEmpty: Boolean(detail.isEmpty) });
+      return;
+    }
+    if (!slotModalEl || !slotModalBodyEl) return;
+    if (slotModalTitleEl) slotModalTitleEl.textContent = `Chi tiết ô ${stt} (${sheetName})`;
+    slotModalBodyEl.innerHTML = `<div class="stage-loading" style="padding:28px 12px;">Đang tải thông tin hồ sơ...</div>`;
+    slotModalEl.hidden = false;
+    try {
+      const data = await fetchSlotDetail({ floor, sheetName, stt });
+      if (data && data.ok && data.record) {
+        openRecordDetailModal(data.record, { isEmpty: Boolean(data.isEmpty) });
+      } else {
+        slotModalBodyEl.innerHTML = `<div class="msg-error" style="margin-top:0;">${(data && data.msg) || "Không tải được chi tiết ô."}</div>`;
+      }
+    } catch {
+      slotModalBodyEl.innerHTML = `<div class="msg-error" style="margin-top:0;">Không kết nối được máy chủ tra cứu.</div>`;
+    }
+  }
+});
+
+function openDoorCabinet3D({ floor, zone = "I", stt = null }) {
+  if (!appStore.canEnterFloor(floor)) return;
+  if (monkAgent) monkAgent.closePanel();
+  setTowerViewMode("door3d");
+  door3d.openDoor({ floor, zone: zone || "I", focusStt: stt });
 }
 
 tower3d = createTower3DController({
@@ -179,12 +228,10 @@ tower3d = createTower3DController({
   hudEl: document.getElementById("tower3dHud"),
   appStore,
   onSelectDoor: ({ floor, zone, stt }) => {
-    setTowerViewMode("2d", { forceOpenDetail: true });
-    towerMap.openFloor(floor, { targetZone: zone, focusStt: stt });
+    openDoorCabinet3D({ floor, zone: zone || "I", stt });
   },
   onOpenFloorDetail: (floor) => {
-    setTowerViewMode("2d", { forceOpenDetail: true });
-    towerMap.openFloor(floor);
+    openDoorCabinet3D({ floor, zone: "I", stt: null });
   },
   onOpenSlotRecord: (loc) => {
     if (loc && loc.record) {
@@ -198,28 +245,41 @@ tower3d = createTower3DController({
 
 function setTowerViewMode(mode, { forceOpenDetail = false } = {}) {
   const snap = appStore.getSnapshot();
-  const can2D = Boolean(snap.allowMap2D) || forceOpenDetail;
-  towerViewMode = mode === "2d" && can2D ? "2d" : "3d";
-  viewingDetailFrom3D = towerViewMode === "2d" && Boolean(forceOpenDetail) && !snap.allowMap2D;
+  if (mode === "door3d") {
+    towerViewMode = "door3d";
+    viewingDetailFrom3D = false;
+  } else {
+    const can2D = Boolean(snap.allowMap2D) || forceOpenDetail;
+    towerViewMode = mode === "2d" && can2D ? "2d" : "3d";
+    viewingDetailFrom3D = towerViewMode === "2d" && Boolean(forceOpenDetail) && !snap.allowMap2D;
+  }
+
   const is3d = towerViewMode === "3d";
-  if (towerModeBarEl) towerModeBarEl.hidden = !snap.allowMap2D;
+  const isDoor3d = towerViewMode === "door3d";
+  const is2d = towerViewMode === "2d";
+
+  if (towerModeBarEl) towerModeBarEl.hidden = !snap.allowMap2D || isDoor3d;
   if (tower3dStageEl) tower3dStageEl.hidden = !is3d;
-  if (tower2dWrapEl) tower2dWrapEl.hidden = is3d;
+  if (door3dStageEl) door3dStageEl.hidden = !isDoor3d;
+  if (tower2dWrapEl) tower2dWrapEl.hidden = !is2d;
+
   if (btnMode3D) {
-    btnMode3D.classList.toggle("active", is3d);
-    btnMode3D.setAttribute("aria-selected", String(is3d));
+    btnMode3D.classList.toggle("active", is3d || isDoor3d);
+    btnMode3D.setAttribute("aria-selected", String(is3d || isDoor3d));
   }
   if (btnMode2D) {
-    btnMode2D.classList.toggle("active", !is3d);
-    btnMode2D.setAttribute("aria-selected", String(!is3d));
+    btnMode2D.classList.toggle("active", is2d);
+    btnMode2D.setAttribute("aria-selected", String(is2d));
   }
   if (towerModeTipEl) {
     towerModeTipEl.textContent = is3d
-      ? "Kéo xoay 360° • Chạm Tầng/Cửa để định vị"
+      ? "Kéo xoay 360° • Chạm Tầng/Cửa để vào Cửa 3D"
       : "Nhấn Tầng → Cửa → Ô để xem thẻ chi tiết";
   }
   elements.workspaceGrid.classList.toggle("mode-3d", Boolean(snap.showMap2D) && is3d);
+  elements.workspaceGrid.classList.toggle("mode-door3d", Boolean(snap.showMap2D) && isDoor3d);
   if (tower3d) tower3d.setActive(is3d);
+  if (door3d) door3d.setActive(isDoor3d);
 }
 
 if (btnMode3D) btnMode3D.addEventListener("click", () => setTowerViewMode("3d"));
@@ -493,6 +553,7 @@ elements.form.addEventListener("submit", async (e) => {
     });
     towerMap.setSearchHighlights(data.records || []);
     tower3d.setSearchHighlights(data.records || []);
+    if (door3d) door3d.setSearchHighlights(data.records || []);
     if (towerViewMode === "3d" && data.records && data.records.length === 1) {
       const rec = data.records[0];
       const loc = parseLocation(rec.khuVuc, rec.stt);
@@ -596,13 +657,18 @@ monkAgent = createMonkAgentController({
     lastSearchData = null;
     towerMap.setSearchHighlights(data.records || []);
     tower3d.setSearchHighlights(data.records || []);
+    if (door3d) door3d.setSearchHighlights(data.records || []);
   },
   onGuideToLocation: (loc) => {
     activateTab("tracuu");
     const snap = appStore.getSnapshot();
     if (snap.showMap2D) {
-      setTowerViewMode("3d");
-      tower3d.focusLocation(loc, { showHud: true });
+      if (towerViewMode === "door3d" && loc && loc.floor && loc.zone) {
+        openDoorCabinet3D({ floor: loc.floor, zone: loc.zone, stt: loc.stt });
+      } else {
+        setTowerViewMode("3d");
+        tower3d.focusLocation(loc, { showHud: true });
+      }
       elements.towerPanel.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   },

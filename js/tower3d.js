@@ -369,16 +369,16 @@ export function createTower3DController({
         : "";
 
     const openDetailLabel = zone
-      ? `📂 Mở tủ Cửa ${escapeHtml(zone)}`
-      : `📂 Mở sơ đồ Tầng ${escapeHtml(floor)}`;
+      ? `🚪 Vào Cửa 3D (Cửa ${escapeHtml(zone)})`
+      : `🚪 Vào Cửa 3D Tầng ${escapeHtml(floor)}`;
 
     const actionBtns = isLocked
       ? `<button type="button" class="t3d-hud-btn secondary" data-t3d-reset="true">🔄 Toàn cảnh</button>`
       : `
-        ${record ? `<button type="button" class="t3d-hud-btn primary" data-t3d-open-card="true">📋 Chi tiết</button>` : ""}
-        <button type="button" class="t3d-hud-btn ${record ? "secondary" : "primary"}" data-t3d-open-door="true">${openDetailLabel}</button>
-        ${!showZoneStrip ? `<button type="button" class="t3d-hud-btn ghost" data-t3d-toggle-zones="true">🚪 Đổi Cửa</button>` : ""}
-        <button type="button" class="t3d-hud-btn ghost" data-t3d-reset="true">🔄 Toàn cảnh</button>
+        <button type="button" class="t3d-hud-btn primary" data-t3d-open-door="true">${openDetailLabel}</button>
+        ${record ? `<button type="button" class="t3d-hud-btn secondary" data-t3d-open-card="true">📋 Xem thẻ</button>` : ""}
+        ${!showZoneStrip ? `<button type="button" class="t3d-hud-btn ghost" data-t3d-toggle-zones="true">🔄 Đổi Cửa</button>` : ""}
+        <button type="button" class="t3d-hud-btn ghost" data-t3d-reset="true">🏯 Toàn cảnh</button>
       `;
 
     hudEl.hidden = false;

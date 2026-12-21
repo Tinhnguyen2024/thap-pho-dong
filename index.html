@@ -19,7 +19,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
   <link rel="stylesheet" href="css/style.css?v=4.15">
   <link rel="stylesheet" href="css/tower.css?v=4.14">
-  <link rel="stylesheet" href="css/monk3d.css?v=5.3">
+  <link rel="stylesheet" href="css/monk3d.css?v=5.5">
 </head>
 <body>
   <header class="site-header">
@@ -92,6 +92,30 @@
               </div>
               <div class="t3d-mount" id="tower3dMount"></div>
               <div class="t3d-hud" id="tower3dHud" hidden></div>
+            </div>
+
+            <!-- MÔ HÌNH CỬA 3D: ĐỨNG TRƯỚC CỬA CÙNG CHÚ TIỂU 3D CAO 1M7 -->
+            <div class="door-3d-stage" id="door3dStage" hidden>
+              <div class="d3d-toolbar">
+                <div class="d3d-toolbar-left">
+                  <button type="button" class="d3d-back-btn" id="btnDoor3dBack">⬅ Tháp 3D</button>
+                  <span class="d3d-title" id="door3dTitle">Tầng 1 • Cửa I</span>
+                </div>
+                <div class="d3d-toolbar-right">
+                  <select class="tool-select" id="door3dZoneSelect" aria-label="Đổi nhanh Cửa"></select>
+                  <button type="button" class="tool-btn" id="btnDoor3dReset" title="Xem toàn bộ tủ">🔄 Toàn tủ</button>
+                </div>
+              </div>
+              <div class="d3d-legend">
+                <span class="lg-item"><span class="lg c-green"></span>Trống</span>
+                <span class="lg-item"><span class="lg c-red"></span>Đã ĐK</span>
+                <span class="lg-item"><span class="lg c-blue"></span>Sinh phần</span>
+                <span class="lg-item"><span class="lg c-yellow"></span>Thủy táng</span>
+                <span class="lg-item"><span class="lg lg-hi"></span>Ô đang chọn</span>
+                <span class="d3d-legend-tip">Kéo di chuyển • Cuộn phóng to • Chạm ô xem tên</span>
+              </div>
+              <div class="d3d-mount" id="door3dMount"></div>
+              <div class="d3d-hud" id="door3dHud" hidden></div>
             </div>
 
             <div id="tower2dWrap" hidden>
@@ -871,6 +895,6 @@
   <!-- THÔNG BÁO TRẠNG THÁI NGẮN -->
   <div class="pwa-status-toast" id="pwaStatusToast" role="status" aria-live="polite" hidden></div>
 
-  <script type="module" src="js/main.js?v=5.4"></script></script>
+  <script type="module" src="js/main.js?v=5.5"></script></script>
 </body>
 </html>
