@@ -159,6 +159,15 @@
                 <span class="d3d-legend-tip">Kéo di chuyển • Cuộn phóng to • Chạm ô xem tên</span>
               </div>
               <div class="d3d-mount" id="door3dMount"></div>
+              <!-- BỘ ĐIỀU KHIỂN CHÚ TIỂU 1M7 ĐI TRƯỚC CỬA (TIẾN GẦN = PHÓNG TO, LÙI RA = THU NHỎ) -->
+              <div class="f3d-controls" id="door3dControls" aria-label="Điều khiển Chú Tiểu 1m7 trước cửa">
+                <div class="f3d-dpad">
+                  <button type="button" class="f3d-pad-btn up" data-d3d-move="up" aria-label="Tiến gần tủ (phóng to)" title="Tiến gần tủ (phóng to)">▲</button>
+                  <button type="button" class="f3d-pad-btn left" data-d3d-move="left" aria-label="Đi sang trái" title="Đi sang trái">◀</button>
+                  <button type="button" class="f3d-pad-btn down" data-d3d-move="down" aria-label="Lùi ra xa (thu nhỏ)" title="Lùi ra xa (thu nhỏ)">▼</button>
+                  <button type="button" class="f3d-pad-btn right" data-d3d-move="right" aria-label="Đi sang phải" title="Đi sang phải">▶</button>
+                </div>
+              </div>
               <div class="d3d-hud" id="door3dHud" hidden></div>
             </div>
 
@@ -939,6 +948,6 @@
   <!-- THÔNG BÁO TRẠNG THÁI NGẮN -->
   <div class="pwa-status-toast" id="pwaStatusToast" role="status" aria-live="polite" hidden></div>
 
-  <script type="module" src="js/main.js?v=6.1"></script></script>
+  <script type="module" src="js/main.js?v=6.2"></script></script>
 </body>
 </html>

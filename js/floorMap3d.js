@@ -479,9 +479,14 @@ export function createFloorMap3DController({
     yaw: 0,
     pitch: 0.88,
     dist: 15.8,
+    targetX: 0,
+    targetZ: 0,
     goalYaw: 0,
     goalPitch: 0.88,
     goalDist: 15.8,
+    goalTargetX: 0,
+    goalTargetZ: 0,
+    followMonk: false,
     dragging: false,
     moved: false,
     downX: 0,
@@ -542,6 +547,7 @@ export function createFloorMap3DController({
     walk.queue = pts.map((p) => ({ x: p.x, z: p.z, faceYaw: p.faceYaw }));
     walk.onArrive = onArrive;
     walk.climbingDir = 0;
+    orbit.followMonk = true;
   }
 
   function walkMonkToDoor(zone, { autoEnter = true } = {}) {
@@ -1074,9 +1080,10 @@ export function createFloorMap3DController({
           return;
         }
         if (hit.type === "walk" && hit.point) {
-          // Nhấn vào điểm trên Lối đi -> Chú Tiểu bước tới đó
+          // Nhấn vào điểm trên Lối đi -> Chú Tiểu bước tới đó & camera tự phóng gần theo
           walk.queue = [{ x: hit.point.x, z: hit.point.z }];
           walk.onArrive = null;
+          orbit.followMonk = true;
         }
       }
     });
@@ -1138,16 +1145,16 @@ export function createFloorMap3DController({
     const k = e.key.toLowerCase();
     if (k === "arrowup" || k === "w") {
       walk.keys.up = isDown;
-      if (isDown) { walk.queue = []; e.preventDefault(); }
+      if (isDown) { walk.queue = []; orbit.followMonk = true; e.preventDefault(); }
     } else if (k === "arrowdown" || k === "s") {
       walk.keys.down = isDown;
-      if (isDown) { walk.queue = []; e.preventDefault(); }
+      if (isDown) { walk.queue = []; orbit.followMonk = true; e.preventDefault(); }
     } else if (k === "arrowleft" || k === "a") {
       walk.keys.left = isDown;
-      if (isDown) { walk.queue = []; e.preventDefault(); }
+      if (isDown) { walk.queue = []; orbit.followMonk = true; e.preventDefault(); }
     } else if (k === "arrowright" || k === "d") {
       walk.keys.right = isDown;
-      if (isDown) { walk.queue = []; e.preventDefault(); }
+      if (isDown) { walk.queue = []; orbit.followMonk = true; e.preventDefault(); }
     } else if (isDown && (k === "enter" || k === " ") && state.nearZone && onSelectDoor) {
       e.preventDefault();
       onSelectDoor({ floor: state.floor, zone: state.nearZone });
@@ -1165,6 +1172,7 @@ export function createFloorMap3DController({
         e.preventDefault();
         walk.queue = [];
         walk.onArrive = null;
+        orbit.followMonk = true;
         walk.keys[keyName] = true;
       };
       const stop = () => {
@@ -1196,9 +1204,12 @@ export function createFloorMap3DController({
   }
 
   function resetView() {
+    orbit.followMonk = false;
     orbit.goalYaw = 0;
     orbit.goalPitch = 0.88;
     orbit.goalDist = 15.8;
+    orbit.goalTargetX = 0;
+    orbit.goalTargetZ = 0;
   }
 
   function resize() {
@@ -1224,17 +1235,31 @@ export function createFloorMap3DController({
     prevMs = nowMs;
     const t = nowMs * 0.001;
 
+    // Khi Chú Tiểu đang di chuyển/đi thăm các Cửa -> camera tự phóng gần và đi theo Chú Tiểu 1m7!
+    if (orbit.followMonk && monkActor) {
+      orbit.goalTargetX = walk.x * 0.78;
+      orbit.goalTargetZ = walk.z * 0.78;
+      // Gần cửa thì phóng cận rõ (dist ~9.2), ở giữa hành lang thì thoáng hơn (~10.8)
+      const desiredDist = state.nearZone ? 9.2 : 10.6;
+      if (!orbit.dragging) {
+        orbit.goalDist += (desiredDist - orbit.goalDist) * 0.05;
+        orbit.goalPitch += (0.68 - orbit.goalPitch) * 0.05;
+      }
+    }
+
     orbit.yaw += (orbit.goalYaw - orbit.yaw) * 0.12;
     orbit.pitch += (orbit.goalPitch - orbit.pitch) * 0.12;
     orbit.dist += (orbit.goalDist - orbit.dist) * 0.12;
+    orbit.targetX += (orbit.goalTargetX - orbit.targetX) * 0.1;
+    orbit.targetZ += (orbit.goalTargetZ - orbit.targetZ) * 0.1;
 
     const cosP = Math.cos(orbit.pitch);
     camera.position.set(
-      Math.sin(orbit.yaw) * cosP * orbit.dist,
+      orbit.targetX + Math.sin(orbit.yaw) * cosP * orbit.dist,
       Math.sin(orbit.pitch) * orbit.dist,
-      Math.cos(orbit.yaw) * cosP * orbit.dist
+      orbit.targetZ + Math.cos(orbit.yaw) * cosP * orbit.dist
     );
-    camera.lookAt(0, 0.55, 0);
+    camera.lookAt(orbit.targetX, 0.75, orbit.targetZ);
 
     // Cập nhật chuyển động bước đi của Chú Tiểu 1m7 trên Lối đi
     if (monkActor && monkActor.outer) {

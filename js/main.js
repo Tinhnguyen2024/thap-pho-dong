@@ -5,8 +5,8 @@ import { hydrateCardPhotos, renderEmptySlotCard, renderError, renderNews, render
 import { parseLocation } from "./locationParser.js?v=4.14";
 import { createTowerMapController } from "./towerMap.js?v=5.2";
 import { createTower3DController } from "./tower3d.js?v=6.1";
-import { createFloorMap3DController } from "./floorMap3d.js?v=6.1";
-import { createDoorCabinet3DController } from "./doorCabinet3d.js?v=6.1";
+import { createFloorMap3DController } from "./floorMap3d.js?v=6.2";
+import { createDoorCabinet3DController } from "./doorCabinet3d.js?v=6.2";
 import { createMonkAgentController } from "./monkAgent3d.js?v=6.0";
 import { createAdminController } from "./admin.js?v=5.1";
 import { createRecordEditorController } from "./recordEditor.js?v=4.14";
@@ -232,6 +232,7 @@ door3d = createDoorCabinet3DController({
   backBtnEl: document.getElementById("btnDoor3dBack"),
   backFloorBtnEl: document.getElementById("btnDoor3dBackFloor"),
   resetBtnEl: document.getElementById("btnDoor3dReset"),
+  controlsEl: document.getElementById("door3dControls"),
   hudEl: document.getElementById("door3dHud"),
   appStore,
   onBackToTower: () => {

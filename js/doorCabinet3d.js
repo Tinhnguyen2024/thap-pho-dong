@@ -243,8 +243,8 @@ function makeCompactNameTagTexture(THREE, { stt, hoTen, phapDanh }) {
 
   const title = (hoTen || phapDanh || stt).toUpperCase();
   ctx.fillStyle = "#7c1414";
-  const fontSz = title.length > 24 ? 44 : title.length > 18 ? 50 : 58;
-  ctx.font = `bold ${fontSz}px Georgia, 'Times New Roman', serif`;
+  const fontSz = title.length > 24 ? 44 : title.length > 18 ? 50 : 56;
+  ctx.font = `800 ${fontSz}px 'Segoe UI', Roboto, Arial, sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(title.slice(0, 30), 480, 96);
@@ -317,12 +317,15 @@ function buildStandingMonk3D(THREE, targetTopY) {
   const beadMat = new THREE.MeshStandardMaterial({ color: 0x5c2c12, roughness: 0.35, metalness: 0.2 });
 
   // Dựng theo chiều cao chuẩn 1.70 đơn vị (y = 0.00 -> đỉnh đầu y = 1.70)
-  [-0.08, 0.08].forEach((fx) => {
-    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.055, 0.20), sandalMat);
-    foot.position.set(fx, 0.028, 0.03);
-    foot.castShadow = true;
-    rig.add(foot);
-  });
+  const leftFoot = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.055, 0.20), sandalMat);
+  leftFoot.position.set(-0.08, 0.028, 0.03);
+  leftFoot.castShadow = true;
+  rig.add(leftFoot);
+
+  const rightFoot = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.055, 0.20), sandalMat);
+  rightFoot.position.set(0.08, 0.028, 0.03);
+  rightFoot.castShadow = true;
+  rig.add(rightFoot);
 
   // Thân áo tràng nâu mềm mại
   const lowerRobe = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.265, 0.82, 22), robeMat);
@@ -366,14 +369,18 @@ function buildStandingMonk3D(THREE, targetTopY) {
     rig.add(bead);
   }
 
-  // Hai tay chắp niệm Phật trang nghiêm trước ngực
-  [-1, 1].forEach((side) => {
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.33, 6, 12), robeMat);
-    arm.position.set(side * 0.18, 1.07, 0.10);
-    arm.rotation.z = side * 0.36;
-    arm.rotation.x = 0.45;
-    rig.add(arm);
-  });
+  // Hai tay chắp niệm Phật trang nghiêm trước ngực (vung nhẹ khi bước đi)
+  const leftArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.33, 6, 12), robeMat);
+  leftArm.position.set(-0.18, 1.07, 0.10);
+  leftArm.rotation.z = -0.36;
+  leftArm.rotation.x = 0.45;
+  rig.add(leftArm);
+
+  const rightArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.33, 6, 12), robeMat);
+  rightArm.position.set(0.18, 1.07, 0.10);
+  rightArm.rotation.z = 0.36;
+  rightArm.rotation.x = 0.45;
+  rig.add(rightArm);
 
   const handsGroup = new THREE.Group();
   handsGroup.position.set(0, 1.04, 0.24);
@@ -442,7 +449,7 @@ function buildStandingMonk3D(THREE, targetTopY) {
   bubbleSprite.renderOrder = 22;
   outer.add(bubbleSprite);
 
-  return { outer, rig, headGroup, bubbleSprite };
+  return { outer, rig, headGroup, leftFoot, rightFoot, leftArm, rightArm, bubbleSprite };
 }
 
 export function createDoorCabinet3DController({
@@ -457,6 +464,7 @@ export function createDoorCabinet3DController({
   backBtnEl,
   backFloorBtnEl,
   resetBtnEl,
+  controlsEl,
   hudEl,
   appStore,
   onBackToTower,
@@ -496,12 +504,12 @@ export function createDoorCabinet3DController({
   };
 
   const view = {
-    x: -0.22,
+    x: -0.36,
     y: 1.25,
-    z: 3.4,
-    goalX: -0.22,
+    z: 3.6,
+    goalX: -0.36,
     goalY: 1.25,
-    goalZ: 3.4,
+    goalZ: 3.6,
     dragging: false,
     moved: false,
     downX: 0,
@@ -510,6 +518,19 @@ export function createDoorCabinet3DController({
     lastY: 0,
     pinchDist: 0,
     lookTargetY: 1.4
+  };
+
+  // Trạng thái bước đi của Chú Tiểu 1m7 trước tủ Cửa 3D (đi lại gần = tự phóng to, lùi ra = thu nhỏ!)
+  const monkWalk = {
+    x: -2.0,
+    z: 0.08,
+    homeX: -2.0,
+    homeZ: 0.08,
+    yaw: 0.25,
+    targetYaw: 0.25,
+    camZoom: 0, // 0 = toàn cảnh tủ, 1 = phóng sát rõ từng ô
+    followActive: false,
+    keys: { up: false, down: false, left: false, right: false }
   };
 
   function clearGroup(grp) {
@@ -580,6 +601,14 @@ export function createDoorCabinet3DController({
   }
 
   function resetCameraToFullCabinet() {
+    monkWalk.followActive = false;
+    monkWalk.camZoom = 0;
+    monkWalk.x = monkWalk.homeX;
+    monkWalk.z = monkWalk.homeZ;
+    monkWalk.targetYaw = 0.25;
+    if (monkObj && monkObj.outer) {
+      monkObj.outer.position.set(monkWalk.x, 0, monkWalk.z);
+    }
     // Căn chỉnh gọn đủ cả Chú Tiểu 1m7 + bong bóng thoại bên trái lẫn toàn bộ tủ không cắt mép
     view.goalX = state.isSpecialFloor ? 0 : -0.36;
     view.goalY = clamp(state.cabHeight * 0.54, 0.95, 2.2);
@@ -830,8 +859,16 @@ export function createDoorCabinet3DController({
 
       monkObj = buildStandingMonk3D(THREE, targetTopY);
       // Đứng cách trụ trái đủ thoáng để bong bóng thoại không chạm chữ kệ S/R/Q và không bị cắt mép
-      monkObj.outer.position.set(-cabW / 2 - 0.72, 0, 0.08);
-      monkObj.outer.rotation.y = 0.25;
+      monkWalk.homeX = -cabW / 2 - 0.72;
+      monkWalk.homeZ = 0.08;
+      monkWalk.x = monkWalk.homeX;
+      monkWalk.z = monkWalk.homeZ;
+      monkWalk.yaw = 0.25;
+      monkWalk.targetYaw = 0.25;
+      monkWalk.camZoom = 0;
+      monkWalk.followActive = false;
+      monkObj.outer.position.set(monkWalk.x, 0, monkWalk.z);
+      monkObj.outer.rotation.y = monkWalk.yaw;
       monkObj.outer.traverse((obj) => {
         if (obj.isMesh || obj.isSprite) {
           obj.userData = { isMonk: true };
@@ -1000,24 +1037,139 @@ export function createDoorCabinet3DController({
     camera.updateProjectionMatrix();
   }
 
+  // Điều khiển Chú Tiểu 1m7 đi dọc trước tủ (▲ tiến gần tủ = phóng to rõ ô, ▼ lùi ra = thu nhỏ toàn cảnh)
+  function handleKey(e, isDown) {
+    if (!active || !state.hasStandingMonk) return;
+    const tag = (e.target && e.target.tagName || "").toUpperCase();
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    const k = e.key.toLowerCase();
+    if (k === "arrowup" || k === "w") {
+      monkWalk.keys.up = isDown;
+      if (isDown) { monkWalk.followActive = true; e.preventDefault(); }
+    } else if (k === "arrowdown" || k === "s") {
+      monkWalk.keys.down = isDown;
+      if (isDown) { monkWalk.followActive = true; e.preventDefault(); }
+    } else if (k === "arrowleft" || k === "a") {
+      monkWalk.keys.left = isDown;
+      if (isDown) { monkWalk.followActive = true; e.preventDefault(); }
+    } else if (k === "arrowright" || k === "d") {
+      monkWalk.keys.right = isDown;
+      if (isDown) { monkWalk.followActive = true; e.preventDefault(); }
+    }
+  }
+  window.addEventListener("keydown", (e) => handleKey(e, true));
+  window.addEventListener("keyup", (e) => handleKey(e, false));
+
+  if (controlsEl) {
+    const bindHold = (dirAttr, keyName) => {
+      const btn = controlsEl.querySelector(`[data-d3d-move="${dirAttr}"]`);
+      if (!btn) return;
+      const start = (e) => {
+        e.preventDefault();
+        monkWalk.followActive = true;
+        monkWalk.keys[keyName] = true;
+      };
+      const stop = () => {
+        monkWalk.keys[keyName] = false;
+      };
+      btn.addEventListener("pointerdown", start);
+      btn.addEventListener("pointerup", stop);
+      btn.addEventListener("pointerleave", stop);
+      btn.addEventListener("pointercancel", stop);
+    };
+    bindHold("up", "up");
+    bindHold("down", "down");
+    bindHold("left", "left");
+    bindHold("right", "right");
+  }
+
+  let prevMs = 0;
+
   function animate(nowMs) {
     if (disposed) return;
     rafId = requestAnimationFrame(animate);
-    if (!active || document.hidden || !renderer || !scene || !camera) return;
+    if (!active || document.hidden || !renderer || !scene || !camera) {
+      prevMs = nowMs;
+      return;
+    }
 
+    const dt = Math.min(0.05, prevMs ? (nowMs - prevMs) * 0.001 : 0.016);
+    prevMs = nowMs;
     const t = nowMs * 0.001;
+
+    // Cập nhật bước đi của Chú Tiểu 1m7 & camera tự phóng to / thu nhỏ tương ứng
+    if (monkObj && monkObj.outer) {
+      const moveX = (monkWalk.keys.right ? 1 : 0) - (monkWalk.keys.left ? 1 : 0);
+      const moveZ = (monkWalk.keys.down ? 1 : 0) - (monkWalk.keys.up ? 1 : 0); // ▲ tiến sát tủ (-Z), ▼ lùi ra (+Z)
+      const isMoving = moveX !== 0 || moveZ !== 0;
+
+      if (isMoving) {
+        const speed = 1.65;
+        const len = Math.hypot(moveX, moveZ) || 1;
+        const vx = (moveX / len) * speed * dt;
+        const vz = (moveZ / len) * speed * dt;
+
+        const minX = -state.cabWidth / 2 - 0.85;
+        const maxX = state.cabWidth / 2 + 0.75;
+        monkWalk.x = clamp(monkWalk.x + vx, minX, maxX);
+        monkWalk.z = clamp(monkWalk.z + vz, 0.08, 1.85);
+        // Tiến gần (moveZ < 0) tăng độ phóng to mượt 0->1; lùi xa (moveZ > 0) giảm về 0
+        if (moveZ !== 0) {
+          monkWalk.camZoom = clamp(monkWalk.camZoom - moveZ * 0.85 * dt, 0, 1);
+        }
+        monkWalk.targetYaw = Math.atan2(vx, vz);
+
+        // Camera tự đi theo Chú Tiểu & phóng to khi tiến gần tủ, thu nhỏ khi lùi xa!
+        if (monkWalk.followActive) {
+          const fullDist = clamp(Math.max((state.cabWidth + 2.15) * 0.9, (state.cabHeight + 0.72) * 1.44), 3.0, 8.2);
+          const zoomDist = fullDist - monkWalk.camZoom * (fullDist - 1.85);
+          const focusX = clamp(monkWalk.x + 0.42, -state.cabWidth * 0.48, state.cabWidth * 0.48);
+          view.goalX = focusX;
+          view.goalZ = clamp(zoomDist, 1.8, fullDist);
+          view.goalY = clamp(state.cabHeight * 0.52, 0.95, 2.0);
+        }
+
+        const stride = Math.sin(t * 14);
+        monkObj.rig.position.y = Math.abs(stride) * 0.032;
+        if (monkObj.leftFoot && monkObj.rightFoot) {
+          monkObj.leftFoot.position.z = 0.03 + stride * 0.07;
+          monkObj.rightFoot.position.z = 0.03 - stride * 0.07;
+        }
+        if (monkObj.leftArm && monkObj.rightArm) {
+          monkObj.leftArm.rotation.x = 0.45 - stride * 0.3;
+          monkObj.rightArm.rotation.x = 0.45 + stride * 0.3;
+        }
+      } else {
+        monkObj.rig.position.y *= 0.85;
+        if (monkObj.leftFoot && monkObj.rightFoot) {
+          monkObj.leftFoot.position.z = 0.03;
+          monkObj.rightFoot.position.z = 0.03;
+        }
+        if (monkObj.leftArm && monkObj.rightArm) {
+          monkObj.leftArm.rotation.x = 0.45;
+          monkObj.rightArm.rotation.x = 0.45;
+        }
+        if (monkObj.headGroup) {
+          monkObj.headGroup.rotation.y = Math.sin(t * 0.9) * 0.10;
+          monkObj.headGroup.rotation.x = Math.sin(t * 1.4) * 0.03;
+        }
+        // Khi dừng bước, xoay nhẹ mặt hướng về tủ và người xem
+        monkWalk.targetYaw = monkWalk.x > 0 ? -0.32 : 0.28;
+      }
+
+      let diffY = (monkWalk.targetYaw - monkWalk.yaw + Math.PI) % (Math.PI * 2);
+      if (diffY < 0) diffY += Math.PI * 2;
+      monkWalk.yaw += (diffY - Math.PI) * 0.16;
+
+      monkObj.outer.position.set(monkWalk.x, 0, monkWalk.z);
+      monkObj.outer.rotation.y = monkWalk.yaw;
+    }
 
     view.x += (view.goalX - view.x) * 0.12;
     view.y += (view.goalY - view.y) * 0.12;
     view.z += (view.goalZ - view.z) * 0.12;
     camera.position.set(view.x, view.y, view.z);
     camera.lookAt(view.x, view.y * 0.96, 0);
-
-    // Chú Tiểu đứng bên cạnh gật nhẹ an nhiên
-    if (monkObj && monkObj.headGroup) {
-      monkObj.headGroup.rotation.y = Math.sin(t * 0.9) * 0.10;
-      monkObj.headGroup.rotation.x = Math.sin(t * 1.4) * 0.03;
-    }
 
     if (highlightFrame && highlightFrame.visible) {
       const pulse = 1 + Math.sin(t * 5) * 0.07;
@@ -1211,6 +1363,9 @@ export function createDoorCabinet3DController({
     hasStandingMonk: () => Boolean(state.hasStandingMonk),
     setActive(isActive) {
       active = Boolean(isActive);
+      if (!active) {
+        monkWalk.keys.up = monkWalk.keys.down = monkWalk.keys.left = monkWalk.keys.right = false;
+      }
       if (active && ready) resize();
     },
     setSearchHighlights(records = []) {
