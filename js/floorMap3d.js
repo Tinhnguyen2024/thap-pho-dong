@@ -487,6 +487,8 @@ export function createFloorMap3DController({
     goalTargetX: 0,
     goalTargetZ: 0,
     followMonk: false,
+    userZoomed: false,
+    userTilted: false,
     dragging: false,
     moved: false,
     downX: 0,
@@ -1052,7 +1054,8 @@ export function createFloorMap3DController({
       orbit.lastY = e.clientY;
 
       orbit.goalYaw -= dx * 0.008;
-      orbit.goalPitch = clamp(orbit.goalPitch + dy * 0.007, 0.30, 1.48);
+      orbit.goalPitch = clamp(orbit.goalPitch + dy * 0.007, 0.25, 1.48);
+      orbit.userTilted = true;
     });
 
     canvas.addEventListener("pointerup", (e) => {
@@ -1096,7 +1099,8 @@ export function createFloorMap3DController({
       "wheel",
       (e) => {
         e.preventDefault();
-        orbit.goalDist = clamp(orbit.goalDist + e.deltaY * 0.01, 8.5, 25);
+        orbit.userZoomed = true;
+        orbit.goalDist = clamp(orbit.goalDist + e.deltaY * 0.012, 4.5, 28);
       },
       { passive: false }
     );
@@ -1125,7 +1129,8 @@ export function createFloorMap3DController({
           );
           const delta = orbit.pinchDist - dist;
           orbit.pinchDist = dist;
-          orbit.goalDist = clamp(orbit.goalDist + delta * 0.035, 8.5, 25);
+          orbit.userZoomed = true;
+          orbit.goalDist = clamp(orbit.goalDist + delta * 0.035, 4.5, 28);
         }
       },
       { passive: true }
@@ -1205,6 +1210,8 @@ export function createFloorMap3DController({
 
   function resetView() {
     orbit.followMonk = false;
+    orbit.userZoomed = false;
+    orbit.userTilted = false;
     orbit.goalYaw = 0;
     orbit.goalPitch = 0.88;
     orbit.goalDist = 15.8;
@@ -1235,15 +1242,18 @@ export function createFloorMap3DController({
     prevMs = nowMs;
     const t = nowMs * 0.001;
 
-    // Khi Chú Tiểu đang di chuyển/đi thăm các Cửa -> camera tự phóng gần và đi theo Chú Tiểu 1m7!
+    // Camera chỉ bám theo tọa độ Chú Tiểu; tuyệt đối KHÔNG kéo ngược zoom/góc nghiêng khi người dùng tự lăn chuột hoặc kéo xoay!
     if (orbit.followMonk && monkActor) {
       orbit.goalTargetX = walk.x * 0.78;
       orbit.goalTargetZ = walk.z * 0.78;
-      // Gần cửa thì phóng cận rõ (dist ~9.2), ở giữa hành lang thì thoáng hơn (~10.8)
-      const desiredDist = state.nearZone ? 9.2 : 10.6;
       if (!orbit.dragging) {
-        orbit.goalDist += (desiredDist - orbit.goalDist) * 0.05;
-        orbit.goalPitch += (0.68 - orbit.goalPitch) * 0.05;
+        if (!orbit.userZoomed) {
+          const desiredDist = state.nearZone ? 9.2 : 10.6;
+          orbit.goalDist += (desiredDist - orbit.goalDist) * 0.05;
+        }
+        if (!orbit.userTilted) {
+          orbit.goalPitch += (0.68 - orbit.goalPitch) * 0.05;
+        }
       }
     }
 

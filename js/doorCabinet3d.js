@@ -496,6 +496,7 @@ export function createDoorCabinet3DController({
     slotsByKey: new Map(),
     clickableSlots: [],
     clickableMonkMeshes: [],
+    floorMesh: null,
     hasStandingMonk: false,
     highlightKeys: new Set(),
     cabWidth: 2.8,
@@ -528,6 +529,7 @@ export function createDoorCabinet3DController({
     homeZ: 0.08,
     yaw: 0.25,
     targetYaw: 0.25,
+    targetPos: null,
     camZoom: 0, // 0 = toàn cảnh tủ, 1 = phóng sát rõ từng ô
     followActive: false,
     keys: { up: false, down: false, left: false, right: false }
@@ -602,6 +604,7 @@ export function createDoorCabinet3DController({
 
   function resetCameraToFullCabinet() {
     monkWalk.followActive = false;
+    monkWalk.targetPos = null;
     monkWalk.camZoom = 0;
     monkWalk.x = monkWalk.homeX;
     monkWalk.z = monkWalk.homeZ;
@@ -685,6 +688,7 @@ export function createDoorCabinet3DController({
     floorMesh.position.set(0, 0, 2.5);
     floorMesh.receiveShadow = true;
     cabinetGroup.add(floorMesh);
+    state.floorMesh = floorMesh;
 
     const gridHelper = new THREE.GridHelper(Math.max(14, cabW + 8), 28, 0xd4c3aa, 0xe0d2bd);
     gridHelper.position.set(0, 0.002, 2.0);
@@ -865,6 +869,7 @@ export function createDoorCabinet3DController({
       monkWalk.z = monkWalk.homeZ;
       monkWalk.yaw = 0.25;
       monkWalk.targetYaw = 0.25;
+      monkWalk.targetPos = null;
       monkWalk.camZoom = 0;
       monkWalk.followActive = false;
       monkObj.outer.position.set(monkWalk.x, 0, monkWalk.z);
@@ -918,10 +923,18 @@ export function createDoorCabinet3DController({
       if (monkHits.length) return { type: "monk" };
     }
     const hits = raycaster.intersectObjects(state.clickableSlots, false);
-    if (!hits.length) return null;
-    const key = hits[0].object.userData && hits[0].object.userData.slotKey;
-    const item = key ? state.slotsByKey.get(key) : null;
-    return item ? { type: "slot", item } : null;
+    if (hits.length) {
+      const key = hits[0].object.userData && hits[0].object.userData.slotKey;
+      const item = key ? state.slotsByKey.get(key) : null;
+      if (item) return { type: "slot", item };
+    }
+    if (state.hasStandingMonk && state.floorMesh) {
+      const fHits = raycaster.intersectObject(state.floorMesh, false);
+      if (fHits.length && fHits[0].point.z >= 0.05 && fHits[0].point.z <= 3.5) {
+        return { type: "walk", point: fHits[0].point };
+      }
+    }
+    return null;
   }
 
   function bindPointerControls(canvas) {
@@ -976,6 +989,16 @@ export function createDoorCabinet3DController({
             stt: hit.item.stt,
             detail: hit.item.detail
           });
+          return;
+        }
+        if (hit.type === "walk" && hit.point) {
+          const minX = -state.cabWidth / 2 - 0.95;
+          const maxX = state.cabWidth / 2 + 0.85;
+          monkWalk.targetPos = {
+            x: clamp(hit.point.x, minX, maxX),
+            z: clamp(hit.point.z, 0.08, 2.2)
+          };
+          monkWalk.followActive = false;
         }
       }
     });
@@ -988,7 +1011,9 @@ export function createDoorCabinet3DController({
       "wheel",
       (e) => {
         e.preventDefault();
-        view.goalZ = clamp(view.goalZ + e.deltaY * 0.004, 1.35, 8.2);
+        view.goalZ = clamp(view.goalZ + e.deltaY * 0.004, 1.15, 9.0);
+        const fullDist = clamp(Math.max((state.cabWidth + 2.15) * 0.9, (state.cabHeight + 0.72) * 1.44), 3.0, 8.2);
+        monkWalk.camZoom = clamp((fullDist - view.goalZ) / Math.max(0.5, fullDist - 1.85), 0, 1);
       },
       { passive: false }
     );
@@ -1017,7 +1042,9 @@ export function createDoorCabinet3DController({
           );
           const delta = view.pinchDist - dist;
           view.pinchDist = dist;
-          view.goalZ = clamp(view.goalZ + delta * 0.015, 1.35, 8.2);
+          view.goalZ = clamp(view.goalZ + delta * 0.015, 1.15, 9.0);
+          const fullDist = clamp(Math.max((state.cabWidth + 2.15) * 0.9, (state.cabHeight + 0.72) * 1.44), 3.0, 8.2);
+          monkWalk.camZoom = clamp((fullDist - view.goalZ) / Math.max(0.5, fullDist - 1.85), 0, 1);
         }
       },
       { passive: true }
@@ -1045,16 +1072,16 @@ export function createDoorCabinet3DController({
     const k = e.key.toLowerCase();
     if (k === "arrowup" || k === "w") {
       monkWalk.keys.up = isDown;
-      if (isDown) { monkWalk.followActive = true; e.preventDefault(); }
+      if (isDown) { monkWalk.targetPos = null; monkWalk.followActive = true; e.preventDefault(); }
     } else if (k === "arrowdown" || k === "s") {
       monkWalk.keys.down = isDown;
-      if (isDown) { monkWalk.followActive = true; e.preventDefault(); }
+      if (isDown) { monkWalk.targetPos = null; monkWalk.followActive = true; e.preventDefault(); }
     } else if (k === "arrowleft" || k === "a") {
       monkWalk.keys.left = isDown;
-      if (isDown) { monkWalk.followActive = true; e.preventDefault(); }
+      if (isDown) { monkWalk.targetPos = null; monkWalk.followActive = true; e.preventDefault(); }
     } else if (k === "arrowright" || k === "d") {
       monkWalk.keys.right = isDown;
-      if (isDown) { monkWalk.followActive = true; e.preventDefault(); }
+      if (isDown) { monkWalk.targetPos = null; monkWalk.followActive = true; e.preventDefault(); }
     }
   }
   window.addEventListener("keydown", (e) => handleKey(e, true));
@@ -1066,6 +1093,7 @@ export function createDoorCabinet3DController({
       if (!btn) return;
       const start = (e) => {
         e.preventDefault();
+        monkWalk.targetPos = null;
         monkWalk.followActive = true;
         monkWalk.keys[keyName] = true;
       };
@@ -1097,29 +1125,28 @@ export function createDoorCabinet3DController({
     prevMs = nowMs;
     const t = nowMs * 0.001;
 
-    // Cập nhật bước đi của Chú Tiểu 1m7 & camera tự phóng to / thu nhỏ tương ứng
+    // Cập nhật bước đi của Chú Tiểu 1m7 (bằng phím D-pad/WASD hoặc click trực tiếp lên nền gạch!)
     if (monkObj && monkObj.outer) {
       const moveX = (monkWalk.keys.right ? 1 : 0) - (monkWalk.keys.left ? 1 : 0);
       const moveZ = (monkWalk.keys.down ? 1 : 0) - (monkWalk.keys.up ? 1 : 0); // ▲ tiến sát tủ (-Z), ▼ lùi ra (+Z)
-      const isMoving = moveX !== 0 || moveZ !== 0;
+      let isMoving = false;
 
-      if (isMoving) {
-        const speed = 1.65;
+      if (moveX !== 0 || moveZ !== 0) {
+        isMoving = true;
+        const speed = 1.85;
         const len = Math.hypot(moveX, moveZ) || 1;
         const vx = (moveX / len) * speed * dt;
         const vz = (moveZ / len) * speed * dt;
 
-        const minX = -state.cabWidth / 2 - 0.85;
-        const maxX = state.cabWidth / 2 + 0.75;
+        const minX = -state.cabWidth / 2 - 0.95;
+        const maxX = state.cabWidth / 2 + 0.85;
         monkWalk.x = clamp(monkWalk.x + vx, minX, maxX);
-        monkWalk.z = clamp(monkWalk.z + vz, 0.08, 1.85);
-        // Tiến gần (moveZ < 0) tăng độ phóng to mượt 0->1; lùi xa (moveZ > 0) giảm về 0
+        monkWalk.z = clamp(monkWalk.z + vz, 0.08, 2.2);
         if (moveZ !== 0) {
           monkWalk.camZoom = clamp(monkWalk.camZoom - moveZ * 0.85 * dt, 0, 1);
         }
         monkWalk.targetYaw = Math.atan2(vx, vz);
 
-        // Camera tự đi theo Chú Tiểu & phóng to khi tiến gần tủ, thu nhỏ khi lùi xa!
         if (monkWalk.followActive) {
           const fullDist = clamp(Math.max((state.cabWidth + 2.15) * 0.9, (state.cabHeight + 0.72) * 1.44), 3.0, 8.2);
           const zoomDist = fullDist - monkWalk.camZoom * (fullDist - 1.85);
@@ -1128,7 +1155,24 @@ export function createDoorCabinet3DController({
           view.goalZ = clamp(zoomDist, 1.8, fullDist);
           view.goalY = clamp(state.cabHeight * 0.52, 0.95, 2.0);
         }
+      } else if (monkWalk.targetPos) {
+        const dx = monkWalk.targetPos.x - monkWalk.x;
+        const dz = monkWalk.targetPos.z - monkWalk.z;
+        const dist = Math.hypot(dx, dz);
+        const step = 2.4 * dt;
+        if (dist <= step) {
+          monkWalk.x = monkWalk.targetPos.x;
+          monkWalk.z = monkWalk.targetPos.z;
+          monkWalk.targetPos = null;
+        } else {
+          monkWalk.x += (dx / dist) * step;
+          monkWalk.z += (dz / dist) * step;
+          monkWalk.targetYaw = Math.atan2(dx, dz);
+          isMoving = true;
+        }
+      }
 
+      if (isMoving) {
         const stride = Math.sin(t * 14);
         monkObj.rig.position.y = Math.abs(stride) * 0.032;
         if (monkObj.leftFoot && monkObj.rightFoot) {
