@@ -182,11 +182,14 @@ export function createTower3DController({
       ? `<div class="t3d-hud-name">${escapeHtml(hoTen)}${phapDanh ? ` <span class="t3d-hud-pd">(${escapeHtml(phapDanh)})</span>` : ""}</div>`
       : "";
 
+    const snap = appStore.getSnapshot();
+    const canOpen2D = Boolean(snap.allowMap2D);
+
     const actionBtns = isLocked
       ? `<button type="button" class="t3d-hud-btn secondary" data-t3d-reset="true">🔄 Toàn cảnh</button>`
       : `
         ${record ? `<button type="button" class="t3d-hud-btn primary" data-t3d-open-card="true">📋 Xem thẻ chi tiết</button>` : ""}
-        <button type="button" class="t3d-hud-btn ${record ? "secondary" : "primary"}" data-t3d-open-door="true">📂 Mở sơ đồ tủ ${zone ? "Cửa " + escapeHtml(zone) : "Tầng " + escapeHtml(floor)}</button>
+        ${canOpen2D ? `<button type="button" class="t3d-hud-btn ${record ? "secondary" : "primary"}" data-t3d-open-door="true">📂 Mở sơ đồ tủ ${zone ? "Cửa " + escapeHtml(zone) : "Tầng " + escapeHtml(floor)}</button>` : ""}
         <button type="button" class="t3d-hud-btn ghost" data-t3d-reset="true">🔄 Toàn cảnh</button>
       `;
 
@@ -589,7 +592,9 @@ export function createTower3DController({
         zone: info.zone || null,
         isLocked: true
       });
-      if (onOpenFloorDetail) onOpenFloorDetail(info.floor);
+      if (appStore.getSnapshot().allowMap2D && onOpenFloorDetail) {
+        onOpenFloorDetail(info.floor);
+      }
       return;
     }
 
@@ -694,6 +699,13 @@ export function createTower3DController({
     const h = Math.max(360, mountEl.clientHeight || 480);
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
+    // Khi khung tìm kiếm đặt nổi ở góc trái trên (>= 700px), dịch khung hình Tháp 3D nhẹ sang phải cho cân đối
+    if (window.innerWidth >= 700) {
+      const shiftX = -Math.round(Math.min(145, w * 0.13));
+      camera.setViewOffset(w, h, shiftX, 0, w, h);
+    } else {
+      camera.clearViewOffset();
+    }
     camera.updateProjectionMatrix();
   }
 
@@ -888,6 +900,7 @@ export function createTower3DController({
 
   appStore.subscribe(() => {
     if (ready) buildPagodaScene();
+    renderHud();
   });
 
   return {

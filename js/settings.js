@@ -23,6 +23,22 @@ function normalizeFloorArray(arr) {
   return clean;
 }
 
+const ALLOW_MAP_2D_STORAGE_KEY = "thapPhoDong_allowMap2D_v1";
+
+function loadLocalAllowMap2D() {
+  try {
+    return localStorage.getItem(ALLOW_MAP_2D_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function saveLocalAllowMap2D(val) {
+  try {
+    localStorage.setItem(ALLOW_MAP_2D_STORAGE_KEY, val ? "1" : "0");
+  } catch {}
+}
+
 export function createAppStateStore() {
   const listeners = new Set();
 
@@ -34,6 +50,7 @@ export function createAppStateStore() {
     hideEmptyPhotoFrame: false,
     showFeeVisit: true,
     showMap2D: true,
+    allowMap2D: loadLocalAllowMap2D(),
     hiddenFloors: [],
     lockedFloors: [],
     lockedDisplayMode: "POPUP",
@@ -96,6 +113,11 @@ export function createAppStateStore() {
     assign("hideEmptyPhotoFrame", srvSettings.hideEmptyPhotoFrame);
     assign("showFeeVisit", srvSettings.showFeeVisit);
     assign("showMap2D", srvSettings.showMap2D);
+    if (srvSettings.allowMap2D !== undefined) {
+      const nextAllow2D = Boolean(srvSettings.allowMap2D);
+      saveLocalAllowMap2D(nextAllow2D);
+      assign("allowMap2D", nextAllow2D);
+    }
     assign("maxResults", srvSettings.maxResults);
     assign("totalFloors", srvSettings.totalFloors);
     assign("mapDisplayMode", srvSettings.mapDisplayMode);
@@ -221,6 +243,15 @@ export function createAppStateStore() {
     return () => listeners.delete(fn);
   }
 
+  function setAllowMap2D(enabled) {
+    const val = Boolean(enabled);
+    saveLocalAllowMap2D(val);
+    if (state.allowMap2D !== val) {
+      state.allowMap2D = val;
+      notify();
+    }
+  }
+
   return {
     getSnapshot,
     applyServerSettings,
@@ -228,6 +259,7 @@ export function createAppStateStore() {
     applyServerNews,
     setAdminLoggedIn,
     setAdminPreviewHidden,
+    setAllowMap2D,
     isSpecialFloor,
     isFloorHiddenForPublic,
     isFloorLockedForPublic,

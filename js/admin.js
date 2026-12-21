@@ -31,6 +31,7 @@ export function createAdminController({
   // Tab 1: Thông số
   showFeeVisitChk,
   showMap2DChk,
+  allowMap2DChk,
   totalFloorsInput,
   maxResultsInput,
   mapDisplayModeSelect,
@@ -261,6 +262,10 @@ export function createAdminController({
     // Tab 1
     showFeeVisitChk.checked = Boolean(adm.showFeeVisit);
     showMap2DChk.checked = Boolean(adm.showMap2D);
+    if (allowMap2DChk) {
+      allowMap2DChk.checked =
+        adm.allowMap2D !== undefined ? Boolean(adm.allowMap2D) : Boolean(appStore.getSnapshot().allowMap2D);
+    }
     totalFloorsInput.value = adm.totalFloors || 6;
     maxResultsInput.value = adm.maxResults || 15;
     mapDisplayModeSelect.value = adm.mapDisplayMode || "FIT";
@@ -413,6 +418,7 @@ export function createAdminController({
       hideEmptyPhotoFrame: hideEmptyPhotoChk.checked,
       showFeeVisit: showFeeVisitChk.checked,
       showMap2D: showMap2DChk.checked,
+      allowMap2D: allowMap2DChk ? allowMap2DChk.checked : false,
       hiddenFloors,
       lockedFloors,
       lockedDisplayMode: lockedDisplayModeSelect.value === "ICON_ONLY" ? "ICON_ONLY" : "POPUP",
@@ -488,6 +494,7 @@ export function createAdminController({
       }
 
       clearAllCaches(undefined, { includePhotos: true });
+      if (allowMap2DChk) appStore.setAllowMap2D(allowMap2DChk.checked);
       appStore.applyServerSettings(res.settings);
       if (Array.isArray(res.news)) appStore.applyServerNews(res.news);
       populateForm(res.settings, res.adminSettings, res.news, res.stats);

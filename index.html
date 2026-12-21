@@ -19,7 +19,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
   <link rel="stylesheet" href="css/style.css?v=4.15">
   <link rel="stylesheet" href="css/tower.css?v=4.14">
-  <link rel="stylesheet" href="css/monk3d.css?v=5.0">
+  <link rel="stylesheet" href="css/monk3d.css?v=5.1">
 </head>
 <body>
   <header class="site-header">
@@ -78,7 +78,7 @@
         <!-- Cột phải: Mô hình Tháp 3D & Sơ đồ 2D -> 11 Cửa -> Tủ Kệ A-S -->
         <div class="tower-column" id="towerPanel">
           <div class="tower-card">
-            <div class="tower-mode-bar">
+            <div class="tower-mode-bar" id="towerModeBar" hidden>
               <div class="tower-mode-switch" role="tablist" aria-label="Chế độ xem Tháp">
                 <button type="button" class="tower-mode-btn active" id="btnMode3D" data-tower-mode="3d" role="tab" aria-selected="true">🗿 Tháp 3D</button>
                 <button type="button" class="tower-mode-btn" id="btnMode2D" data-tower-mode="2d" role="tab" aria-selected="false">🏯 Sơ đồ 2D</button>
@@ -181,11 +181,22 @@
 
               <div class="admin-toggle-row">
                 <div>
-                  <div class="admin-toggle-title">Hiển thị mô hình Tháp 2D</div>
+                  <div class="admin-toggle-title">Hiển thị mô hình Tháp</div>
                   <div class="admin-toggle-desc">Tắt nếu chỉ muốn mở khung tìm kiếm theo tên/mã.</div>
                 </div>
                 <label class="switch">
                   <input type="checkbox" id="admShowMap2D">
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div class="admin-toggle-row">
+                <div>
+                  <div class="admin-toggle-title">Cho phép mở Sơ đồ 2D (tủ chi tiết)</div>
+                  <div class="admin-toggle-desc">Mặc định ẩn Sơ đồ 2D để chỉ dùng Tháp 3D. Bật nếu muốn hiện nút chuyển sang Sơ đồ 2D.</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="admAllowMap2D">
                   <span class="slider"></span>
                 </label>
               </div>
@@ -860,6 +871,6 @@
   <!-- THÔNG BÁO TRẠNG THÁI NGẮN -->
   <div class="pwa-status-toast" id="pwaStatusToast" role="status" aria-live="polite" hidden></div>
 
-  <script type="module" src="js/main.js?v=5.0"></script>
+  <script type="module" src="js/main.js?v=5.1"></script>
 </body>
 </html>

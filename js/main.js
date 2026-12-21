@@ -1,12 +1,12 @@
 import { fetchServerConfig, searchRecords } from "./api.js?v=4.14";
 import { loadCachedSiteConfig, saveCachedSiteConfig } from "./localCache.js?v=4.14";
-import { createAppStateStore } from "./settings.js?v=4.14";
+import { createAppStateStore } from "./settings.js?v=5.1";
 import { hydrateCardPhotos, renderError, renderNews, renderResults, renderUrnCard } from "./ui.js?v=4.14";
 import { parseLocation } from "./locationParser.js?v=4.14";
 import { createTowerMapController } from "./towerMap.js?v=4.14";
-import { createTower3DController } from "./tower3d.js?v=5.0";
+import { createTower3DController } from "./tower3d.js?v=5.1";
 import { createMonkAgentController } from "./monkAgent3d.js?v=5.0";
-import { createAdminController } from "./admin.js?v=4.14";
+import { createAdminController } from "./admin.js?v=5.1";
 import { createRecordEditorController } from "./recordEditor.js?v=4.14";
 import { initPwaSupport } from "./pwa.js?v=4.15";
 
@@ -32,6 +32,8 @@ const elements = {
 };
 
 let lastSearchData = null;
+let towerViewMode = "3d";
+let tower3d = null;
 
 const appStore = createAppStateStore();
 
@@ -53,12 +55,23 @@ function applyAppUi(snap) {
   elements.hintSearch2.title = h2;
   elements.hintSearch2.hidden = !h2;
   document.title = snap.showMap2D
-    ? `${snap.siteTitle} - Tra Cứu & Sơ Đồ 2D`
+    ? `${snap.siteTitle} - Tra Cứu & ${snap.allowMap2D ? "Sơ Đồ 3D/2D" : "Tháp 3D"}`
     : `${snap.siteTitle} - Tra Cứu Hồ Sơ`;
 
-  elements.tabTraCuuBtn.textContent = snap.showMap2D ? "Tra cứu & Sơ đồ 3D/2D" : "Tra cứu hồ sơ";
+  elements.tabTraCuuBtn.textContent = snap.showMap2D
+    ? (snap.allowMap2D ? "Tra cứu & Sơ đồ 3D/2D" : "Tra cứu & Tháp 3D")
+    : "Tra cứu hồ sơ";
   elements.towerPanel.hidden = !snap.showMap2D;
   elements.workspaceGrid.classList.toggle("single-col", !snap.showMap2D);
+
+  const modeBarEl = document.getElementById("towerModeBar");
+  if (modeBarEl) {
+    modeBarEl.hidden = !snap.allowMap2D;
+  }
+  if (!snap.allowMap2D && towerViewMode !== "3d" && tower3d) {
+    setTowerViewMode("3d");
+  }
+  elements.workspaceGrid.classList.toggle("mode-3d", Boolean(snap.showMap2D) && towerViewMode === "3d");
 
   renderNews(elements.newsArea, snap.news);
 
@@ -118,6 +131,7 @@ const towerMap = createTowerMapController({
   appStore
 });
 
+const towerModeBarEl = document.getElementById("towerModeBar");
 const tower3dStageEl = document.getElementById("tower3dStage");
 const tower2dWrapEl = document.getElementById("tower2dWrap");
 const btnMode3D = document.getElementById("btnMode3D");
@@ -127,8 +141,6 @@ const btnTower3dReset = document.getElementById("btnTower3dReset");
 const slotModalEl = document.getElementById("slotModal");
 const slotModalTitleEl = document.getElementById("slotModalTitle");
 const slotModalBodyEl = document.getElementById("slotModalBody");
-
-let towerViewMode = "3d";
 
 function openRecordDetailModal(rec) {
   if (!rec || !slotModalEl || !slotModalBodyEl) return;
@@ -152,7 +164,7 @@ function openRecordDetailModal(rec) {
   slotModalEl.hidden = false;
 }
 
-const tower3d = createTower3DController({
+tower3d = createTower3DController({
   mountEl: document.getElementById("tower3dMount"),
   hudEl: document.getElementById("tower3dHud"),
   appStore,
@@ -172,8 +184,10 @@ const tower3d = createTower3DController({
 });
 
 function setTowerViewMode(mode) {
-  towerViewMode = mode === "2d" ? "2d" : "3d";
+  const snap = appStore.getSnapshot();
+  towerViewMode = mode === "2d" && snap.allowMap2D ? "2d" : "3d";
   const is3d = towerViewMode === "3d";
+  if (towerModeBarEl) towerModeBarEl.hidden = !snap.allowMap2D;
   if (tower3dStageEl) tower3dStageEl.hidden = !is3d;
   if (tower2dWrapEl) tower2dWrapEl.hidden = is3d;
   if (btnMode3D) {
@@ -189,7 +203,8 @@ function setTowerViewMode(mode) {
       ? "Kéo xoay 360° • Chạm Tầng/Cửa để định vị"
       : "Nhấn Tầng → Cửa → Ô để xem thẻ chi tiết";
   }
-  tower3d.setActive(is3d);
+  elements.workspaceGrid.classList.toggle("mode-3d", Boolean(snap.showMap2D) && is3d);
+  if (tower3d) tower3d.setActive(is3d);
 }
 
 if (btnMode3D) btnMode3D.addEventListener("click", () => setTowerViewMode("3d"));
@@ -216,6 +231,7 @@ const adminCtrl = createAdminController({
   // Tab 1
   showFeeVisitChk: document.getElementById("admShowFeeVisit"),
   showMap2DChk: document.getElementById("admShowMap2D"),
+  allowMap2DChk: document.getElementById("admAllowMap2D"),
   totalFloorsInput: document.getElementById("admTotalFloors"),
   maxResultsInput: document.getElementById("admMaxResults"),
   mapDisplayModeSelect: document.getElementById("admMapDisplayMode"),

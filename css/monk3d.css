@@ -1,6 +1,65 @@
 /* =========================================================
-   THÁP PHỔ ĐỒNG 3D & CHÚ TIỂU 3D AI AGENT (v5.0)
+   THÁP PHỔ ĐỒNG 3D & CHÚ TIỂU 3D AI AGENT (v5.1)
    ========================================================= */
+
+/* Bố cục chế độ Tháp 3D: Tháp rộng toàn khung, Khung tìm kiếm nổi gọn ở góc trái trên */
+@media (min-width: 700px) {
+  .workspace-grid.mode-3d {
+    display: block;
+    position: relative;
+  }
+  .workspace-grid.mode-3d .tower-column {
+    width: 100%;
+  }
+  .workspace-grid.mode-3d .tower-3d-stage {
+    height: clamp(540px, calc(100vh - 175px), 740px);
+  }
+  .workspace-grid.mode-3d .search-column {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    z-index: 12;
+    width: 316px;
+    max-width: calc(40% - 16px);
+    max-height: calc(100% - 28px);
+    overflow-y: auto;
+    padding-right: 2px;
+    scrollbar-width: thin;
+  }
+  .workspace-grid.mode-3d .search-column .card {
+    background: rgba(255, 255, 255, 0.93);
+    backdrop-filter: blur(8px);
+    box-shadow: 0 8px 24px rgba(45, 36, 30, 0.13);
+    border-color: rgba(213, 198, 179, 0.9);
+    padding: 14px 15px;
+    margin-bottom: 10px;
+  }
+  .workspace-grid.mode-3d .search-column label {
+    margin: 9px 0 4px;
+    font-size: 13px;
+  }
+  .workspace-grid.mode-3d .search-column label:first-child {
+    margin-top: 0;
+  }
+  .workspace-grid.mode-3d .search-column input[type="text"] {
+    padding: 9px 11px;
+    font-size: 14px;
+  }
+  .workspace-grid.mode-3d .search-column .btn-primary {
+    margin-top: 11px;
+    padding: 10px 12px;
+    font-size: 14px;
+  }
+  .workspace-grid.mode-3d .t3d-hud {
+    left: 344px;
+    right: 124px;
+  }
+  /* Khi Admin bật thanh chuyển 3D/2D thì đẩy khung tìm kiếm xuống dưới thanh bar 1 chút */
+  .workspace-grid.mode-3d:has(#towerModeBar:not([hidden])) .search-column {
+    top: 62px;
+    max-height: calc(100% - 76px);
+  }
+}
 
 /* Thanh chuyển đổi nhanh 3D <-> 2D trên khung Tháp */
 .tower-mode-bar {
