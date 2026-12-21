@@ -405,10 +405,12 @@ export function createDoorCabinet3DController({
   titleEl,
   zoneSelectEl,
   backBtnEl,
+  backFloorBtnEl,
   resetBtnEl,
   hudEl,
   appStore,
   onBackToTower,
+  onBackToFloor,
   onOpenSlotCard
 }) {
   let THREE = null;
@@ -1061,6 +1063,13 @@ export function createDoorCabinet3DController({
     backBtnEl.addEventListener("click", () => {
       active = false;
       if (onBackToTower) onBackToTower();
+    });
+  }
+
+  if (backFloorBtnEl) {
+    backFloorBtnEl.addEventListener("click", () => {
+      active = false;
+      if (onBackToFloor && state.floor) onBackToFloor(state.floor);
     });
   }
 

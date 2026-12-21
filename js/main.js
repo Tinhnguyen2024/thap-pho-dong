@@ -4,8 +4,9 @@ import { createAppStateStore } from "./settings.js?v=5.1";
 import { hydrateCardPhotos, renderEmptySlotCard, renderError, renderNews, renderResults, renderUrnCard } from "./ui.js?v=4.14";
 import { parseLocation } from "./locationParser.js?v=4.14";
 import { createTowerMapController } from "./towerMap.js?v=5.2";
-import { createTower3DController } from "./tower3d.js?v=5.5";
-import { createDoorCabinet3DController } from "./doorCabinet3d.js?v=5.6";
+import { createTower3DController } from "./tower3d.js?v=5.7";
+import { createFloorMap3DController } from "./floorMap3d.js?v=5.7";
+import { createDoorCabinet3DController } from "./doorCabinet3d.js?v=5.7";
 import { createMonkAgentController } from "./monkAgent3d.js?v=5.3";
 import { createAdminController } from "./admin.js?v=5.1";
 import { createRecordEditorController } from "./recordEditor.js?v=4.14";
@@ -33,9 +34,10 @@ const elements = {
 };
 
 let lastSearchData = null;
-let towerViewMode = "3d"; // "3d" | "door3d" | "2d"
+let towerViewMode = "3d"; // "3d" | "floor3d" | "door3d" | "2d"
 let viewingDetailFrom3D = false;
 let tower3d = null;
+let floor3d = null;
 let door3d = null;
 let monkAgent = null;
 
@@ -76,6 +78,7 @@ function applyAppUi(snap) {
     setTowerViewMode("3d");
   }
   elements.workspaceGrid.classList.toggle("mode-3d", Boolean(snap.showMap2D) && towerViewMode === "3d");
+  elements.workspaceGrid.classList.toggle("mode-floor3d", Boolean(snap.showMap2D) && towerViewMode === "floor3d");
   elements.workspaceGrid.classList.toggle("mode-door3d", Boolean(snap.showMap2D) && towerViewMode === "door3d");
 
   renderNews(elements.newsArea, snap.news);
@@ -146,6 +149,7 @@ const towerMap = createTowerMapController({
 
 const towerModeBarEl = document.getElementById("towerModeBar");
 const tower3dStageEl = document.getElementById("tower3dStage");
+const floor3dStageEl = document.getElementById("floor3dStage");
 const door3dStageEl = document.getElementById("door3dStage");
 const tower2dWrapEl = document.getElementById("tower2dWrap");
 const btnMode3D = document.getElementById("btnMode3D");
@@ -182,17 +186,38 @@ function openRecordDetailModal(rec, { isEmpty = false } = {}) {
   slotModalEl.hidden = false;
 }
 
+floor3d = createFloorMap3DController({
+  mountEl: document.getElementById("floor3dMount"),
+  titleEl: document.getElementById("floor3dTitle"),
+  floorSelectEl: document.getElementById("floor3dSelect"),
+  backBtnEl: document.getElementById("btnFloor3dBack"),
+  resetBtnEl: document.getElementById("btnFloor3dReset"),
+  refreshBtnEl: document.getElementById("btnFloor3dRefresh"),
+  statusEl: document.getElementById("floor3dStatus"),
+  appStore,
+  onBackToTower: () => {
+    setTowerViewMode("3d");
+  },
+  onSelectDoor: ({ floor, zone }) => {
+    openDoorCabinet3D({ floor, zone, stt: null });
+  }
+});
+
 door3d = createDoorCabinet3DController({
   stageEl: door3dStageEl,
   mountEl: document.getElementById("door3dMount"),
   titleEl: document.getElementById("door3dTitle"),
   zoneSelectEl: document.getElementById("door3dZoneSelect"),
   backBtnEl: document.getElementById("btnDoor3dBack"),
+  backFloorBtnEl: document.getElementById("btnDoor3dBackFloor"),
   resetBtnEl: document.getElementById("btnDoor3dReset"),
   hudEl: document.getElementById("door3dHud"),
   appStore,
   onBackToTower: () => {
     setTowerViewMode("3d");
+  },
+  onBackToFloor: (floor) => {
+    openFloorMap3D(floor);
   },
   onOpenSlotCard: async ({ floor, sheetName, stt, detail }) => {
     if (detail && detail.record) {
@@ -216,6 +241,13 @@ door3d = createDoorCabinet3DController({
   }
 });
 
+function openFloorMap3D(floor) {
+  if (!appStore.canEnterFloor(floor)) return;
+  if (monkAgent) monkAgent.closePanel();
+  setTowerViewMode("floor3d");
+  floor3d.openFloor(floor);
+}
+
 function openDoorCabinet3D({ floor, zone = "I", stt = null }) {
   if (!appStore.canEnterFloor(floor)) return;
   if (monkAgent) monkAgent.closePanel();
@@ -231,7 +263,7 @@ tower3d = createTower3DController({
     openDoorCabinet3D({ floor, zone: zone || "I", stt });
   },
   onOpenFloorDetail: (floor) => {
-    openDoorCabinet3D({ floor, zone: "I", stt: null });
+    openFloorMap3D(floor);
   },
   onOpenSlotRecord: (loc) => {
     if (loc && loc.record) {
@@ -245,7 +277,10 @@ tower3d = createTower3DController({
 
 function setTowerViewMode(mode, { forceOpenDetail = false } = {}) {
   const snap = appStore.getSnapshot();
-  if (mode === "door3d") {
+  if (mode === "floor3d") {
+    towerViewMode = "floor3d";
+    viewingDetailFrom3D = false;
+  } else if (mode === "door3d") {
     towerViewMode = "door3d";
     viewingDetailFrom3D = false;
   } else {
@@ -255,17 +290,19 @@ function setTowerViewMode(mode, { forceOpenDetail = false } = {}) {
   }
 
   const is3d = towerViewMode === "3d";
+  const isFloor3d = towerViewMode === "floor3d";
   const isDoor3d = towerViewMode === "door3d";
   const is2d = towerViewMode === "2d";
 
-  if (towerModeBarEl) towerModeBarEl.hidden = !snap.allowMap2D || isDoor3d;
+  if (towerModeBarEl) towerModeBarEl.hidden = !snap.allowMap2D || isFloor3d || isDoor3d;
   if (tower3dStageEl) tower3dStageEl.hidden = !is3d;
+  if (floor3dStageEl) floor3dStageEl.hidden = !isFloor3d;
   if (door3dStageEl) door3dStageEl.hidden = !isDoor3d;
   if (tower2dWrapEl) tower2dWrapEl.hidden = !is2d;
 
   if (btnMode3D) {
-    btnMode3D.classList.toggle("active", is3d || isDoor3d);
-    btnMode3D.setAttribute("aria-selected", String(is3d || isDoor3d));
+    btnMode3D.classList.toggle("active", !is2d);
+    btnMode3D.setAttribute("aria-selected", String(!is2d));
   }
   if (btnMode2D) {
     btnMode2D.classList.toggle("active", is2d);
@@ -273,12 +310,14 @@ function setTowerViewMode(mode, { forceOpenDetail = false } = {}) {
   }
   if (towerModeTipEl) {
     towerModeTipEl.textContent = is3d
-      ? "Kéo xoay 360° • Chạm Tầng/Cửa để vào Cửa 3D"
+      ? "Kéo xoay 360° • Chạm Tầng để vào Sơ đồ 3D"
       : "Nhấn Tầng → Cửa → Ô để xem thẻ chi tiết";
   }
   elements.workspaceGrid.classList.toggle("mode-3d", Boolean(snap.showMap2D) && is3d);
+  elements.workspaceGrid.classList.toggle("mode-floor3d", Boolean(snap.showMap2D) && isFloor3d);
   elements.workspaceGrid.classList.toggle("mode-door3d", Boolean(snap.showMap2D) && isDoor3d);
   if (tower3d) tower3d.setActive(is3d);
+  if (floor3d) floor3d.setActive(isFloor3d);
   if (door3d) door3d.setActive(isDoor3d);
 }
 
@@ -553,6 +592,7 @@ elements.form.addEventListener("submit", async (e) => {
     });
     towerMap.setSearchHighlights(data.records || []);
     tower3d.setSearchHighlights(data.records || []);
+    if (floor3d) floor3d.setSearchHighlights(data.records || []);
     if (door3d) door3d.setSearchHighlights(data.records || []);
     if (towerViewMode === "3d" && data.records && data.records.length === 1) {
       const rec = data.records[0];
@@ -657,6 +697,7 @@ monkAgent = createMonkAgentController({
     lastSearchData = null;
     towerMap.setSearchHighlights(data.records || []);
     tower3d.setSearchHighlights(data.records || []);
+    if (floor3d) floor3d.setSearchHighlights(data.records || []);
     if (door3d) door3d.setSearchHighlights(data.records || []);
   },
   onGuideToLocation: (loc) => {

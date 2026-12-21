@@ -369,13 +369,14 @@ export function createTower3DController({
         : "";
 
     const openDetailLabel = zone
-      ? `🚪 Vào Cửa 3D (Cửa ${escapeHtml(zone)})`
-      : `🚪 Vào Cửa 3D Tầng ${escapeHtml(floor)}`;
+      ? `🚪 Vào Cửa 3D (${escapeHtml(zone)})`
+      : `🗺️ Vào Sơ đồ 3D Tầng ${escapeHtml(floor)}`;
 
     const actionBtns = isLocked
       ? `<button type="button" class="t3d-hud-btn secondary" data-t3d-reset="true">🔄 Toàn cảnh</button>`
       : `
         <button type="button" class="t3d-hud-btn primary" data-t3d-open-door="true">${openDetailLabel}</button>
+        ${zone ? `<button type="button" class="t3d-hud-btn secondary" data-t3d-open-floor3d="true">🗺️ Sơ đồ Tầng ${escapeHtml(floor)}</button>` : ""}
         ${record ? `<button type="button" class="t3d-hud-btn secondary" data-t3d-open-card="true">📋 Xem thẻ</button>` : ""}
         ${!showZoneStrip ? `<button type="button" class="t3d-hud-btn ghost" data-t3d-toggle-zones="true">🔄 Đổi Cửa</button>` : ""}
         <button type="button" class="t3d-hud-btn ghost" data-t3d-reset="true">🏯 Toàn cảnh</button>
@@ -419,6 +420,12 @@ export function createTower3DController({
           floor: focusedLocation.floor,
           zone: zoneBtn.dataset.t3dPickZone
         });
+        return;
+      }
+      if (e.target.closest("[data-t3d-open-floor3d]") && focusedLocation) {
+        if (onOpenFloorDetail) {
+          onOpenFloorDetail(focusedLocation.floor);
+        }
         return;
       }
       if (e.target.closest("[data-t3d-open-door]") && focusedLocation) {
