@@ -59,15 +59,21 @@ function makeDoorPlaqueTexture(THREE, label, { highlight = false, locked = false
   return tex;
 }
 
-function makeFloorBadgeTexture(THREE, floorNum, { hiCount = 0, locked = false } = {}) {
+function makeFloorBadgeTexture(THREE, floorNum, { hiCount = 0, locked = false, customLabel = "", isGround = false } = {}) {
   const c = document.createElement("canvas");
   c.width = 256;
   c.height = 92;
   const ctx = c.getContext("2d");
 
   ctx.clearRect(0, 0, 256, 92);
-  const bg = hiCount > 0 ? "#ea580c" : locked ? "#92400e" : "#7c1818";
-  const border = hiCount > 0 ? "#fef08a" : "#f5c542";
+  const bg = isGround
+    ? "#78350f"
+    : hiCount > 0
+      ? "#ea580c"
+      : locked
+        ? "#92400e"
+        : "#7c1818";
+  const border = isGround ? "#fde68a" : hiCount > 0 ? "#fef08a" : "#f5c542";
 
   ctx.fillStyle = bg;
   ctx.strokeStyle = border;
@@ -78,15 +84,102 @@ function makeFloorBadgeTexture(THREE, floorNum, { hiCount = 0, locked = false } 
   ctx.stroke();
 
   ctx.fillStyle = "#fffdf5";
-  ctx.font = "bold 32px 'Segoe UI', Roboto, sans-serif";
+  ctx.font = "bold 30px 'Segoe UI', Roboto, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  const text = hiCount > 0
-    ? `TẦNG ${floorNum} ★${hiCount}`
-    : locked
-      ? `TẦNG ${floorNum} 🔒`
-      : `TẦNG ${floorNum}`;
+  const text = customLabel
+    ? customLabel
+    : hiCount > 0
+      ? `TẦNG ${floorNum} ★${hiCount}`
+      : locked
+        ? `TẦNG ${floorNum} 🔒`
+        : `TẦNG ${floorNum}`;
   ctx.fillText(text, 128, 47);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeGroundDoorTexture(THREE, { isMain = false } = {}) {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 192;
+  const ctx = c.getContext("2d");
+
+  // Khung gỗ sơn son thếp vàng
+  ctx.fillStyle = "#5c1414";
+  ctx.fillRect(0, 0, 256, 192);
+  ctx.strokeStyle = "#eab308";
+  ctx.lineWidth = 8;
+  ctx.strokeRect(5, 5, 246, 182);
+
+  // Lòng cửa mở đón ánh sáng vàng ấm từ chính điện/sảnh tiếp Phật tử
+  const glow = ctx.createRadialGradient(128, 102, 12, 128, 102, 104);
+  glow.addColorStop(0, isMain ? "#fff7cc" : "#fde68a");
+  glow.addColorStop(0.55, isMain ? "#f59e0b" : "#b45309");
+  glow.addColorStop(1, "#451a03");
+  ctx.fillStyle = glow;
+  ctx.fillRect(22, 22, 212, 164);
+
+  // Hai cánh cửa gỗ mở rộng sang 2 bên
+  const leafW = isMain ? 44 : 58;
+  ctx.fillStyle = "#7c1d1d";
+  ctx.fillRect(22, 22, leafW, 164);
+  ctx.fillRect(234 - leafW, 22, leafW, 164);
+
+  // Ô panô viền vàng trên 2 cánh cửa
+  ctx.strokeStyle = "#f5c542";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(28, 30, leafW - 12, 68);
+  ctx.strokeRect(28, 106, leafW - 12, 72);
+  ctx.strokeRect(234 - leafW + 6, 30, leafW - 12, 68);
+  ctx.strokeRect(234 - leafW + 6, 106, leafW - 12, 72);
+
+  // Vòng tay nắm đồng
+  ctx.fillStyle = "#fde047";
+  ctx.beginPath();
+  ctx.arc(22 + leafW - 10, 100, 4.5, 0, Math.PI * 2);
+  ctx.arc(234 - leafW + 10, 100, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Ánh sen trang trí nhẹ bên trong sảnh cửa chính
+  if (isMain) {
+    ctx.fillStyle = "rgba(255, 251, 235, 0.72)";
+    ctx.beginPath();
+    ctx.arc(128, 86, 20, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeMainSignboardTexture(THREE, titleText = "THÁP PHỔ ĐỒNG") {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 112;
+  const ctx = c.getContext("2d");
+
+  ctx.fillStyle = "#6d1515";
+  ctx.fillRect(0, 0, 512, 112);
+  ctx.strokeStyle = "#f5c542";
+  ctx.lineWidth = 8;
+  ctx.strokeRect(6, 6, 500, 100);
+  ctx.strokeStyle = "rgba(253, 224, 71, 0.45)";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(16, 16, 480, 80);
+
+  ctx.fillStyle = "#fef08a";
+  ctx.font = "bold 40px Georgia, 'Times New Roman', serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(titleText.slice(0, 22).toUpperCase(), 256, 46);
+
+  ctx.fillStyle = "#fde68a";
+  ctx.font = "bold 20px 'Segoe UI', Roboto, sans-serif";
+  ctx.fillText("CỬA CHÍNH • SẢNH TIẾP PHẬT TỬ", 256, 82);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -144,14 +237,14 @@ export function createTower3DController({
 
   // Tham số camera quỹ đạo (orbit + smooth fly-to)
   const orbit = {
-    yaw: 0.45,
-    pitch: 0.24,
-    dist: 17.5,
-    targetY: 4.5,
-    goalYaw: 0.45,
-    goalPitch: 0.24,
-    goalDist: 17.5,
-    goalTargetY: 4.5,
+    yaw: 0.28,
+    pitch: 0.22,
+    dist: 20.5,
+    targetY: 6.2,
+    goalYaw: 0.28,
+    goalPitch: 0.22,
+    goalDist: 20.5,
+    goalTargetY: 6.2,
     autoRotate: true,
     dragging: false,
     moved: false,
@@ -180,6 +273,10 @@ export function createTower3DController({
         if (!btn) return;
         const floorStr = btn.dataset.t3dFloor;
         if (!floorStr) return;
+        if (floorStr === "0") {
+          focusLocation({ floor: "0", isGround: true });
+          return;
+        }
         if (!appStore.canEnterFloor(floorStr)) {
           focusLocation({ floor: floorStr, zone: null, isLocked: true });
           return;
@@ -208,6 +305,10 @@ export function createTower3DController({
         `<button type="button" class="${cls}" data-t3d-floor="${fStr}" title="Xem Tầng ${fStr}">T${fStr}${isLocked ? "🔒" : hiCount > 0 ? "★" : ""}</button>`
       );
     }
+    const isGroundActive = focusedLocation && String(focusedLocation.floor) === "0";
+    items.push(
+      `<button type="button" class="t3d-rail-btn${isGroundActive ? " active" : ""}" data-t3d-floor="0" title="Tầng Trệt - Sảnh tiếp Phật tử">Trệt</button>`
+    );
     floorRailEl.innerHTML = items.join("");
   }
 
@@ -217,6 +318,24 @@ export function createTower3DController({
     if (!focusedLocation || hudSuppressed) {
       hudEl.hidden = true;
       hudEl.innerHTML = "";
+      return;
+    }
+
+    if (focusedLocation.isGround || String(focusedLocation.floor) === "0") {
+      hudEl.hidden = false;
+      hudEl.innerHTML = `
+        <div class="t3d-hud-card">
+          <div class="t3d-hud-top">
+            <div class="t3d-hud-badge">🏮 TẦNG TRỆT • SẢNH TIẾP PHẬT TỬ</div>
+            <button type="button" class="t3d-hud-close" data-t3d-dismiss="true" aria-label="Đóng thông báo">✕</button>
+          </div>
+          <div class="t3d-hud-loc">Nhà 4 cửa ra vào • Cửa chính đón quý Phật tử ngoài chùa vào</div>
+          <div class="hint" style="margin-top:4px;">Tầng trệt không bố trí tủ hũ cốt. Quý Phật tử chọn từ Tầng 1 trở lên để xem vị trí.</div>
+          <div class="t3d-hud-actions">
+            <button type="button" class="t3d-hud-btn ghost" data-t3d-reset="true">🔄 Toàn cảnh</button>
+          </div>
+        </div>
+      `;
       return;
     }
 
@@ -387,39 +506,204 @@ export function createTower3DController({
     const pillarMat = new THREE.MeshStandardMaterial({ color: 0x6d1515, roughness: 0.55, metalness: 0.15 });
     const lotusMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.5, metalness: 0.08 });
 
-    // Sân đá & Bệ Tháp
-    const courtyard = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 7.6, 0.22, 44), stoneMat);
+    // Sân đá & Bệ nền Tầng Trệt
+    const courtyard = new THREE.Mesh(new THREE.CylinderGeometry(8.2, 8.6, 0.22, 48), stoneMat);
     courtyard.position.y = -0.11;
     courtyard.receiveShadow = true;
     towerGroup.add(courtyard);
 
-    const step1 = new THREE.Mesh(new THREE.CylinderGeometry(4.45, 4.75, 0.36, sides), stoneTrimMat);
-    step1.position.y = 0.18;
-    step1.receiveShadow = true;
-    towerGroup.add(step1);
+    const plinth1 = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.30, 8.2), stoneTrimMat);
+    plinth1.position.y = 0.15;
+    plinth1.receiveShadow = true;
+    towerGroup.add(plinth1);
 
-    const step2 = new THREE.Mesh(new THREE.CylinderGeometry(4.0, 4.2, 0.36, sides), stoneMat);
-    step2.position.y = 0.54;
-    step2.receiveShadow = true;
-    towerGroup.add(step2);
+    const plinth2 = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.28, 7.6), stoneMat);
+    plinth2.position.y = 0.44;
+    plinth2.receiveShadow = true;
+    towerGroup.add(plinth2);
 
-    // Viền vàng quanh bệ
-    const baseRing = new THREE.Mesh(new THREE.TorusGeometry(4.06, 0.06, 10, 44), goldMat);
-    baseRing.rotation.x = Math.PI / 2;
-    baseRing.position.y = 0.72;
-    towerGroup.add(baseRing);
+    // =========================================================
+    // TẦNG TRỆT (DƯỚI TẦNG 1): NHÀ 4 CỬA TIẾP PHẬT TỬ (KHÔNG CÓ CỬA I..XI)
+    // =========================================================
+    const groundBaseY = 0.58;
+    const groundW = 6.8;
+    const groundH = 2.05;
+    const groundYCenter = groundBaseY + groundH * 0.5;
+    const groundGroup = new THREE.Group();
+    towerGroup.add(groundGroup);
 
-    // Các cánh sen trang trí quanh chân tháp
+    const groundWallMat = new THREE.MeshStandardMaterial({ color: 0xfaefd9, roughness: 0.72, metalness: 0.04 });
+    const groundBody = new THREE.Mesh(new THREE.BoxGeometry(groundW, groundH, groundW), groundWallMat);
+    groundBody.position.y = groundYCenter;
+    groundBody.castShadow = true;
+    groundBody.receiveShadow = true;
+    groundBody.userData = { type: "ground", floor: "0" };
+    groundGroup.add(groundBody);
+    clickableMeshes.push(groundBody);
+
+    // 4 cột trụ góc lớn + các cột hiên quanh Tầng Trệt
+    const halfG = groundW / 2;
+    const cornerCoords = [
+      [-halfG, -halfG],
+      [halfG, -halfG],
+      [halfG, halfG],
+      [-halfG, halfG]
+    ];
+    cornerCoords.forEach(([cx, cz]) => {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, groundH + 0.04, 12), pillarMat);
+      col.position.set(cx, groundYCenter, cz);
+      col.castShadow = true;
+      groundGroup.add(col);
+    });
+
+    // Đèn lồng đỏ ánh vàng ấm treo 2 bên các cửa tầng trệt
+    const lanternMat = new THREE.MeshStandardMaterial({
+      color: 0xdc2626,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 0.65,
+      roughness: 0.35
+    });
+
+    // 4 Cửa ra vào ở 4 mặt (0 = Cửa chính đón Phật tử ngoài chùa vào, 1..3 = 3 cửa phụ)
+    const mainDoorTex = makeGroundDoorTexture(THREE, { isMain: true });
+    const sideDoorTex = makeGroundDoorTexture(THREE, { isMain: false });
+
+    for (let dir = 0; dir < 4; dir++) {
+      const ang = dir * (Math.PI / 2);
+      const isMain = dir === 0;
+      const sideGroup = new THREE.Group();
+      sideGroup.rotation.y = ang;
+      groundGroup.add(sideGroup);
+
+      const dW = isMain ? 2.45 : 1.92;
+      const dH = isMain ? 1.66 : 1.50;
+      const dMat = new THREE.MeshStandardMaterial({
+        map: isMain ? mainDoorTex : sideDoorTex,
+        roughness: 0.45,
+        emissive: new THREE.Color(0xf59e0b),
+        emissiveIntensity: isMain ? 0.22 : 0.1
+      });
+      const dMesh = new THREE.Mesh(new THREE.PlaneGeometry(dW, dH), dMat);
+      dMesh.position.set(0, groundBaseY + dH * 0.5 + 0.02, halfG + 0.035);
+      dMesh.userData = { type: "ground", floor: "0" };
+      sideGroup.add(dMesh);
+      clickableMeshes.push(dMesh);
+
+      // Cột đôi hai bên mỗi cửa ra vào
+      [-dW * 0.56, dW * 0.56].forEach((px) => {
+        const porchCol = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.11, groundH, 10), pillarMat);
+        porchCol.position.set(px, groundYCenter, halfG + 0.06);
+        sideGroup.add(porchCol);
+
+        // Đèn lồng treo cạnh cửa
+        const lantern = new THREE.Mesh(new THREE.SphereGeometry(isMain ? 0.15 : 0.11, 10, 10), lanternMat);
+        lantern.scale.set(0.85, 1.25, 0.85);
+        lantern.position.set(px, groundBaseY + groundH - 0.34, halfG + 0.22);
+        sideGroup.add(lantern);
+      });
+
+      // Bậc tam cấp đá dẫn vào từng cửa (Cửa chính rộng & dài hơn)
+      const stepW = isMain ? 2.85 : 2.1;
+      for (let s = 0; s < 3; s++) {
+        const sH = 0.18;
+        const sD = 0.36;
+        const stepMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(stepW + s * 0.18, sH, sD),
+          s % 2 === 0 ? stoneMat : stoneTrimMat
+        );
+        stepMesh.position.set(0, 0.48 - s * 0.18, halfG + 0.32 + s * 0.32);
+        stepMesh.receiveShadow = true;
+        sideGroup.add(stepMesh);
+      }
+
+      // Hoành phi bảng hiệu "THÁP PHỔ ĐỒNG • CỬA CHÍNH" phía trên cửa chính
+      if (isMain) {
+        const signTex = makeMainSignboardTexture(THREE, snap.siteTitle || "THÁP PHỔ ĐỒNG");
+        const signMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(2.65, 0.52, 0.09),
+          new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.35, metalness: 0.15 })
+        );
+        signMesh.position.set(0, groundBaseY + groundH - 0.02, halfG + 0.24);
+        signMesh.userData = { type: "ground", floor: "0" };
+        sideGroup.add(signMesh);
+        clickableMeshes.push(signMesh);
+      }
+    }
+
+    // Mái hiên rộng 4 mặt phủ trên Tầng Trệt (tách biệt rõ với 6 tầng tháp 11 cửa bên trên)
+    const groundRoofY = groundBaseY + groundH;
+    const groundRoof = new THREE.Mesh(new THREE.ConeGeometry(6.05, 0.78, 4, 1, false), roofMat);
+    groundRoof.rotation.y = Math.PI / 4;
+    groundRoof.position.y = groundRoofY + 0.36;
+    groundRoof.castShadow = true;
+    groundRoof.userData = { type: "ground", floor: "0" };
+    groundGroup.add(groundRoof);
+    clickableMeshes.push(groundRoof);
+
+    // Viền vàng mái hiên 4 góc + 4 đầu đao vàng
+    const gTrimGeo = new THREE.BoxGeometry(8.56, 0.09, 0.12);
+    [
+      [0, groundRoofY + 0.01, 4.24, 0],
+      [0, groundRoofY + 0.01, -4.24, 0],
+      [4.24, groundRoofY + 0.01, 0, Math.PI / 2],
+      [-4.24, groundRoofY + 0.01, 0, Math.PI / 2]
+    ].forEach(([tx, ty, tz, ry]) => {
+      const bar = new THREE.Mesh(gTrimGeo, goldMat);
+      bar.position.set(tx, ty, tz);
+      bar.rotation.y = ry;
+      groundGroup.add(bar);
+    });
+    [
+      [-4.26, -4.26],
+      [4.26, -4.26],
+      [4.26, 4.26],
+      [-4.26, 4.26]
+    ].forEach(([cx, cz]) => {
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), goldMat);
+      tip.position.set(cx, groundRoofY + 0.08, cz);
+      groundGroup.add(tip);
+    });
+
+    // Bảng nổi "TẦNG TRỆT" bên cạnh
+    const groundBadgeTex = makeFloorBadgeTexture(THREE, 0, {
+      customLabel: "TẦNG TRỆT",
+      isGround: true
+    });
+    const groundBadge = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: groundBadgeTex, transparent: true, depthTest: false })
+    );
+    groundBadge.scale.set(1.62, 0.56, 1);
+    groundBadge.position.set(-4.95, groundYCenter + 0.1, 0);
+    groundBadge.userData = { type: "ground", floor: "0" };
+    groundGroup.add(groundBadge);
+    clickableMeshes.push(groundBadge);
+
+    tierMetaMap.set("0", {
+      floor: "0",
+      isGround: true,
+      yCenter: groundYCenter,
+      radius: 4.0,
+      roofY: groundRoofY + 0.78,
+      doors: new Map()
+    });
+
+    // Bệ sen chuyển tiếp lên Tầng 1 (từ Tầng 1 trở lên là thân Tháp 11 Cửa I..XI)
+    const upperBaseY = groundRoofY + 0.52;
+    const upperRing = new THREE.Mesh(new THREE.TorusGeometry(3.52, 0.065, 10, 44), goldMat);
+    upperRing.rotation.x = Math.PI / 2;
+    upperRing.position.y = upperBaseY;
+    towerGroup.add(upperRing);
+
     for (let i = 0; i < 16; i++) {
       const ang = (i / 16) * Math.PI * 2;
-      const petal = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.55, 5), lotusMat);
-      petal.position.set(Math.sin(ang) * 4.22, 0.48, Math.cos(ang) * 4.22);
-      petal.rotation.z = -Math.sin(ang) * 0.55;
-      petal.rotation.x = Math.cos(ang) * 0.55;
+      const petal = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.44, 5), lotusMat);
+      petal.position.set(Math.sin(ang) * 3.68, upperBaseY - 0.04, Math.cos(ang) * 3.68);
+      petal.rotation.z = -Math.sin(ang) * 0.58;
+      petal.rotation.x = Math.cos(ang) * 0.58;
       towerGroup.add(petal);
     }
 
-    let curY = baseY;
+    let curY = upperBaseY;
     const count = Math.max(1, visibleFloors.length);
 
     visibleFloors.forEach((floorNum, idx) => {
@@ -565,11 +849,11 @@ export function createTower3DController({
     spireTip.position.y = curY + 1.98;
     towerGroup.add(spireTip);
 
-    // Cập nhật tầm nhìn mặc định theo tổng chiều cao tháp
+    // Cập nhật tầm nhìn mặc định theo tổng chiều cao tháp (gồm cả Tầng Trệt + các tầng trên)
     const totalH = curY + 2.5;
     if (!focusedLocation) {
-      orbit.goalTargetY = totalH * 0.44;
-      orbit.goalDist = clamp(totalH * 1.48, 13.5, 24);
+      orbit.goalTargetY = totalH * 0.45;
+      orbit.goalDist = clamp(totalH * 1.48, 16.5, 28);
     }
 
     updateBeaconPosition();
@@ -619,7 +903,7 @@ export function createTower3DController({
 
   function updateBeaconPosition() {
     if (!beaconGroup) return;
-    if (!focusedLocation) {
+    if (!focusedLocation || focusedLocation.isGround || String(focusedLocation.floor) === "0") {
       beaconGroup.visible = false;
       return;
     }
@@ -683,6 +967,11 @@ export function createTower3DController({
   function handleCanvasClick(clientX, clientY) {
     const info = raycastAt(clientX, clientY);
     if (!info || !info.floor) return;
+
+    if (info.type === "ground" || String(info.floor) === "0") {
+      focusLocation({ floor: "0", isGround: true });
+      return;
+    }
 
     if (!appStore.canEnterFloor(info.floor)) {
       focusLocation({
@@ -971,9 +1260,9 @@ export function createTower3DController({
     hudSuppressed = false;
     orbit.autoRotate = true;
     const totalFloors = getTotalFloors();
-    orbit.goalPitch = 0.24;
-    orbit.goalTargetY = Math.max(3.5, totalFloors * 0.85);
-    orbit.goalDist = clamp(totalFloors * 2.75 + 2.5, 14, 24);
+    orbit.goalPitch = 0.22;
+    orbit.goalTargetY = Math.max(4.6, totalFloors * 0.88 + 1.4);
+    orbit.goalDist = clamp(totalFloors * 2.8 + 5.2, 16.5, 28);
     renderHud();
     if (ready) buildPagodaScene();
   }
@@ -988,15 +1277,17 @@ export function createTower3DController({
     if (showHud && onInteract) onInteract();
     hudShowZones = false;
     hudSuppressed = !showHud;
+    const isGround = Boolean(loc.isGround) || String(loc.floor) === "0";
     focusedLocation = {
       floor: String(loc.floor),
-      zone: loc.zone ? String(loc.zone).toUpperCase() : null,
-      stt: loc.stt || "",
-      hoTen: loc.hoTen || "",
-      phapDanh: loc.phapDanh || "",
-      sheetName: loc.sheetName || `Tầng ${loc.floor}`,
-      isLocked: Boolean(loc.isLocked),
-      record: loc.record || null
+      isGround,
+      zone: !isGround && loc.zone ? String(loc.zone).toUpperCase() : null,
+      stt: isGround ? "" : (loc.stt || ""),
+      hoTen: isGround ? "" : (loc.hoTen || ""),
+      phapDanh: isGround ? "" : (loc.phapDanh || ""),
+      sheetName: isGround ? "Tầng Trệt" : (loc.sheetName || `Tầng ${loc.floor}`),
+      isLocked: isGround ? false : Boolean(loc.isLocked),
+      record: isGround ? null : (loc.record || null)
     };
     renderHud();
 
@@ -1011,6 +1302,14 @@ export function createTower3DController({
     if (!tier) return;
 
     orbit.autoRotate = false;
+    if (isGround) {
+      orbit.goalYaw = 0.18;
+      orbit.goalPitch = 0.12;
+      orbit.goalDist = 11.4;
+      orbit.goalTargetY = tier.yCenter;
+      if (beaconGroup) beaconGroup.visible = false;
+      return;
+    }
     const door = focusedLocation.zone ? tier.doors.get(focusedLocation.zone) : null;
     if (door) {
       orbit.goalYaw = door.angle;
