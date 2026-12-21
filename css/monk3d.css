@@ -256,12 +256,53 @@
   box-shadow: 0 8px 24px rgba(66, 28, 12, 0.22);
   backdrop-filter: blur(6px);
 }
+.t3d-hud-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 2px;
+}
 .t3d-hud-badge {
   font-size: 10.5px;
   font-weight: 800;
   letter-spacing: 0.4px;
   color: #b45309;
-  margin-bottom: 3px;
+}
+.t3d-hud-close {
+  border: none;
+  background: rgba(139, 30, 30, 0.08);
+  color: #6d1515;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.t3d-hud-close:hover {
+  background: rgba(139, 30, 30, 0.16);
+}
+.result-clear-bar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 6px;
+}
+.result-clear-btn {
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1px solid #d6c3a5;
+  background: rgba(255, 253, 248, 0.94);
+  color: #6d1515;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.result-clear-btn:hover {
+  background: #fef3c7;
 }
 .t3d-hud-name {
   font-size: 15px;

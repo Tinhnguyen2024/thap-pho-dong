@@ -564,6 +564,7 @@ export function createMonkAgentController({
   micBtnEl,
   micStatusEl,
   appStore,
+  onPanelOpen,
   onSearchResults,
   onGuideToLocation,
   onOpenDetailCard
@@ -668,11 +669,21 @@ export function createMonkAgentController({
     }
   }
 
+  function setBubbleNote(title, sub = "Chạm để hỏi tiếp") {
+    if (!bubbleEl) return;
+    const textEl = bubbleEl.querySelector(".monk-speech-text");
+    if (textEl) {
+      textEl.innerHTML = `${escapeHtml(title)}<span class="monk-speech-sub">${escapeHtml(sub)}</span>`;
+    }
+    bubbleEl.hidden = false;
+  }
+
   function openPanel({ focusInput = false } = {}) {
     isOpen = true;
     panelEl.hidden = false;
     if (bubbleEl) bubbleEl.hidden = true;
     widgetEl.classList.add("is-open");
+    if (onPanelOpen) onPanelOpen();
     if (focusInput && inputEl) {
       setTimeout(() => inputEl.focus(), 80);
     }
@@ -862,8 +873,16 @@ export function createMonkAgentController({
           .filter(Boolean)
           .join(", ");
 
-        const intro = `🙏 A Di Đà Phật! Tiểu tăng đã tìm thấy và dẫn đến vị trí trên Tháp 3D:`;
+        const shortLoc = [loc.tang ? `Tầng ${loc.tang}` : "", loc.cua ? `Cửa ${loc.cua}` : ""]
+          .filter(Boolean)
+          .join(" • ");
+
+        const intro = `🙏 A Di Đà Phật! Đã dẫn tới vị trí trên Tháp 3D:`;
         appendMessage("bot", `<div>${escapeHtml(intro)}</div>${buildRecordMiniCardHtml(rec, 0)}`);
+
+        // Thu gọn hộp thoại Chú Tiểu để chỉ hiện 1 bảng vị trí duy nhất, không chồng chéo!
+        closePanel();
+        setBubbleNote(`🙏 Đã dẫn tới ${shortLoc || "Tháp 3D"}`, "Chạm Chú Tiểu để hỏi tiếp");
 
         // Tự động dẫn đến đúng Tầng & Cửa trên Tháp 3D
         guideRecordOnTower(rec);
@@ -876,15 +895,12 @@ export function createMonkAgentController({
         const cardsHtml = shown.map((rec, idx) => buildRecordMiniCardHtml(rec, idx)).join("");
         const moreNote =
           visibleRecords.length > shown.length
-            ? `<div class="monk-more-note">Và còn ${visibleRecords.length - shown.length} hồ sơ nữa ở danh sách bên trái.</div>`
+            ? `<div class="monk-more-note">Còn ${visibleRecords.length - shown.length} hồ sơ nữa.</div>`
             : "";
         appendMessage(
           "bot",
-          `<div>🙏 A Di Đà Phật! Tiểu tăng tìm thấy <strong>${visibleRecords.length} hồ sơ</strong>. Thí chủ chọn vị cần xem để tiểu tăng dẫn lên Tháp 3D nhé:</div>${cardsHtml}${moreNote}`
+          `<div>🙏 A Di Đà Phật! Tìm thấy <strong>${visibleRecords.length} hồ sơ</strong>. Thí chủ chọn 1 vị để tiểu tăng dẫn lên Tháp 3D:</div>${cardsHtml}${moreNote}`
         );
-
-        // Mặc định chiếu Tháp 3D vào vị đầu tiên cho trực quan
-        guideRecordOnTower(visibleRecords[0]);
 
         if (fromVoice) {
           speakVietnamese(`A Di Đà Phật! Tiểu tăng tìm thấy ${visibleRecords.length} hồ sơ phù hợp. Thí chủ chọn trên màn hình để xem vị trí trên Tháp 3D ạ.`);
@@ -963,8 +979,13 @@ export function createMonkAgentController({
       const idx = parseInt(guideBtn.dataset.monkGuideIdx, 10);
       const rec = lastMatchedRecords[idx];
       if (rec) {
+        closePanel();
+        const loc = parseLocation(rec.khuVuc, rec.stt);
+        const shortLoc = [loc.tang ? `Tầng ${loc.tang}` : "", loc.cua ? `Cửa ${loc.cua}` : ""]
+          .filter(Boolean)
+          .join(" • ");
+        setBubbleNote(`🙏 Đã dẫn tới ${shortLoc || "Tháp 3D"}`, "Chạm Chú Tiểu để hỏi tiếp");
         guideRecordOnTower(rec, { openCard: false });
-        if (window.innerWidth <= 720) closePanel();
       }
       return;
     }
@@ -974,8 +995,8 @@ export function createMonkAgentController({
       const idx = parseInt(cardBtn.dataset.monkCardIdx, 10);
       const rec = lastMatchedRecords[idx];
       if (rec) {
+        closePanel();
         guideRecordOnTower(rec, { openCard: true });
-        if (window.innerWidth <= 720) closePanel();
       }
     }
   });

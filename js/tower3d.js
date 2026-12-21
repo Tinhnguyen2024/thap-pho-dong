@@ -116,7 +116,8 @@ export function createTower3DController({
   appStore,
   onSelectDoor,
   onOpenFloorDetail,
-  onOpenSlotRecord
+  onOpenSlotRecord,
+  onInteract
 }) {
   let THREE = null;
   let renderer = null;
@@ -138,6 +139,8 @@ export function createTower3DController({
   let highlightFloors = new Map();
   let highlightZones = new Set(); // "floor|zone"
   let focusedLocation = null;
+  let hudShowZones = false;
+  let hudSuppressed = false;
 
   // Tham số camera quỹ đạo (orbit + smooth fly-to)
   const orbit = {
@@ -211,7 +214,7 @@ export function createTower3DController({
   function renderHud() {
     renderFloorRail();
     if (!hudEl) return;
-    if (!focusedLocation) {
+    if (!focusedLocation || hudSuppressed) {
       hudEl.hidden = true;
       hudEl.innerHTML = "";
       return;
@@ -232,32 +235,40 @@ export function createTower3DController({
     const snap = appStore.getSnapshot();
     const lockMsg = String(snap.lockedNoticeMsg || "").trim() || "Tăng Chúng Chùa mới được xem.";
 
-    const zonePillsHtml = !isLocked
-      ? `<div class="t3d-zone-strip" aria-label="Chọn Cửa Tầng ${escapeHtml(floor)}">
-          ${ALL_ZONES.map((z) => {
-            const activeCls = zone === z ? " active" : "";
-            const hiCls = highlightZones.has(`${floor}|${z}`) ? " is-hi" : "";
-            return `<button type="button" class="t3d-zone-pill${activeCls}${hiCls}" data-t3d-pick-zone="${z}" title="Xoay tới Cửa ${z}">${z}</button>`;
-          }).join("")}
-        </div>`
-      : `<div class="t3d-hud-lock-msg">🔒 ${escapeHtml(lockMsg)}</div>`;
+    // Chỉ hiện dải 11 Cửa khi người dùng chọn trực tiếp 1 tầng (chưa có hồ sơ) hoặc tự bấm "Đổi Cửa"
+    const showZoneStrip = !isLocked && (hudShowZones || (!hoTen && !zone));
+    const zonePillsHtml = isLocked
+      ? `<div class="t3d-hud-lock-msg">🔒 ${escapeHtml(lockMsg)}</div>`
+      : showZoneStrip
+        ? `<div class="t3d-zone-strip" aria-label="Chọn Cửa Tầng ${escapeHtml(floor)}">
+            ${ALL_ZONES.map((z) => {
+              const activeCls = zone === z ? " active" : "";
+              const hiCls = highlightZones.has(`${floor}|${z}`) ? " is-hi" : "";
+              return `<button type="button" class="t3d-zone-pill${activeCls}${hiCls}" data-t3d-pick-zone="${z}" title="Xoay tới Cửa ${z}">${z}</button>`;
+            }).join("")}
+          </div>`
+        : "";
 
     const openDetailLabel = zone
-      ? `📂 Mở tủ Kệ Cửa ${escapeHtml(zone)}`
+      ? `📂 Mở tủ Cửa ${escapeHtml(zone)}`
       : `📂 Mở sơ đồ Tầng ${escapeHtml(floor)}`;
 
     const actionBtns = isLocked
       ? `<button type="button" class="t3d-hud-btn secondary" data-t3d-reset="true">🔄 Toàn cảnh</button>`
       : `
-        ${record ? `<button type="button" class="t3d-hud-btn primary" data-t3d-open-card="true">📋 Xem thẻ chi tiết</button>` : ""}
+        ${record ? `<button type="button" class="t3d-hud-btn primary" data-t3d-open-card="true">📋 Chi tiết</button>` : ""}
         <button type="button" class="t3d-hud-btn ${record ? "secondary" : "primary"}" data-t3d-open-door="true">${openDetailLabel}</button>
+        ${!showZoneStrip ? `<button type="button" class="t3d-hud-btn ghost" data-t3d-toggle-zones="true">🚪 Đổi Cửa</button>` : ""}
         <button type="button" class="t3d-hud-btn ghost" data-t3d-reset="true">🔄 Toàn cảnh</button>
       `;
 
     hudEl.hidden = false;
     hudEl.innerHTML = `
       <div class="t3d-hud-card">
-        <div class="t3d-hud-badge">${isLocked ? "🔒 TẦNG ĐANG KHÓA" : "📍 ĐANG ĐỊNH VỊ TRÊN THÁP 3D"}</div>
+        <div class="t3d-hud-top">
+          <div class="t3d-hud-badge">${isLocked ? "🔒 TẦNG ĐANG KHÓA" : "📍 VỊ TRÍ TRÊN THÁP 3D"}</div>
+          <button type="button" class="t3d-hud-close" data-t3d-dismiss="true" aria-label="Đóng thông báo">✕</button>
+        </div>
         ${nameLine}
         <div class="t3d-hud-loc">${escapeHtml(posParts.join(" • "))}</div>
         ${zonePillsHtml}
@@ -268,12 +279,23 @@ export function createTower3DController({
 
   if (hudEl) {
     hudEl.addEventListener("click", (e) => {
+      if (e.target.closest("[data-t3d-dismiss]")) {
+        hudSuppressed = true;
+        renderHud();
+        return;
+      }
+      if (e.target.closest("[data-t3d-toggle-zones]")) {
+        hudShowZones = !hudShowZones;
+        renderHud();
+        return;
+      }
       if (e.target.closest("[data-t3d-reset]")) {
         resetView();
         return;
       }
       const zoneBtn = e.target.closest("[data-t3d-pick-zone]");
       if (zoneBtn && focusedLocation) {
+        hudShowZones = true;
         focusLocation({
           floor: focusedLocation.floor,
           zone: zoneBtn.dataset.t3dPickZone
@@ -945,6 +967,8 @@ export function createTower3DController({
 
   function resetView() {
     focusedLocation = null;
+    hudShowZones = false;
+    hudSuppressed = false;
     orbit.autoRotate = true;
     const totalFloors = getTotalFloors();
     orbit.goalPitch = 0.24;
@@ -954,8 +978,16 @@ export function createTower3DController({
     if (ready) buildPagodaScene();
   }
 
-  function focusLocation(loc) {
+  function hideHud() {
+    hudSuppressed = true;
+    renderHud();
+  }
+
+  function focusLocation(loc, { showHud = true } = {}) {
     if (!loc || !loc.floor) return;
+    if (showHud && onInteract) onInteract();
+    hudShowZones = false;
+    hudSuppressed = !showHud;
     focusedLocation = {
       floor: String(loc.floor),
       zone: loc.zone ? String(loc.zone).toUpperCase() : null,
@@ -1016,6 +1048,7 @@ export function createTower3DController({
     setActive,
     focusLocation,
     resetView,
+    hideHud,
     setSearchHighlights,
     resize
   };

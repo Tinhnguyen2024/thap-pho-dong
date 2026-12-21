@@ -4,8 +4,8 @@ import { createAppStateStore } from "./settings.js?v=5.1";
 import { hydrateCardPhotos, renderError, renderNews, renderResults, renderUrnCard } from "./ui.js?v=4.14";
 import { parseLocation } from "./locationParser.js?v=4.14";
 import { createTowerMapController } from "./towerMap.js?v=5.2";
-import { createTower3DController } from "./tower3d.js?v=5.2";
-import { createMonkAgentController } from "./monkAgent3d.js?v=5.0";
+import { createTower3DController } from "./tower3d.js?v=5.3";
+import { createMonkAgentController } from "./monkAgent3d.js?v=5.3";
 import { createAdminController } from "./admin.js?v=5.1";
 import { createRecordEditorController } from "./recordEditor.js?v=4.14";
 import { initPwaSupport } from "./pwa.js?v=4.15";
@@ -35,6 +35,7 @@ let lastSearchData = null;
 let towerViewMode = "3d";
 let viewingDetailFrom3D = false;
 let tower3d = null;
+let monkAgent = null;
 
 const appStore = createAppStateStore();
 
@@ -189,6 +190,9 @@ tower3d = createTower3DController({
     if (loc && loc.record) {
       openRecordDetailModal(loc.record);
     }
+  },
+  onInteract: () => {
+    if (monkAgent) monkAgent.closePanel();
   }
 });
 
@@ -493,16 +497,28 @@ elements.form.addEventListener("submit", async (e) => {
       const rec = data.records[0];
       const loc = parseLocation(rec.khuVuc, rec.stt);
       if (loc.tang) {
-        tower3d.focusLocation({
-          floor: loc.tang,
-          zone: loc.cua || null,
-          stt: rec.stt || "",
-          hoTen: rec.hoTen || "",
-          phapDanh: rec.phapDanh || "",
-          sheetName: rec.khuVuc || `Tầng ${loc.tang}`,
-          record: rec
-        });
+        // Khi tra từ ô tìm kiếm góc trái trên: xoay Tháp 3D chiếu sáng vị trí nhưng không bật thêm thẻ HUD trùng lặp
+        tower3d.focusLocation(
+          {
+            floor: loc.tang,
+            zone: loc.cua || null,
+            stt: rec.stt || "",
+            hoTen: rec.hoTen || "",
+            phapDanh: rec.phapDanh || "",
+            sheetName: rec.khuVuc || `Tầng ${loc.tang}`,
+            record: rec
+          },
+          { showHud: false }
+        );
       }
+    }
+    if (monkAgent) monkAgent.closePanel();
+    // Thêm nút thu gọn nhanh danh sách kết quả bên trái khi cần xem Tháp 3D thoáng
+    if (elements.resultArea && elements.resultArea.innerHTML) {
+      const clearBar = document.createElement("div");
+      clearBar.className = "result-clear-bar";
+      clearBar.innerHTML = `<button type="button" class="result-clear-btn" data-clear-results="true">✕ Thu gọn kết quả</button>`;
+      elements.resultArea.prepend(clearBar);
     }
   } catch (err) {
     renderError(
@@ -516,6 +532,14 @@ elements.form.addEventListener("submit", async (e) => {
 });
 
 elements.resultArea.addEventListener("click", (e) => {
+  if (e.target.closest("[data-clear-results]")) {
+    elements.resultArea.innerHTML = "";
+    lastSearchData = null;
+    towerMap.setSearchHighlights([]);
+    tower3d.setSearchHighlights([]);
+    return;
+  }
+
   const btn = e.target.closest("[data-locate-floor]");
   if (!btn) return;
 
@@ -527,22 +551,26 @@ elements.resultArea.addEventListener("click", (e) => {
     const matched = (lastSearchData && lastSearchData.records || []).find(
       (r) => String(r.stt || "").toUpperCase() === String(stt || "").toUpperCase()
     );
-    tower3d.focusLocation({
-      floor,
-      zone,
-      stt,
-      hoTen: matched ? matched.hoTen : "",
-      phapDanh: matched ? matched.phapDanh : "",
-      sheetName: matched ? matched.khuVuc : `Tầng ${floor}`,
-      record: matched || null
-    });
+    if (monkAgent) monkAgent.closePanel();
+    tower3d.focusLocation(
+      {
+        floor,
+        zone,
+        stt,
+        hoTen: matched ? matched.hoTen : "",
+        phapDanh: matched ? matched.phapDanh : "",
+        sheetName: matched ? matched.khuVuc : `Tầng ${floor}`,
+        record: matched || null
+      },
+      { showHud: true }
+    );
   } else {
     towerMap.openFloor(floor, { targetZone: zone, focusStt: stt });
   }
   elements.towerPanel.scrollIntoView({ behavior: "smooth", block: "start" });
 });
 
-createMonkAgentController({
+monkAgent = createMonkAgentController({
   widgetEl: document.getElementById("monkWidget"),
   avatarMountEl: document.getElementById("monkAvatarMount"),
   avatarBtnEl: document.getElementById("btnMonkAvatar"),
@@ -557,21 +585,15 @@ createMonkAgentController({
   micBtnEl: document.getElementById("btnMonkMic"),
   micStatusEl: document.getElementById("monkMicStatus"),
   appStore,
-  onSearchResults: (data, { tuKhoa, locThem }) => {
-    activateTab("tracuu");
-    if (elements.tuKhoa) elements.tuKhoa.value = tuKhoa || "";
-    if (elements.locThem) elements.locThem.value = locThem || "";
+  onPanelOpen: () => {
+    // Đóng thông báo HUD dưới Tháp 3D khi mở hộp thoại Chú Tiểu để không bao giờ bị đè lên nhau
+    if (tower3d) tower3d.hideHud();
+  },
+  onSearchResults: (data) => {
+    // Chỉ đánh dấu vị trí trên Tháp 3D/2D, KHÔNG đổ trùng thẻ sang khung bên trái gây rối mắt
     elements.errorBox.innerHTML = "";
-    lastSearchData = data;
-    const snap = appStore.getSnapshot();
-    renderResults(elements.resultArea, data, {
-      showPhoto: appStore.shouldDisplayPhoto("search"),
-      photoDeliveryMode: snap.photoDeliveryMode,
-      hideEmptyPhotoFrame: snap.hideEmptyPhotoFrame,
-      showFeeVisit: snap.showFeeVisit,
-      showLocateBtn: snap.showMap2D,
-      isAdmin: snap.isAdminLoggedIn
-    });
+    elements.resultArea.innerHTML = "";
+    lastSearchData = null;
     towerMap.setSearchHighlights(data.records || []);
     tower3d.setSearchHighlights(data.records || []);
   },
@@ -580,7 +602,7 @@ createMonkAgentController({
     const snap = appStore.getSnapshot();
     if (snap.showMap2D) {
       setTowerViewMode("3d");
-      tower3d.focusLocation(loc);
+      tower3d.focusLocation(loc, { showHud: true });
       elements.towerPanel.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   },
