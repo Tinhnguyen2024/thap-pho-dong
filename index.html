@@ -19,7 +19,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
   <link rel="stylesheet" href="css/style.css?v=4.15">
   <link rel="stylesheet" href="css/tower.css?v=4.14">
-  <link rel="stylesheet" href="css/monk3d.css?v=5.7">
+  <link rel="stylesheet" href="css/monk3d.css?v=6.0">
 </head>
 <body>
   <header class="site-header">
@@ -116,6 +116,21 @@
               </div>
               <div class="f3d-status-bar" id="floor3dStatus" hidden></div>
               <div class="d3d-mount" id="floor3dMount"></div>
+
+              <!-- BẢNG ĐIỀU KHIỂN CHÚ TIỂU 1M7 ĐI CỬA & LÊN XUỐNG TẦNG -->
+              <div class="f3d-controls" id="floor3dControls" aria-label="Điều khiển Chú Tiểu di chuyển">
+                <div class="f3d-dpad">
+                  <button type="button" class="f3d-pad-btn up" data-f3d-move="up" aria-label="Đi tới">▲</button>
+                  <button type="button" class="f3d-pad-btn left" data-f3d-move="left" aria-label="Qua trái">◀</button>
+                  <button type="button" class="f3d-pad-btn down" data-f3d-move="down" aria-label="Đi lùi">▼</button>
+                  <button type="button" class="f3d-pad-btn right" data-f3d-move="right" aria-label="Qua phải">▶</button>
+                </div>
+                <div class="f3d-floor-steps">
+                  <button type="button" class="f3d-step-btn" data-f3d-floor-step="up">⬆️ Lên tầng</button>
+                  <button type="button" class="f3d-step-btn" data-f3d-floor-step="down">⬇️ Xuống tầng</button>
+                  <button type="button" class="f3d-enter-btn" data-f3d-enter-near="true" hidden>🚪 Vào Cửa</button>
+                </div>
+              </div>
             </div>
 
             <!-- MÔ HÌNH CỬA 3D: ĐỨNG TRƯỚC CỬA CÙNG CHÚ TIỂU 3D CAO 1M7 -->
@@ -127,8 +142,12 @@
                   <span class="d3d-title" id="door3dTitle">Tầng 1 • Cửa I</span>
                 </div>
                 <div class="d3d-toolbar-right">
+                  <button type="button" class="tool-btn" id="btnDoor3dPrevZone" title="Sang Cửa trước">◀</button>
                   <select class="tool-select" id="door3dZoneSelect" aria-label="Đổi nhanh Cửa"></select>
-                  <button type="button" class="tool-btn" id="btnDoor3dReset" title="Xem toàn bộ tủ">🔄 Toàn tủ</button>
+                  <button type="button" class="tool-btn" id="btnDoor3dNextZone" title="Sang Cửa tiếp theo">▶</button>
+                  <button type="button" class="tool-btn" id="btnDoor3dFloorUp" title="Đi lên tầng trên">⬆️</button>
+                  <button type="button" class="tool-btn" id="btnDoor3dFloorDown" title="Đi xuống tầng dưới">⬇️</button>
+                  <button type="button" class="tool-btn" id="btnDoor3dReset" title="Xem toàn bộ tủ">🔄</button>
                 </div>
               </div>
               <div class="d3d-legend">
@@ -920,6 +939,6 @@
   <!-- THÔNG BÁO TRẠNG THÁI NGẮN -->
   <div class="pwa-status-toast" id="pwaStatusToast" role="status" aria-live="polite" hidden></div>
 
-  <script type="module" src="js/main.js?v=5.9"></script></script>
+  <script type="module" src="js/main.js?v=6.0"></script></script>
 </body>
 </html>

@@ -262,9 +262,47 @@ function makeCompactNameTagTexture(THREE, { stt, hoTen, phapDanh }) {
   return tex;
 }
 
+function makeMonkBubbleTexture(THREE, title = "🙏 Thí chủ tìm ai?", sub = "Nhấn để gõ hoặc nói tên") {
+  const c = document.createElement("canvas");
+  c.width = 440;
+  c.height = 140;
+  const ctx = c.getContext("2d");
+  ctx.clearRect(0, 0, 440, 140);
+
+  ctx.fillStyle = "rgba(255, 253, 245, 0.97)";
+  ctx.strokeStyle = "#eab308";
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.roundRect(10, 8, 420, 102, 22);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#eab308";
+  ctx.beginPath();
+  ctx.moveTo(204, 110);
+  ctx.lineTo(236, 110);
+  ctx.lineTo(220, 134);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = "#7c1414";
+  ctx.font = "bold 32px 'Segoe UI', Roboto, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(title, 220, 44);
+
+  ctx.fillStyle = "#6b5344";
+  ctx.font = "600 20px 'Segoe UI', Roboto, sans-serif";
+  ctx.fillText(sub, 220, 84);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 /**
  * Dựng Chú Tiểu 3D toàn thân đứng thẳng bên cạnh tủ (không che ô, không vẽ thước số xanh)
- * Đỉnh đầu được căn chỉnh chính xác bằng targetTopY (ngang kệ N)
+ * Đỉnh đầu được căn chỉnh chính xác bằng targetTopY (ngang kệ N) + bong bóng thoại "🙏 Thí chủ tìm ai?"
  */
 function buildStandingMonk3D(THREE, targetTopY) {
   const outer = new THREE.Group();
@@ -396,7 +434,17 @@ function buildStandingMonk3D(THREE, targetTopY) {
   const scaleFactor = targetTopY / 1.70;
   rig.scale.setScalar(scaleFactor);
 
-  return { outer, rig, headGroup };
+  // Bong bóng thoại "🙏 Thí chủ tìm ai?" nổi phía trên đầu Chú Tiểu 1m7 (bấm trực tiếp để hỏi!)
+  const bubbleTex = makeMonkBubbleTexture(THREE, "🙏 Thí chủ tìm ai?", "Chạm để gõ hoặc nói tên");
+  const bubbleSprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: bubbleTex, transparent: true, depthTest: false })
+  );
+  bubbleSprite.scale.set(0.86, 0.27, 1);
+  bubbleSprite.position.set(0, targetTopY + 0.24, 0.08);
+  bubbleSprite.renderOrder = 22;
+  outer.add(bubbleSprite);
+
+  return { outer, rig, headGroup, bubbleSprite };
 }
 
 export function createDoorCabinet3DController({
@@ -404,6 +452,10 @@ export function createDoorCabinet3DController({
   mountEl,
   titleEl,
   zoneSelectEl,
+  prevZoneBtnEl,
+  nextZoneBtnEl,
+  floorUpBtnEl,
+  floorDownBtnEl,
   backBtnEl,
   backFloorBtnEl,
   resetBtnEl,
@@ -778,7 +830,7 @@ export function createDoorCabinet3DController({
       monkObj.outer.position.set(-cabW / 2 - 0.56, 0, 0.08);
       monkObj.outer.rotation.y = 0.28;
       monkObj.outer.traverse((obj) => {
-        if (obj.isMesh) {
+        if (obj.isMesh || obj.isSprite) {
           obj.userData = { isMonk: true };
           state.clickableMonkMeshes.push(obj);
         }
@@ -1099,6 +1151,41 @@ export function createDoorCabinet3DController({
   if (resetBtnEl) {
     resetBtnEl.addEventListener("click", () => resetCameraToFullCabinet());
   }
+
+  function stepZone(delta) {
+    const idx = ALL_ZONES.indexOf(state.zone);
+    const nextIdx = (idx + delta + ALL_ZONES.length) % ALL_ZONES.length;
+    state.zone = ALL_ZONES[nextIdx];
+    renderZoneSelect();
+    if (titleEl) titleEl.textContent = `${state.sheetName || "Tầng " + state.floor} • Cửa ${state.zone}`;
+    if (cachedFloorData && cachedFloorData.ok) {
+      buildCabinet3D(cachedFloorData.slots || [], null);
+    } else if (state.floor) {
+      openDoor({ floor: state.floor, zone: state.zone });
+    }
+  }
+
+  function stepFloor(delta) {
+    const snap = appStore.getSnapshot();
+    const total = Math.max(1, Math.min(12, Number(snap.totalFloors) || 6));
+    let next = (parseInt(state.floor, 10) || 1) + delta;
+    while (next >= 1 && next <= total) {
+      if (appStore.canEnterFloor(next)) {
+        openDoor({ floor: String(next), zone: state.zone });
+        return;
+      }
+      next += delta;
+    }
+    if (delta < 0 && onBackToTower) {
+      active = false;
+      onBackToTower();
+    }
+  }
+
+  if (prevZoneBtnEl) prevZoneBtnEl.addEventListener("click", () => stepZone(-1));
+  if (nextZoneBtnEl) nextZoneBtnEl.addEventListener("click", () => stepZone(1));
+  if (floorUpBtnEl) floorUpBtnEl.addEventListener("click", () => stepFloor(1));
+  if (floorDownBtnEl) floorDownBtnEl.addEventListener("click", () => stepFloor(-1));
 
   if (zoneSelectEl) {
     zoneSelectEl.addEventListener("change", () => {

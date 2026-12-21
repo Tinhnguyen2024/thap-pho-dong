@@ -31,9 +31,20 @@ function isPhoneLike(raw) {
   return digits.length >= 7 && digits.length <= 12;
 }
 
+const NUM_TO_ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
+
+function parseZoneToken(tok) {
+  const s = String(tok || "").trim().toUpperCase();
+  if (NUM_TO_ROMAN.includes(s) && s !== "") return s;
+  const n = parseInt(s, 10);
+  if (!isNaN(n) && n >= 1 && n <= 11) return NUM_TO_ROMAN[n];
+  return null;
+}
+
 /**
  * Phân loại ý định người dùng:
  * - "greeting": chào hỏi đơn thuần
+ * - "navigate": điều khiển Chú Tiểu đi đến Cửa / lên xuống Tầng
  * - "offtopic": hỏi việc ngoài phạm vi tra cứu -> trả lời "đang bận tu tập"
  * - "search": tra cứu tên / pháp danh / mã vị trí / SĐT (tự tách bộ lọc tầng/năm nếu có)
  */
@@ -49,6 +60,24 @@ export function analyzeUserMessage(rawText) {
   // 1. Mã vị trí (VD: II.L15) hoặc số điện thoại -> chắc chắn là tra cứu
   if (isLocationCodeLike(original) || isPhoneLike(original)) {
     return { type: "search", tuKhoa: original, locThem: "", explicitLookup: true };
+  }
+
+  // 1b. Lệnh điều khiển Chú Tiểu đi lên/xuống tầng hoặc đi đến Cửa cụ thể
+  if (/^(len|di len|len tang tren|tang tren|len 1 tang|len mot tang)$/.test(normClean)) {
+    return { type: "navigate", delta: 1 };
+  }
+  if (/^(xuong|di xuong|xuong tang duoi|tang duoi|xuong 1 tang|xuong mot tang)$/.test(normClean)) {
+    return { type: "navigate", delta: -1 };
+  }
+  const navFloorDoor = normClean.match(
+    /^(?:(?:di|len|xuong|vao|den|toi|qua|mo|xem|dan den)\s+)*(?:tang\s*(\d{1,2}))?(?:\s*(?:cua)\s*([ivx]{1,4}|\d{1,2}))?$/i
+  );
+  if (navFloorDoor && (navFloorDoor[1] || navFloorDoor[2])) {
+    const floor = navFloorDoor[1] ? String(parseInt(navFloorDoor[1], 10)) : null;
+    const zone = navFloorDoor[2] ? parseZoneToken(navFloorDoor[2]) : null;
+    if (floor || zone) {
+      return { type: "navigate", floor, zone };
+    }
   }
 
   // 2. Lời chào đơn thuần
@@ -569,6 +598,7 @@ export function createMonkAgentController({
   micStatusEl,
   appStore,
   onPanelOpen,
+  onNavigate,
   onSearchResults,
   onGuideToLocation,
   onOpenDetailCard
@@ -798,9 +828,25 @@ export function createMonkAgentController({
     if (intent.type === "greeting") {
       avatar3d.setMood("idle");
       const reply =
-        "🙏 A Di Đà Phật! Thí chủ tìm ai trong Tháp Phổ Đồng ạ? Thí chủ có thể gõ hoặc bấm 🎤 nói họ tên, pháp danh, mã vị trí (VD: II.L15) hoặc số điện thoại.";
+        "🙏 A Di Đà Phật! Thí chủ tìm ai trong Tháp Phổ Đồng ạ? Thí chủ có thể gõ hoặc bấm 🎤 nói họ tên, pháp danh, mã vị trí (VD: II.L15) hoặc bảo tiểu tăng đi tới Tầng / Cửa cần xem.";
       appendMessage("bot", escapeHtml(reply));
       if (fromVoice) speakVietnamese("A Di Đà Phật! Thí chủ tìm ai trong Tháp Phổ Đồng ạ?");
+      return;
+    }
+
+    if (intent.type === "navigate") {
+      avatar3d.setMood("guiding", 4);
+      const destParts = [];
+      if (intent.delta === 1) destParts.push("tầng trên");
+      else if (intent.delta === -1) destParts.push("tầng dưới");
+      if (intent.floor) destParts.push(`Tầng ${intent.floor}`);
+      if (intent.zone) destParts.push(`Cửa ${intent.zone}`);
+      const destStr = destParts.join(" • ") || "vị trí yêu cầu";
+      const reply = `🙏 A Di Đà Phật! Tiểu tăng mời thí chủ đi tới ${destStr} ạ.`;
+      appendMessage("bot", escapeHtml(reply));
+      closePanel();
+      if (onNavigate) onNavigate(intent);
+      if (fromVoice) speakVietnamese(`A Di Đà Phật! Tiểu tăng mời thí chủ tới ${destStr} ạ.`);
       return;
     }
 

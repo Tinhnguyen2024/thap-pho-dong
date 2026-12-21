@@ -25,8 +25,32 @@ const ZONE_RECTS = {
 const BOARD_W = 12.8;
 const BOARD_D = 8.9;
 
+// Đồ thị điểm đi bộ thực tế trên Lối Đi (tránh hoàn toàn Giếng Trời, Vách Tường và 11 tủ Cửa)
+const WAYPOINTS = {
+  STAIRS: { x: -4.25, z: -2.05, next: ["I"] },
+  I:      { x: -3.85, z: -2.05, next: ["STAIRS", "II"], zone: "I", faceYaw: Math.PI },
+  II:     { x: -1.10, z: -2.05, next: ["I", "III"], zone: "II", faceYaw: Math.PI },
+  III:    { x:  1.95, z: -2.05, next: ["II", "NE"], zone: "III", faceYaw: Math.PI },
+  NE:     { x:  3.32, z: -2.05, next: ["III", "IV"] },
+  IV:     { x:  3.32, z: -1.75, next: ["NE", "V"], zone: "IV", faceYaw: Math.PI / 2 },
+  V:      { x:  3.32, z:  0.00, next: ["IV", "VI"], zone: "V", faceYaw: Math.PI / 2 },
+  VI:     { x:  3.32, z:  1.75, next: ["V", "SE"], zone: "VI", faceYaw: Math.PI / 2 },
+  SE:     { x:  3.32, z:  2.05, next: ["VI", "VII"] },
+  VII:    { x:  1.95, z:  2.05, next: ["SE", "VIII"], zone: "VII", faceYaw: 0 },
+  VIII:   { x: -1.10, z:  2.05, next: ["VII", "IX"], zone: "VIII", faceYaw: 0 },
+  IX:     { x: -3.25, z:  2.05, next: ["VIII", "X"], zone: "IX", faceYaw: 0 },
+  X:      { x: -3.25, z:  1.45, next: ["IX", "XI"], zone: "X", faceYaw: -Math.PI / 2 },
+  XI:     { x: -3.25, z:  0.85, next: ["X"], zone: "XI", faceYaw: -Math.PI / 2 }
+};
+
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
+}
+
+function shortestAngleDiff(from, to) {
+  let d = (to - from + Math.PI) % (Math.PI * 2);
+  if (d < 0) d += Math.PI * 2;
+  return d - Math.PI;
 }
 
 function pctRectToWorld({ l, t, w, h }) {
@@ -37,12 +61,93 @@ function pctRectToWorld({ l, t, w, h }) {
   return { cx, cz, worldW, worldD };
 }
 
+function findNearestWaypointId(x, z) {
+  let best = "II";
+  let bestD = Infinity;
+  Object.entries(WAYPOINTS).forEach(([id, pt]) => {
+    const d = Math.hypot(pt.x - x, pt.z - z);
+    if (d < bestD) {
+      bestD = d;
+      best = id;
+    }
+  });
+  return best;
+}
+
+function findWaypointPath(startId, goalId) {
+  if (startId === goalId) return [WAYPOINTS[goalId]];
+  const queue = [[startId]];
+  const visited = new Set([startId]);
+  while (queue.length) {
+    const path = queue.shift();
+    const cur = path[path.length - 1];
+    const node = WAYPOINTS[cur];
+    if (!node) continue;
+    for (const nxt of node.next) {
+      if (nxt === goalId) {
+        return [...path, nxt].map((id) => WAYPOINTS[id]);
+      }
+      if (!visited.has(nxt)) {
+        visited.add(nxt);
+        queue.push([...path, nxt]);
+      }
+    }
+  }
+  return [WAYPOINTS[goalId]];
+}
+
 /**
- * Vẽ mặt trên của mỗi khối Cửa 3D theo đúng tỉ lệ ngang/dọc thật:
- * - Tên CỬA I..XI
- * - Số ô Trống / Tổng (hoặc ★ khớp tìm kiếm)
- * - Biểu đồ thanh màu Trống / Đã ĐK / Sinh phần / Thủy táng / Khác y hệt bản 2D!
+ * Kiểm tra tọa độ (x, z) có nằm trên vùng Lối Đi hợp lệ không (tránh Giếng trời, Vách tường, Tủ)
  */
+function isWalkablePoint(x, z) {
+  // Giới hạn biên hành lang bên trong 11 tủ
+  if (x < -4.35 || x > 3.55 || z < -2.35 || z > 2.35) return false;
+  // Giếng trời + Vách tường trung tâm: x in [-3.05, 2.75], z in [-1.55, 1.55]
+  if (x > -3.05 && x < 2.75 && z > -1.55 && z < 1.55) return false;
+  // Tủ XI & X bên trái chặn phía x < -3.05 khi z > 0.35 (chỉ chừa khe hành lang hẹp tại x ~ -3.25)
+  if (x < -3.55 && z > -1.35) return false;
+  return true;
+}
+
+function makeSpeechBubbleTexture(THREE, title, sub = "Nhấn để nói hoặc gõ tên") {
+  const c = document.createElement("canvas");
+  c.width = 460;
+  c.height = 148;
+  const ctx = c.getContext("2d");
+  ctx.clearRect(0, 0, 460, 148);
+
+  ctx.fillStyle = "rgba(255, 253, 245, 0.97)";
+  ctx.strokeStyle = "#eab308";
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.roundRect(10, 8, 440, 108, 24);
+  ctx.fill();
+  ctx.stroke();
+
+  // Đuôi bong bóng chỉ xuống đầu Chú Tiểu
+  ctx.fillStyle = "#eab308";
+  ctx.beginPath();
+  ctx.moveTo(214, 116);
+  ctx.lineTo(246, 116);
+  ctx.lineTo(230, 142);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = "#7c1414";
+  ctx.font = "bold 32px 'Segoe UI', Roboto, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(title.slice(0, 28), 230, 46);
+
+  ctx.fillStyle = "#6b5344";
+  ctx.font = "600 21px 'Segoe UI', Roboto, sans-serif";
+  ctx.fillText(sub.slice(0, 34), 230, 88);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function makeCabinetTopTexture(THREE, zone, stats, { worldW, worldD }) {
   const aspect = worldW / Math.max(0.1, worldD);
   const c = document.createElement("canvas");
@@ -61,12 +166,10 @@ function makeCabinetTopTexture(THREE, zone, stats, { worldW, worldD }) {
   ctx.fillStyle = isHi ? "#8a2c0f" : "#5d2e17";
   ctx.fillRect(0, 0, W, H);
 
-  // Khung viền nổi bật
   ctx.strokeStyle = isHi ? "#fde047" : "#d99b26";
   ctx.lineWidth = isHi ? 12 : 8;
   ctx.strokeRect(5, 5, W - 10, H - 10);
 
-  // Chữ "Cửa" nhỏ góc trên trái ở Cửa I giống 2D
   if (zone === "I") {
     ctx.fillStyle = "#ffd700";
     ctx.font = "italic bold 22px Georgia, serif";
@@ -75,7 +178,6 @@ function makeCabinetTopTexture(THREE, zone, stats, { worldW, worldD }) {
     ctx.fillText("Cửa", 18, 14);
   }
 
-  // Số La Mã Cửa I..XI lớn rõ
   const titleSize = Math.round(Math.min(W * 0.28, H * 0.34, 72));
   ctx.fillStyle = "#ffffff";
   ctx.font = `bold ${titleSize}px Georgia, 'Times New Roman', serif`;
@@ -83,7 +185,6 @@ function makeCabinetTopTexture(THREE, zone, stats, { worldW, worldD }) {
   ctx.textBaseline = "middle";
   ctx.fillText(zone, W / 2, H * 0.34);
 
-  // Dòng thống kê Trống / Tổng
   const subSize = Math.round(Math.min(W * 0.095, H * 0.135, 26));
   ctx.fillStyle = isHi ? "#fef08a" : "#ffeaa7";
   ctx.font = `bold ${subSize}px 'Segoe UI', Roboto, sans-serif`;
@@ -92,7 +193,6 @@ function makeCabinetTopTexture(THREE, zone, stats, { worldW, worldD }) {
     : `Trống: ${stats.g} / ${stats.total}`;
   ctx.fillText(subTxt, W / 2, H * 0.63);
 
-  // Thanh biểu đồ 5 màu (Trống / Đã ĐK / Sinh phần / Thủy táng / Khác) y hệt 2D
   if (stats.total > 0) {
     const padX = Math.round(W * 0.08);
     const barW = W - padX * 2;
@@ -129,9 +229,6 @@ function makeCabinetTopTexture(THREE, zone, stats, { worldW, worldD }) {
   return tex;
 }
 
-/**
- * Vẽ mặt tiền tủ (hướng ra Lối đi) thể hiện trực quan các hàng kệ thực tế của Cửa đó
- */
 function makeCabinetFrontShelvesTexture(THREE, stats) {
   const c = document.createElement("canvas");
   c.width = 256;
@@ -149,7 +246,6 @@ function makeCabinetFrontShelvesTexture(THREE, stats) {
   const rowH = availH / rows;
   const colW = availW / cols;
 
-  // Tỉ lệ màu thực tế của cửa để tô các ô thu nhỏ
   const total = Math.max(1, stats.total);
   const gEnd = stats.g / total;
   const rEnd = gEnd + stats.r / total;
@@ -160,7 +256,6 @@ function makeCabinetFrontShelvesTexture(THREE, stats) {
   const totalCells = rows * cols;
   for (let r = 0; r < rows; r++) {
     const py = pad + r * rowH;
-    // Thanh kệ vàng mảnh
     ctx.fillStyle = "#c8962e";
     ctx.fillRect(pad, py + rowH - 2, availW, 2);
 
@@ -218,24 +313,27 @@ function makeFloorTextTexture(THREE, text, { bg = null, fg = "#6e4e35", w = 320,
 }
 
 /**
- * Chú Tiểu 3D chuẩn chiều cao 1m70 đứng trên Lối đi để làm chuẩn tỉ lệ với toàn bộ 11 tủ Cửa trên tầng
+ * Chú Tiểu 3D 1m70 có hoạt ảnh bước đi, vung tay áo, quay đầu & bong bóng hỏi "🙏 Thí chủ tìm ai?"
  */
 function buildWalkwayMonk170(THREE, heightM = 1.70) {
-  const grp = new THREE.Group();
+  const outer = new THREE.Group();
   const rig = new THREE.Group();
-  grp.add(rig);
+  outer.add(rig);
 
   const skinMat = new THREE.MeshStandardMaterial({ color: 0xfbe0c4, roughness: 0.6 });
+  const blushMat = new THREE.MeshStandardMaterial({ color: 0xf8a5a5, roughness: 0.7, transparent: true, opacity: 0.5 });
   const robeMat = new THREE.MeshStandardMaterial({ color: 0x8d5524, roughness: 0.76 });
   const sashMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.4 });
   const sandalMat = new THREE.MeshStandardMaterial({ color: 0x4a2511, roughness: 0.85 });
   const eyeMat = new THREE.MeshStandardMaterial({ color: 0x1f140e, roughness: 0.2 });
 
-  [-0.08, 0.08].forEach((fx) => {
-    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.055, 0.19), sandalMat);
-    foot.position.set(fx, 0.028, 0.02);
-    rig.add(foot);
-  });
+  const leftFoot = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.055, 0.19), sandalMat);
+  leftFoot.position.set(-0.08, 0.028, 0.02);
+  rig.add(leftFoot);
+
+  const rightFoot = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.055, 0.19), sandalMat);
+  rightFoot.position.set(0.08, 0.028, 0.02);
+  rig.add(rightFoot);
 
   const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.26, 0.82, 18), robeMat);
   lower.position.y = 0.46;
@@ -261,24 +359,65 @@ function buildWalkwayMonk170(THREE, heightM = 1.70) {
   colR.rotation.z = 0.36;
   rig.add(colR);
 
-  const hands = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 10), skinMat);
+  const leftArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.31, 6, 10), robeMat);
+  leftArm.position.set(-0.20, 1.06, 0.08);
+  leftArm.rotation.z = 0.25;
+  leftArm.rotation.x = 0.35;
+  rig.add(leftArm);
+
+  const rightArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.31, 6, 10), robeMat);
+  rightArm.position.set(0.20, 1.06, 0.08);
+  rightArm.rotation.z = -0.25;
+  rightArm.rotation.x = 0.35;
+  rig.add(rightArm);
+
+  const hands = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 10), skinMat);
   hands.scale.set(0.85, 1.1, 0.7);
   hands.position.set(0, 1.04, 0.21);
   rig.add(hands);
 
+  const headGroup = new THREE.Group();
+  headGroup.position.y = 1.525;
+  rig.add(headGroup);
+
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.175, 18, 18), skinMat);
-  head.position.y = 1.525;
   head.castShadow = true;
-  rig.add(head);
+  headGroup.add(head);
 
   [-0.055, 0.055].forEach((ex) => {
     const eye = new THREE.Mesh(new THREE.SphereGeometry(0.019, 8, 8), eyeMat);
-    eye.position.set(ex, 1.54, 0.16);
-    rig.add(eye);
+    eye.position.set(ex, 0.015, 0.16);
+    headGroup.add(eye);
   });
 
+  [-0.09, 0.09].forEach((bx) => {
+    const blush = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 8), blushMat);
+    blush.scale.set(1.2, 0.7, 0.35);
+    blush.position.set(bx, -0.025, 0.152);
+    headGroup.add(blush);
+  });
+
+  const smile = new THREE.Mesh(
+    new THREE.TorusGeometry(0.034, 0.006, 6, 12, Math.PI * 0.85),
+    new THREE.MeshBasicMaterial({ color: 0x993d2b })
+  );
+  smile.position.set(0, -0.044, 0.162);
+  smile.rotation.z = Math.PI * 1.075;
+  headGroup.add(smile);
+
   rig.scale.setScalar(heightM / 1.70);
-  return grp;
+
+  // Bong bóng thoại "🙏 Thí chủ tìm ai?" nổi ngay trên đầu Chú Tiểu 1m7 (bấm được!)
+  const bubbleTex = makeSpeechBubbleTexture(THREE, "🙏 Thí chủ tìm ai?");
+  const bubbleSprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: bubbleTex, transparent: true, depthTest: false })
+  );
+  bubbleSprite.scale.set(2.35, 0.76, 1);
+  bubbleSprite.position.set(0, heightM + 0.56, 0);
+  bubbleSprite.renderOrder = 25;
+  outer.add(bubbleSprite);
+
+  return { outer, rig, headGroup, leftFoot, rightFoot, leftArm, rightArm, bubbleSprite };
 }
 
 export function createFloorMap3DController({
@@ -289,6 +428,7 @@ export function createFloorMap3DController({
   resetBtnEl,
   refreshBtnEl,
   statusEl,
+  controlsEl,
   appStore,
   onBackToTower,
   onSelectDoor,
@@ -299,6 +439,7 @@ export function createFloorMap3DController({
   let scene = null;
   let camera = null;
   let floorGroup = null;
+  let monkActor = null;
   let rafId = 0;
   let active = false;
   let ready = false;
@@ -309,20 +450,38 @@ export function createFloorMap3DController({
     floor: "1",
     sheetName: "Tầng 1",
     isSpecialFloor: false,
-    zoneStats: new Map(), // zone -> { total, g, r, b, y, o, hi, numShelves, maxCol }
+    zoneStats: new Map(),
     highlightKeys: new Set(),
     clickableZones: [],
     clickableMonkMeshes: [],
+    clickableStairs: [],
+    floorPlaneMesh: null,
     zoneMeshes: new Map(),
-    hoveredZone: null
+    hoveredZone: null,
+    nearZone: null
+  };
+
+  // Trạng thái di chuyển của Chú Tiểu 1m7 trên Lối Đi
+  const walk = {
+    x: -1.10,
+    y: 0,
+    z: -2.05,
+    yaw: 0.4,
+    targetYaw: 0.4,
+    queue: [],
+    onArrive: null,
+    climbingDir: 0, // +1 lên tầng, -1 xuống tầng
+    climbTimer: 0,
+    keys: { up: false, down: false, left: false, right: false },
+    isMoving: false
   };
 
   const orbit = {
     yaw: 0,
-    pitch: 0.90,
+    pitch: 0.88,
     dist: 15.8,
     goalYaw: 0,
-    goalPitch: 0.90,
+    goalPitch: 0.88,
     goalDist: 15.8,
     dragging: false,
     moved: false,
@@ -332,6 +491,101 @@ export function createFloorMap3DController({
     lastY: 0,
     pinchDist: 0
   };
+
+  function setMonkBubble(title, sub = "Nhấn Chú Tiểu để hỏi") {
+    if (!THREE || !monkActor || !monkActor.bubbleSprite) return;
+    const mat = monkActor.bubbleSprite.material;
+    if (mat.map) mat.map.dispose();
+    mat.map = makeSpeechBubbleTexture(THREE, title, sub);
+    mat.needsUpdate = true;
+  }
+
+  function getAdjacentAccessibleFloor(delta) {
+    const snap = appStore.getSnapshot();
+    const total = Math.max(1, Math.min(12, Number(snap.totalFloors) || 6));
+    let cur = parseInt(state.floor, 10) || 1;
+    let next = cur + delta;
+    while (next >= 1 && next <= total) {
+      if (appStore.canEnterFloor(next)) return String(next);
+      next += delta;
+    }
+    return null;
+  }
+
+  function updateControlsUi() {
+    if (!controlsEl) return;
+    const upFloor = getAdjacentAccessibleFloor(1);
+    const downFloor = getAdjacentAccessibleFloor(-1);
+    const nearBtn = controlsEl.querySelector("[data-f3d-enter-near]");
+    const upBtn = controlsEl.querySelector("[data-f3d-floor-step='up']");
+    const downBtn = controlsEl.querySelector("[data-f3d-floor-step='down']");
+
+    if (nearBtn) {
+      if (state.nearZone) {
+        nearBtn.hidden = false;
+        nearBtn.textContent = `🚪 Vào Cửa ${state.nearZone}`;
+      } else {
+        nearBtn.hidden = true;
+      }
+    }
+    if (upBtn) {
+      upBtn.disabled = !upFloor;
+      upBtn.textContent = upFloor ? `⬆️ Lên T${upFloor}` : "⬆️ Đỉnh tháp";
+    }
+    if (downBtn) {
+      downBtn.textContent = downFloor ? `⬇️ Xuống T${downFloor}` : "⬇️ Về Tháp 3D";
+    }
+  }
+
+  function walkMonkToWaypoint(goalId, onArrive = null) {
+    const startId = findNearestWaypointId(walk.x, walk.z);
+    const pts = findWaypointPath(startId, goalId);
+    walk.queue = pts.map((p) => ({ x: p.x, z: p.z, faceYaw: p.faceYaw }));
+    walk.onArrive = onArrive;
+    walk.climbingDir = 0;
+  }
+
+  function walkMonkToDoor(zone, { autoEnter = true } = {}) {
+    if (!WAYPOINTS[zone]) {
+      if (autoEnter && onSelectDoor) onSelectDoor({ floor: state.floor, zone });
+      return;
+    }
+    setMonkBubble(`🚶 Đang đến Cửa ${zone}...`, "Vui lòng chờ giây lát");
+    walkMonkToWaypoint(zone, () => {
+      setMonkBubble("🙏 Thí chủ tìm ai?", "Nhấn để nói hoặc gõ tên");
+      if (autoEnter && onSelectDoor) {
+        onSelectDoor({ floor: state.floor, zone });
+      }
+    });
+  }
+
+  function travelFloorViaStairs(delta) {
+    const targetFloor = getAdjacentAccessibleFloor(delta);
+    if (delta > 0 && !targetFloor) return;
+
+    const label =
+      delta > 0
+        ? `⬆️ Đang lên Tầng ${targetFloor}...`
+        : targetFloor
+          ? `⬇️ Đang xuống Tầng ${targetFloor}...`
+          : "⬇️ Xuống Tầng Trệt...";
+    setMonkBubble(label, "Đi theo cầu thang");
+
+    walkMonkToWaypoint("STAIRS", () => {
+      walk.climbingDir = delta > 0 ? 1 : -1;
+      walk.climbTimer = 0.45;
+      setTimeout(() => {
+        walk.climbingDir = 0;
+        walk.y = 0;
+        if (targetFloor) {
+          openFloor(targetFloor, { spawnAtStairs: true });
+        } else if (delta < 0 && onBackToTower) {
+          active = false;
+          onBackToTower();
+        }
+      }, 360);
+    });
+  }
 
   function clearGroup(grp) {
     if (!grp) return;
@@ -398,11 +652,13 @@ export function createFloorMap3DController({
     state.zoneStats = map;
   }
 
-  function buildFloor3DScene() {
+  function buildFloor3DScene({ spawnAtStairs = false } = {}) {
     if (!THREE || !floorGroup) return;
     clearGroup(floorGroup);
     state.clickableZones = [];
     state.clickableMonkMeshes = [];
+    state.clickableStairs = [];
+    state.floorPlaneMesh = null;
     state.zoneMeshes.clear();
     state.hoveredZone = null;
 
@@ -410,9 +666,8 @@ export function createFloorMap3DController({
     const personCm = Number(snap.personHeightCm) || 170;
     const shelfCm = Number(snap.shelfHeightCm) || 11;
     const baseCm = Number(snap.baseHeightCm) || 10;
-    const personM = personCm / 100; // Chuẩn Chú Tiểu 1m70 (1.70 đơn vị)
+    const personM = personCm / 100;
 
-    // Vật liệu kiến trúc mặt bằng tầng
     const slabMat = new THREE.MeshStandardMaterial({ color: 0xf4ebd9, roughness: 0.82 });
     const outerRimMat = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.58, metalness: 0.12 });
     const goldMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.3, metalness: 0.68 });
@@ -428,18 +683,18 @@ export function createFloorMap3DController({
     const stairDarkMat = new THREE.MeshStandardMaterial({ color: 0xc2ae8e, roughness: 0.8 });
     const railMat = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.5 });
 
-    // 1. Sàn tầng chính (12.8m x 8.9m)
+    // 1. Sàn tầng chính (click được vào Lối đi để dẫn Chú Tiểu bước tới!)
     const slab = new THREE.Mesh(new THREE.BoxGeometry(BOARD_W + 0.5, 0.30, BOARD_D + 0.5), slabMat);
     slab.position.y = -0.15;
     slab.receiveShadow = true;
     floorGroup.add(slab);
+    state.floorPlaneMesh = slab;
 
     const grid = new THREE.GridHelper(Math.max(BOARD_W, BOARD_D), 24, 0xd8c8b0, 0xe5d9c5);
     grid.scale.set(1, 1, BOARD_D / BOARD_W);
     grid.position.y = 0.005;
     floorGroup.add(grid);
 
-    // Viền tường bao thấp quanh chu vi tầng
     const rimH = 0.38;
     [
       [BOARD_W + 0.5, rimH, 0.18, 0, rimH / 2, -(BOARD_D / 2 + 0.16)],
@@ -452,10 +707,12 @@ export function createFloorMap3DController({
       floorGroup.add(m);
     });
 
-    // 2. GIẾNG TRỜI trung tâm (mở sâu xuống dưới + lan can gỗ viền vàng)
+    // 2. GIẾNG TRỜI trung tâm + lan can
     const sky = pctRectToWorld({ l: 34.2, t: 31.5, w: 35.5, h: 32.5 });
-    const skyShaftMat = new THREE.MeshStandardMaterial({ color: 0xcab596, roughness: 0.92 });
-    const skyShaft = new THREE.Mesh(new THREE.BoxGeometry(sky.worldW, 1.4, sky.worldD), skyShaftMat);
+    const skyShaft = new THREE.Mesh(
+      new THREE.BoxGeometry(sky.worldW, 1.4, sky.worldD),
+      new THREE.MeshStandardMaterial({ color: 0xcab596, roughness: 0.92 })
+    );
     skyShaft.position.set(sky.cx, -0.71, sky.cz);
     floorGroup.add(skyShaft);
 
@@ -472,7 +729,6 @@ export function createFloorMap3DController({
     skyWellTop.position.set(sky.cx, 0.012, sky.cz);
     floorGroup.add(skyWellTop);
 
-    // Lan can cao 0.90m (tỉ lệ thực so với Chú Tiểu 1m70!)
     const rH = 0.88;
     [
       [sky.worldW, 0.08, 0.11, sky.cx, rH, sky.cz - sky.worldD / 2],
@@ -512,7 +768,7 @@ export function createFloorMap3DController({
     skyLabel.position.set(sky.cx, 0.025, sky.cz);
     floorGroup.add(skyLabel);
 
-    // 3. VÁCH TƯỜNG (cao ~2.25m theo chuẩn Chú Tiểu 1m70)
+    // 3. VÁCH TƯỜNG
     const wallRect = pctRectToWorld({ l: 25.2, t: 31.5, w: 9.0, h: 32.5 });
     const wallBlockH = 2.20;
     const wallTopTex = makeFloorTextTexture(THREE, "VÁCH\nTƯỜNG", {
@@ -537,13 +793,12 @@ export function createFloorMap3DController({
     wallMesh.castShadow = true;
     floorGroup.add(wallMesh);
 
-    // 4. CẦU THANG 3D ĐI TỪ DƯỚI LÊN (hố cầu thang âm dưới sàn y = -1.6m -> bước lên mặt sàn y = 0.0m!)
+    // 4. CẦU THANG 3D ĐI TỪ DƯỚI LÊN (nhấn trực tiếp để Chú Tiểu đi cầu thang xuống/lên tầng!)
     const stairRect = pctRectToWorld({ l: 3.2, t: 19.2, w: 15.5, h: 18.2 });
     const numSteps = 8;
     const stepD = stairRect.worldD / numSteps;
     const totalDrop = 1.60;
 
-    // Giếng hố cầu thang tối nhẹ bên dưới sàn để thấy rõ bậc đi từ tầng dưới lên
     const stairPit = new THREE.Mesh(
       new THREE.BoxGeometry(stairRect.worldW + 0.06, totalDrop + 0.1, stairRect.worldD + 0.06),
       new THREE.MeshStandardMaterial({ color: 0x3b2a1e, roughness: 0.95 })
@@ -551,9 +806,8 @@ export function createFloorMap3DController({
     stairPit.position.set(stairRect.cx, -(totalDrop / 2) - 0.18, stairRect.cz);
     floorGroup.add(stairPit);
 
-    // Các bậc thang đi TỪ DƯỚI (s = 0 sâu nhất -1.45m) LÊN TỚI SÀN TẦNG NÀY (s = numSteps-1 tại y = 0.0m)
     for (let s = 0; s < numSteps; s++) {
-      const topY = -totalDrop + ((s + 1) / numSteps) * totalDrop; // bậc cuối = 0.00m bằng mặt sàn!
+      const topY = -totalDrop + ((s + 1) / numSteps) * totalDrop;
       const stepH = Math.max(0.18, totalDrop + topY);
       const step = new THREE.Mesh(
         new THREE.BoxGeometry(stairRect.worldW - 0.08, stepH, stepD * 0.95),
@@ -565,10 +819,11 @@ export function createFloorMap3DController({
         stairRect.cz - stairRect.worldD / 2 + (s + 0.5) * stepD
       );
       step.receiveShadow = true;
+      step.userData = { isStairs: true };
       floorGroup.add(step);
+      state.clickableStairs.push(step);
     }
 
-    // Lan can bảo vệ mép hố cầu thang (trừ lối bước lên ở phía dưới/phải)
     const stairRailH = 0.85;
     [
       [stairRect.worldW + 0.12, 0.07, 0.08, stairRect.cx, stairRailH, stairRect.cz - stairRect.worldD / 2],
@@ -578,7 +833,6 @@ export function createFloorMap3DController({
       r.position.set(x, y, z);
       floorGroup.add(r);
     });
-    // Cột lan can cầu thang
     [
       [stairRect.cx - stairRect.worldW / 2, stairRect.cz - stairRect.worldD / 2],
       [stairRect.cx + stairRect.worldW / 2, stairRect.cz - stairRect.worldD / 2],
@@ -601,9 +855,11 @@ export function createFloorMap3DController({
     );
     stairLbl.rotation.x = -Math.PI / 2;
     stairLbl.position.set(stairRect.cx, 0.035, stairRect.cz + stairRect.worldD * 0.15);
+    stairLbl.userData = { isStairs: true };
     floorGroup.add(stairLbl);
+    state.clickableStairs.push(stairLbl);
 
-    // 5. Chữ LỐI ĐI trên sàn hành lang
+    // 5. Chữ LỐI ĐI
     const walkTex = makeFloorTextTexture(THREE, "LỐI ĐI", { fg: "#9a7d5e", w: 260, h: 80, fontSize: 36 });
     const walkMat = new THREE.MeshBasicMaterial({ map: walkTex, transparent: true });
     [
@@ -618,20 +874,34 @@ export function createFloorMap3DController({
       floorGroup.add(wm);
     });
 
-    // 6. CHÚ TIỂU 3D CHUẨN CHIỀU CAO 1m70 ĐỨNG TRÊN LỐI ĐI (thay thế Chú Tiểu góc phải & nhấn để hỏi!)
-    const walkwayMonk = buildWalkwayMonk170(THREE, personM);
-    walkwayMonk.position.set(-1.35, 0, -2.05);
-    walkwayMonk.rotation.y = 0.55;
-    walkwayMonk.traverse((obj) => {
-      if (obj.isMesh) {
+    // 6. CHÚ TIỂU 3D 1M70 CÓ THỂ ĐIỀU KHIỂN ĐI ĐẾN CÁC CỬA, LÊN XUỐNG TẦNG & HỎI "🙏 THÍ CHỦ TÌM AI?"
+    monkActor = buildWalkwayMonk170(THREE, personM);
+    if (spawnAtStairs) {
+      walk.x = WAYPOINTS.STAIRS.x;
+      walk.z = WAYPOINTS.STAIRS.z;
+      walk.yaw = Math.PI / 2;
+      walk.targetYaw = Math.PI / 2;
+    } else {
+      walk.x = -1.10;
+      walk.z = -2.05;
+      walk.yaw = 0.25;
+      walk.targetYaw = 0.25;
+    }
+    walk.y = 0;
+    walk.queue = [];
+    walk.onArrive = null;
+    walk.climbingDir = 0;
+    monkActor.outer.position.set(walk.x, walk.y, walk.z);
+    monkActor.outer.rotation.y = walk.yaw;
+    monkActor.outer.traverse((obj) => {
+      if (obj.isMesh || obj.isSprite) {
         obj.userData = { isMonk: true };
         state.clickableMonkMeshes.push(obj);
       }
     });
-    floorGroup.add(walkwayMonk);
+    floorGroup.add(monkActor.outer);
 
-    // 7. 11 KHỐI TỦ CỬA 3D (I -> XI) — CHIỀU CAO MỖI TỦ TÍNH ĐÚNG THEO SỐ KỆ THỰC TẾ SO VỚI CHÚ TIỂU 1m70!
-    // (1m70 tương ứng Kệ N = kệ thứ 14; tủ 19 kệ A..S cao ~2.19m, tủ ít kệ thấp hơn tương ứng!)
+    // 7. 11 KHỐI TỦ CỬA 3D (I -> XI)
     ALL_ZONES.forEach((zone) => {
       const rect = ZONE_RECTS[zone];
       if (!rect) return;
@@ -641,7 +911,6 @@ export function createFloorMap3DController({
       };
       const isHi = stats.hi > 0;
 
-      // Chiều cao thực tế của tủ theo số kệ có (lấy Chú Tiểu 1m7 = Kệ N làm chuẩn!)
       const shelvesCount = stats.numShelves || (state.isSpecialFloor ? 1 : 19);
       const unitShelfM = state.isSpecialFloor ? 0.34 : (shelfCm / 100);
       const cabH = state.isSpecialFloor
@@ -656,7 +925,6 @@ export function createFloorMap3DController({
       const frontShelvesTex = makeCabinetFrontShelvesTexture(THREE, stats);
       const frontMat = new THREE.MeshStandardMaterial({ map: frontShelvesTex, roughness: 0.52 });
 
-      // BoxGeometry faces: [+X (East), -X (West), +Y (Top), -Y (Bottom), +Z (South), -Z (North)]
       const faceMats = [sideMat, sideMat, sideMat, sideMat, sideMat, sideMat];
       if (rect.faceDir === "E") faceMats[0] = frontMat;
       else if (rect.faceDir === "W") faceMats[1] = frontMat;
@@ -671,7 +939,6 @@ export function createFloorMap3DController({
       zGroup.add(cabMesh);
       state.clickableZones.push(cabMesh);
 
-      // MẶT TRÊN TỦ: hiển thị RÕ RÀNG tên Cửa + Trống/Tổng + Biểu đồ thanh 5 màu (KHÔNG bị mái vàng đè lên!)
       const topTex = makeCabinetTopTexture(THREE, zone, stats, { worldW, worldD });
       const topPlane = new THREE.Mesh(
         new THREE.PlaneGeometry(worldW - 0.04, worldD - 0.04),
@@ -683,7 +950,6 @@ export function createFloorMap3DController({
       zGroup.add(topPlane);
       state.clickableZones.push(topPlane);
 
-      // 4 thanh viền vàng mảnh bọc quanh mép trên tủ (rỗng giữa nên không bao giờ che bảng biểu đồ!)
       const t = 0.055;
       [
         [worldW + 0.04, t, t, 0, cabH, -worldD / 2],
@@ -696,7 +962,6 @@ export function createFloorMap3DController({
         zGroup.add(bar);
       });
 
-      // Mũi tên vàng nhấp nháy phía trên nếu Cửa này có kết quả tìm kiếm khớp
       if (isHi) {
         const pin = new THREE.Mesh(
           new THREE.ConeGeometry(0.24, 0.55, 10),
@@ -715,6 +980,8 @@ export function createFloorMap3DController({
 
       state.zoneMeshes.set(zone, { group: zGroup, mesh: cabMesh, cabH, isHi });
     });
+
+    updateControlsUi();
   }
 
   function raycastTarget(clientX, clientY) {
@@ -727,14 +994,29 @@ export function createFloorMap3DController({
     );
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera(ndc, camera);
+
     if (state.clickableMonkMeshes.length) {
       const mHits = raycaster.intersectObjects(state.clickableMonkMeshes, false);
       if (mHits.length) return { type: "monk" };
     }
-    const hits = raycaster.intersectObjects(state.clickableZones, false);
-    if (!hits.length) return null;
-    const zone = (hits[0].object.userData && hits[0].object.userData.zone) || null;
-    return zone ? { type: "zone", zone } : null;
+    if (state.clickableZones.length) {
+      const zHits = raycaster.intersectObjects(state.clickableZones, false);
+      if (zHits.length) {
+        const zone = (zHits[0].object.userData && zHits[0].object.userData.zone) || null;
+        if (zone) return { type: "zone", zone };
+      }
+    }
+    if (state.clickableStairs.length) {
+      const sHits = raycaster.intersectObjects(state.clickableStairs, false);
+      if (sHits.length) return { type: "stairs" };
+    }
+    if (state.floorPlaneMesh) {
+      const fHits = raycaster.intersectObject(state.floorPlaneMesh, false);
+      if (fHits.length && isWalkablePoint(fHits[0].point.x, fHits[0].point.z)) {
+        return { type: "walk", point: fHits[0].point };
+      }
+    }
+    return null;
   }
 
   function bindPointerControls(canvas) {
@@ -780,8 +1062,21 @@ export function createFloorMap3DController({
           if (onClickMonk) onClickMonk();
           return;
         }
-        if (hit.type === "zone" && onSelectDoor) {
-          onSelectDoor({ floor: state.floor, zone: hit.zone });
+        if (hit.type === "zone") {
+          // Chú Tiểu đi dọc Lối đi đến đúng Cửa rồi bước vào Cửa 3D!
+          walkMonkToDoor(hit.zone, { autoEnter: true });
+          return;
+        }
+        if (hit.type === "stairs") {
+          // Nhấn Cầu thang: ưu tiên đi xuống tầng dưới (hoặc lên nếu không có dưới)
+          const downF = getAdjacentAccessibleFloor(-1);
+          travelFloorViaStairs(downF ? -1 : 1);
+          return;
+        }
+        if (hit.type === "walk" && hit.point) {
+          // Nhấn vào điểm trên Lối đi -> Chú Tiểu bước tới đó
+          walk.queue = [{ x: hit.point.x, z: hit.point.z }];
+          walk.onArrive = null;
         }
       }
     });
@@ -834,9 +1129,75 @@ export function createFloorMap3DController({
     });
   }
 
+  // Điều khiển bằng phím mũi tên / WASD trên máy tính
+  function handleKey(e, isDown) {
+    if (!active) return;
+    const tag = (e.target && e.target.tagName || "").toUpperCase();
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+    const k = e.key.toLowerCase();
+    if (k === "arrowup" || k === "w") {
+      walk.keys.up = isDown;
+      if (isDown) { walk.queue = []; e.preventDefault(); }
+    } else if (k === "arrowdown" || k === "s") {
+      walk.keys.down = isDown;
+      if (isDown) { walk.queue = []; e.preventDefault(); }
+    } else if (k === "arrowleft" || k === "a") {
+      walk.keys.left = isDown;
+      if (isDown) { walk.queue = []; e.preventDefault(); }
+    } else if (k === "arrowright" || k === "d") {
+      walk.keys.right = isDown;
+      if (isDown) { walk.queue = []; e.preventDefault(); }
+    } else if (isDown && (k === "enter" || k === " ") && state.nearZone && onSelectDoor) {
+      e.preventDefault();
+      onSelectDoor({ floor: state.floor, zone: state.nearZone });
+    }
+  }
+  window.addEventListener("keydown", (e) => handleKey(e, true));
+  window.addEventListener("keyup", (e) => handleKey(e, false));
+
+  // Điều khiển bằng bộ phím D-Pad & nút Lên/Xuống tầng trên màn hình (dùng được cả điện thoại & PC)
+  if (controlsEl) {
+    const bindHold = (dirAttr, keyName) => {
+      const btn = controlsEl.querySelector(`[data-f3d-move="${dirAttr}"]`);
+      if (!btn) return;
+      const start = (e) => {
+        e.preventDefault();
+        walk.queue = [];
+        walk.onArrive = null;
+        walk.keys[keyName] = true;
+      };
+      const stop = () => {
+        walk.keys[keyName] = false;
+      };
+      btn.addEventListener("pointerdown", start);
+      btn.addEventListener("pointerup", stop);
+      btn.addEventListener("pointerleave", stop);
+      btn.addEventListener("pointercancel", stop);
+    };
+    bindHold("up", "up");
+    bindHold("down", "down");
+    bindHold("left", "left");
+    bindHold("right", "right");
+
+    controlsEl.addEventListener("click", (e) => {
+      if (e.target.closest("[data-f3d-floor-step='up']")) {
+        travelFloorViaStairs(1);
+        return;
+      }
+      if (e.target.closest("[data-f3d-floor-step='down']")) {
+        travelFloorViaStairs(-1);
+        return;
+      }
+      if (e.target.closest("[data-f3d-enter-near]") && state.nearZone && onSelectDoor) {
+        onSelectDoor({ floor: state.floor, zone: state.nearZone });
+      }
+    });
+  }
+
   function resetView() {
     orbit.goalYaw = 0;
-    orbit.goalPitch = 0.90;
+    orbit.goalPitch = 0.88;
     orbit.goalDist = 15.8;
   }
 
@@ -849,11 +1210,18 @@ export function createFloorMap3DController({
     camera.updateProjectionMatrix();
   }
 
+  let prevMs = 0;
+
   function animate(nowMs) {
     if (disposed) return;
     rafId = requestAnimationFrame(animate);
-    if (!active || document.hidden || !renderer || !scene || !camera) return;
+    if (!active || document.hidden || !renderer || !scene || !camera) {
+      prevMs = nowMs;
+      return;
+    }
 
+    const dt = Math.min(0.05, prevMs ? (nowMs - prevMs) * 0.001 : 0.016);
+    prevMs = nowMs;
     const t = nowMs * 0.001;
 
     orbit.yaw += (orbit.goalYaw - orbit.yaw) * 0.12;
@@ -868,8 +1236,107 @@ export function createFloorMap3DController({
     );
     camera.lookAt(0, 0.55, 0);
 
+    // Cập nhật chuyển động bước đi của Chú Tiểu 1m7 trên Lối đi
+    if (monkActor && monkActor.outer) {
+      walk.isMoving = false;
+
+      if (walk.climbingDir !== 0) {
+        walk.y += walk.climbingDir * 2.4 * dt;
+        walk.isMoving = true;
+      } else {
+        // 1. Điều khiển bằng phím mũi tên / WASD / D-Pad (theo hướng camera hiện tại)
+        const moveForward = (walk.keys.up ? 1 : 0) - (walk.keys.down ? 1 : 0);
+        const moveRight = (walk.keys.right ? 1 : 0) - (walk.keys.left ? 1 : 0);
+        if (moveForward !== 0 || moveRight !== 0) {
+          const speed = 4.6;
+          const sinY = Math.sin(orbit.yaw);
+          const cosY = Math.cos(orbit.yaw);
+          // Hướng tiến về trước của camera là (-sinY, -cosY), sang phải là (cosY, -sinY)
+          let vx = -sinY * moveForward + cosY * moveRight;
+          let vz = -cosY * moveForward - sinY * moveRight;
+          const len = Math.hypot(vx, vz) || 1;
+          vx = (vx / len) * speed * dt;
+          vz = (vz / len) * speed * dt;
+
+          const nx = walk.x + vx;
+          const nz = walk.z + vz;
+          if (isWalkablePoint(nx, nz)) {
+            walk.x = nx;
+            walk.z = nz;
+          } else if (isWalkablePoint(nx, walk.z)) {
+            walk.x = nx;
+          } else if (isWalkablePoint(walk.x, nz)) {
+            walk.z = nz;
+          }
+          walk.targetYaw = Math.atan2(vx, vz);
+          walk.isMoving = true;
+        } else if (walk.queue.length > 0) {
+          // 2. Tự đi bộ mượt dọc theo đồ thị Lối Đi tới Cửa / Cầu thang đã chọn
+          const wp = walk.queue[0];
+          const dx = wp.x - walk.x;
+          const dz = wp.z - walk.z;
+          const dist = Math.hypot(dx, dz);
+          const step = 6.8 * dt;
+          if (dist <= step) {
+            walk.x = wp.x;
+            walk.z = wp.z;
+            if (wp.faceYaw !== undefined) walk.targetYaw = wp.faceYaw;
+            walk.queue.shift();
+            if (walk.queue.length === 0 && walk.onArrive) {
+              const cb = walk.onArrive;
+              walk.onArrive = null;
+              cb();
+            }
+          } else {
+            walk.x += (dx / dist) * step;
+            walk.z += (dz / dist) * step;
+            walk.targetYaw = Math.atan2(dx, dz);
+            walk.isMoving = true;
+          }
+        }
+      }
+
+      walk.yaw += shortestAngleDiff(walk.yaw, walk.targetYaw) * 0.2;
+      monkActor.outer.position.set(walk.x, walk.y, walk.z);
+      monkActor.outer.rotation.y = walk.yaw;
+
+      // Hoạt ảnh nhịp chân & tay áo khi Chú Tiểu đang bước đi
+      if (walk.isMoving) {
+        const stride = Math.sin(t * 14);
+        monkActor.rig.position.y = Math.abs(stride) * 0.05;
+        monkActor.leftFoot.position.z = 0.02 + stride * 0.09;
+        monkActor.rightFoot.position.z = 0.02 - stride * 0.09;
+        monkActor.leftArm.rotation.x = 0.35 - stride * 0.35;
+        monkActor.rightArm.rotation.x = 0.35 + stride * 0.35;
+      } else {
+        monkActor.rig.position.y *= 0.85;
+        monkActor.leftFoot.position.z = 0.02;
+        monkActor.rightFoot.position.z = 0.02;
+        monkActor.leftArm.rotation.x = 0.35;
+        monkActor.rightArm.rotation.x = 0.35;
+        monkActor.headGroup.rotation.y = Math.sin(t * 1.1) * 0.14;
+      }
+
+      // Phát hiện Chú Tiểu đang đứng gần Cửa nào nhất để hiện nút "🚪 Vào Cửa X"
+      let closestZone = null;
+      let closestDist = 1.45;
+      Object.values(WAYPOINTS).forEach((wp) => {
+        if (!wp.zone) return;
+        const d = Math.hypot(wp.x - walk.x, wp.z - walk.z);
+        if (d < closestDist) {
+          closestDist = d;
+          closestZone = wp.zone;
+        }
+      });
+      if (closestZone !== state.nearZone) {
+        state.nearZone = closestZone;
+        updateControlsUi();
+      }
+    }
+
     state.zoneMeshes.forEach((info, zone) => {
-      const targetY = state.hoveredZone === zone ? 0.18 : 0;
+      const isHighlightLift = state.hoveredZone === zone || state.nearZone === zone;
+      const targetY = isHighlightLift ? 0.16 : 0;
       info.group.position.y += (targetY - info.group.position.y) * 0.18;
       if (info.isHi) {
         const pin = info.group.getObjectByName("hiPin");
@@ -943,7 +1410,7 @@ export function createFloorMap3DController({
     }
   }
 
-  async function openFloor(floor, { forceRefresh = false } = {}) {
+  async function openFloor(floor, { forceRefresh = false, spawnAtStairs = false, walkToZone = null } = {}) {
     state.floor = String(floor);
     state.sheetName = `Tầng ${state.floor}`;
     renderFloorSelect();
@@ -976,8 +1443,12 @@ export function createFloorMap3DController({
       if (statusEl) statusEl.hidden = true;
 
       computeZoneStats(state.sheetName, data.slots || []);
-      buildFloor3DScene();
+      buildFloor3DScene({ spawnAtStairs });
       resetView();
+
+      if (walkToZone && WAYPOINTS[walkToZone]) {
+        walkMonkToDoor(walkToZone, { autoEnter: false });
+      }
     } catch {
       if (statusEl) {
         statusEl.hidden = false;
@@ -1003,15 +1474,20 @@ export function createFloorMap3DController({
   }
   if (floorSelectEl) {
     floorSelectEl.addEventListener("change", () => {
-      openFloor(floorSelectEl.value);
+      openFloor(floorSelectEl.value, { spawnAtStairs: true });
     });
   }
 
   return {
     openFloor,
+    walkMonkToDoor,
+    travelFloorViaStairs,
     getCurrentFloor: () => state.floor,
     setActive(isActive) {
       active = Boolean(isActive);
+      if (!active) {
+        walk.keys.up = walk.keys.down = walk.keys.left = walk.keys.right = false;
+      }
       if (active && ready) resize();
     },
     setSearchHighlights(records = []) {

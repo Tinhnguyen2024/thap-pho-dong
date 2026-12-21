@@ -5,9 +5,9 @@ import { hydrateCardPhotos, renderEmptySlotCard, renderError, renderNews, render
 import { parseLocation } from "./locationParser.js?v=4.14";
 import { createTowerMapController } from "./towerMap.js?v=5.2";
 import { createTower3DController } from "./tower3d.js?v=5.7";
-import { createFloorMap3DController } from "./floorMap3d.js?v=5.9";
-import { createDoorCabinet3DController } from "./doorCabinet3d.js?v=5.9";
-import { createMonkAgentController } from "./monkAgent3d.js?v=5.9";
+import { createFloorMap3DController } from "./floorMap3d.js?v=6.0";
+import { createDoorCabinet3DController } from "./doorCabinet3d.js?v=6.0";
+import { createMonkAgentController } from "./monkAgent3d.js?v=6.0";
 import { createAdminController } from "./admin.js?v=5.1";
 import { createRecordEditorController } from "./recordEditor.js?v=4.14";
 import { initPwaSupport } from "./pwa.js?v=4.15";
@@ -207,6 +207,7 @@ floor3d = createFloorMap3DController({
   resetBtnEl: document.getElementById("btnFloor3dReset"),
   refreshBtnEl: document.getElementById("btnFloor3dRefresh"),
   statusEl: document.getElementById("floor3dStatus"),
+  controlsEl: document.getElementById("floor3dControls"),
   appStore,
   onBackToTower: () => {
     setTowerViewMode("3d");
@@ -224,6 +225,10 @@ door3d = createDoorCabinet3DController({
   mountEl: document.getElementById("door3dMount"),
   titleEl: document.getElementById("door3dTitle"),
   zoneSelectEl: document.getElementById("door3dZoneSelect"),
+  prevZoneBtnEl: document.getElementById("btnDoor3dPrevZone"),
+  nextZoneBtnEl: document.getElementById("btnDoor3dNextZone"),
+  floorUpBtnEl: document.getElementById("btnDoor3dFloorUp"),
+  floorDownBtnEl: document.getElementById("btnDoor3dFloorDown"),
   backBtnEl: document.getElementById("btnDoor3dBack"),
   backFloorBtnEl: document.getElementById("btnDoor3dBackFloor"),
   resetBtnEl: document.getElementById("btnDoor3dReset"),
@@ -715,6 +720,32 @@ monkAgent = createMonkAgentController({
   onPanelOpen: () => {
     // Đóng thông báo HUD dưới Tháp 3D khi mở hộp thoại Chú Tiểu để không bao giờ bị đè lên nhau
     if (tower3d) tower3d.hideHud();
+  },
+  onNavigate: ({ floor, zone, delta }) => {
+    activateTab("tracuu");
+    if (delta) {
+      if (towerViewMode === "floor3d" && floor3d) {
+        floor3d.travelFloorViaStairs(delta);
+      } else {
+        const curF = parseInt((floor3d && floor3d.getCurrentFloor()) || "1", 10) || 1;
+        const nextF = String(Math.max(1, curF + delta));
+        if (appStore.canEnterFloor(nextF)) openFloorMap3D(nextF);
+      }
+      return;
+    }
+    const targetFloor = floor || (floor3d && floor3d.getCurrentFloor()) || "1";
+    if (!appStore.canEnterFloor(targetFloor)) {
+      setTowerViewMode("3d");
+      tower3d.focusLocation({ floor: targetFloor, zone: zone || null, isLocked: true });
+      return;
+    }
+    if (zone && towerViewMode === "floor3d" && String(floor3d.getCurrentFloor()) === String(targetFloor)) {
+      floor3d.walkMonkToDoor(zone, { autoEnter: true });
+    } else if (zone) {
+      openDoorCabinet3D({ floor: targetFloor, zone, stt: null });
+    } else {
+      openFloorMap3D(targetFloor);
+    }
   },
   onSearchResults: (data) => {
     // Chỉ đánh dấu vị trí trên Tháp 3D/2D, KHÔNG đổ trùng thẻ sang khung bên trái gây rối mắt
