@@ -4,10 +4,10 @@ import { createAppStateStore } from "./settings.js?v=5.1";
 import { hydrateCardPhotos, renderEmptySlotCard, renderError, renderNews, renderResults, renderUrnCard } from "./ui.js?v=4.14";
 import { parseLocation } from "./locationParser.js?v=4.14";
 import { createTowerMapController } from "./towerMap.js?v=5.2";
-import { createTower3DController } from "./tower3d.js?v=6.3";
-import { createFloorMap3DController } from "./floorMap3d.js?v=6.4";
-import { createDoorCabinet3DController } from "./doorCabinet3d.js?v=6.5";
-import { createMonkAgentController } from "./monkAgent3d.js?v=6.3";
+import { createTower3DController } from "./tower3d.js?v=6.4";
+import { createFloorMap3DController } from "./floorMap3d.js?v=6.5";
+import { createDoorCabinet3DController } from "./doorCabinet3d.js?v=6.6";
+import { createMonkAgentController } from "./monkAgent3d.js?v=6.4";
 import { createAdminController } from "./admin.js?v=5.1";
 import { createRecordEditorController } from "./recordEditor.js?v=4.14";
 import { initPwaSupport } from "./pwa.js?v=4.15";
@@ -22,9 +22,11 @@ const elements = {
   form: document.getElementById("searchForm"),
   lblSearch1: document.getElementById("lblSearch1"),
   tuKhoa: document.getElementById("tuKhoa"),
+  btnClearTuKhoa: document.getElementById("btnClearTuKhoa"),
   hintSearch1: document.getElementById("hintSearch1"),
   lblSearch2: document.getElementById("lblSearch2"),
   locThem: document.getElementById("locThem"),
+  btnClearLocThem: document.getElementById("btnClearLocThem"),
   hintSearch2: document.getElementById("hintSearch2"),
   btnSubmit: document.getElementById("btnSubmit"),
   errorBox: document.getElementById("errorBox"),
@@ -212,11 +214,11 @@ floor3d = createFloorMap3DController({
   onBackToTower: () => {
     setTowerViewMode("3d");
   },
-  onSelectDoor: ({ floor, zone }) => {
-    openDoorCabinet3D({ floor, zone, stt: null });
+  onSelectDoor: ({ floor, zone, stt = null }) => {
+    openDoorCabinet3D({ floor, zone, stt });
   },
   onClickMonk: () => {
-    if (monkAgent) monkAgent.openPanel({ focusInput: false });
+    if (monkAgent) monkAgent.openPanel({ focusInput: window.innerWidth >= 700 });
   }
 });
 
@@ -242,7 +244,7 @@ door3d = createDoorCabinet3DController({
     openFloorMap3D(floor);
   },
   onClickMonk: () => {
-    if (monkAgent) monkAgent.openPanel({ focusInput: false });
+    if (monkAgent) monkAgent.openPanel({ focusInput: window.innerWidth >= 700 });
   },
   onMonkPresenceChange: (hasMonk) => {
     doorHasStandingMonk = Boolean(hasMonk);
@@ -589,6 +591,48 @@ initPwaSupport({
   statusToastEl: document.getElementById("pwaStatusToast")
 });
 
+function syncSearchClearButtons() {
+  if (elements.btnClearTuKhoa) {
+    elements.btnClearTuKhoa.hidden = !elements.tuKhoa.value;
+  }
+  if (elements.btnClearLocThem) {
+    elements.btnClearLocThem.hidden = !elements.locThem.value;
+  }
+}
+
+function clearAllSearchState({ clearInputs = false, resetTowerFocus = true } = {}) {
+  elements.errorBox.innerHTML = "";
+  elements.resultArea.innerHTML = "";
+  lastSearchData = null;
+  if (clearInputs) {
+    elements.tuKhoa.value = "";
+    elements.locThem.value = "";
+    syncSearchClearButtons();
+  }
+  towerMap.setSearchHighlights([]);
+  if (tower3d) tower3d.setSearchHighlights([], { clearFocus: resetTowerFocus });
+  if (floor3d) floor3d.setSearchHighlights([]);
+  if (door3d) door3d.setSearchHighlights([]);
+}
+
+elements.tuKhoa.addEventListener("input", syncSearchClearButtons);
+elements.locThem.addEventListener("input", syncSearchClearButtons);
+
+if (elements.btnClearTuKhoa) {
+  elements.btnClearTuKhoa.addEventListener("click", () => {
+    clearAllSearchState({ clearInputs: true, resetTowerFocus: true });
+    elements.tuKhoa.focus();
+  });
+}
+if (elements.btnClearLocThem) {
+  elements.btnClearLocThem.addEventListener("click", () => {
+    elements.locThem.value = "";
+    syncSearchClearButtons();
+    elements.locThem.focus();
+  });
+}
+syncSearchClearButtons();
+
 elements.form.addEventListener("submit", async (e) => {
   e.preventDefault();
 
@@ -597,9 +641,7 @@ elements.form.addEventListener("submit", async (e) => {
 
   elements.btnSubmit.disabled = true;
   elements.btnSubmit.textContent = "Đang tra cứu hồ sơ...";
-  elements.errorBox.innerHTML = "";
-  elements.resultArea.innerHTML = "";
-  lastSearchData = null;
+  clearAllSearchState({ clearInputs: false, resetTowerFocus: true });
 
   try {
     const data = await searchRecords({ tuKhoa, locThem });
@@ -609,9 +651,8 @@ elements.form.addEventListener("submit", async (e) => {
       appStore.applyServerSettings({ photoMode: data.photoServerMode });
     }
     if (!data.ok) {
+      clearAllSearchState({ clearInputs: false, resetTowerFocus: true });
       renderError(elements.errorBox, data.msg);
-      towerMap.setSearchHighlights([]);
-      tower3d.setSearchHighlights([]);
       return;
     }
 
@@ -626,7 +667,7 @@ elements.form.addEventListener("submit", async (e) => {
       isAdmin: snap.isAdminLoggedIn
     });
     towerMap.setSearchHighlights(data.records || []);
-    tower3d.setSearchHighlights(data.records || []);
+    tower3d.setSearchHighlights(data.records || [], { clearFocus: true });
     if (floor3d) floor3d.setSearchHighlights(data.records || []);
     if (door3d) door3d.setSearchHighlights(data.records || []);
     if (towerViewMode === "3d" && data.records && data.records.length === 1) {
@@ -649,14 +690,15 @@ elements.form.addEventListener("submit", async (e) => {
       }
     }
     if (monkAgent) monkAgent.closePanel();
-    // Thêm nút thu gọn nhanh danh sách kết quả bên trái khi cần xem Tháp 3D thoáng
+    // Thêm nút xóa nhanh kết quả & tên tìm kiếm bên trái khi cần tìm tên khác
     if (elements.resultArea && elements.resultArea.innerHTML) {
       const clearBar = document.createElement("div");
       clearBar.className = "result-clear-bar";
-      clearBar.innerHTML = `<button type="button" class="result-clear-btn" data-clear-results="true">✕ Thu gọn kết quả</button>`;
+      clearBar.innerHTML = `<button type="button" class="result-clear-btn" data-clear-results="true">✕ Xóa tìm kiếm</button>`;
       elements.resultArea.prepend(clearBar);
     }
   } catch (err) {
+    clearAllSearchState({ clearInputs: false, resetTowerFocus: true });
     renderError(
       elements.errorBox,
       "Không thể kết nối máy chủ tra cứu. Vui lòng kiểm tra mạng và thử lại."
@@ -669,10 +711,8 @@ elements.form.addEventListener("submit", async (e) => {
 
 elements.resultArea.addEventListener("click", (e) => {
   if (e.target.closest("[data-clear-results]")) {
-    elements.resultArea.innerHTML = "";
-    lastSearchData = null;
-    towerMap.setSearchHighlights([]);
-    tower3d.setSearchHighlights([]);
+    clearAllSearchState({ clearInputs: true, resetTowerFocus: true });
+    elements.tuKhoa.focus();
     return;
   }
 
@@ -714,6 +754,7 @@ monkAgent = createMonkAgentController({
   bubbleCloseBtn: document.getElementById("btnMonkBubbleClose"),
   panelEl: document.getElementById("monkPanel"),
   panelCloseBtn: document.getElementById("btnMonkPanelClose"),
+  clearBtnEl: document.getElementById("btnMonkClear"),
   voiceToggleBtn: document.getElementById("btnMonkVoiceToggle"),
   messagesEl: document.getElementById("monkMessages"),
   formEl: document.getElementById("monkForm"),
@@ -751,13 +792,22 @@ monkAgent = createMonkAgentController({
       openFloorMap3D(targetFloor);
     }
   },
+  onSearchStart: () => {
+    clearAllSearchState({ clearInputs: true, resetTowerFocus: true });
+  },
+  onClearSearch: () => {
+    clearAllSearchState({ clearInputs: true, resetTowerFocus: true });
+  },
   onSearchResults: (data) => {
-    // Chỉ đánh dấu vị trí trên Tháp 3D/2D, KHÔNG đổ trùng thẻ sang khung bên trái gây rối mắt
+    // Chỉ đánh dấu vị trí trên Tháp 3D/2D, xóa sạch ô tìm & kết quả cũ bên trái
     elements.errorBox.innerHTML = "";
     elements.resultArea.innerHTML = "";
+    elements.tuKhoa.value = "";
+    elements.locThem.value = "";
+    syncSearchClearButtons();
     lastSearchData = null;
     towerMap.setSearchHighlights(data.records || []);
-    tower3d.setSearchHighlights(data.records || []);
+    tower3d.setSearchHighlights(data.records || [], { clearFocus: true });
     if (floor3d) floor3d.setSearchHighlights(data.records || []);
     if (door3d) door3d.setSearchHighlights(data.records || []);
   },
@@ -767,6 +817,17 @@ monkAgent = createMonkAgentController({
     if (snap.showMap2D) {
       if (towerViewMode === "door3d" && loc && loc.floor && loc.zone) {
         openDoorCabinet3D({ floor: loc.floor, zone: loc.zone, stt: loc.stt });
+      } else if (towerViewMode === "floor3d" && loc && loc.floor && loc.zone && appStore.canEnterFloor(loc.floor)) {
+        if (String(floor3d.getCurrentFloor()) === String(loc.floor)) {
+          floor3d.walkMonkToDoor(loc.zone, { autoEnter: true, focusStt: loc.stt });
+        } else {
+          floor3d.openFloor(loc.floor, {
+            spawnAtStairs: true,
+            walkToZone: loc.zone,
+            autoEnter: true,
+            focusStt: loc.stt
+          });
+        }
       } else {
         setTowerViewMode("3d");
         tower3d.focusLocation(loc, { showHud: true });

@@ -449,6 +449,7 @@ export function createFloorMap3DController({
     floor: "1",
     sheetName: "Tầng 1",
     isSpecialFloor: false,
+    lastSlots: [],
     zoneStats: new Map(),
     highlightKeys: new Set(),
     clickableZones: [],
@@ -552,16 +553,16 @@ export function createFloorMap3DController({
     orbit.followMonk = true;
   }
 
-  function walkMonkToDoor(zone, { autoEnter = true } = {}) {
+  function walkMonkToDoor(zone, { autoEnter = true, focusStt = null } = {}) {
     if (!WAYPOINTS[zone]) {
-      if (autoEnter && onSelectDoor) onSelectDoor({ floor: state.floor, zone });
+      if (autoEnter && onSelectDoor) onSelectDoor({ floor: state.floor, zone, stt: focusStt });
       return;
     }
     setMonkBubble(`🚶 Đang đến Cửa ${zone}...`, "Vui lòng chờ giây lát");
     walkMonkToWaypoint(zone, () => {
       setMonkBubble("🙏 Thí chủ tìm ai?", "Nhấn để nói hoặc gõ tên");
       if (autoEnter && onSelectDoor) {
-        onSelectDoor({ floor: state.floor, zone });
+        onSelectDoor({ floor: state.floor, zone, stt: focusStt });
       }
     });
   }
@@ -659,7 +660,7 @@ export function createFloorMap3DController({
     state.zoneStats = map;
   }
 
-  function buildFloor3DScene({ spawnAtStairs = false } = {}) {
+  function buildFloor3DScene({ spawnAtStairs = false, preserveMonkPos = false } = {}) {
     if (!THREE || !floorGroup) return;
     clearGroup(floorGroup);
     state.clickableZones = [];
@@ -883,21 +884,23 @@ export function createFloorMap3DController({
 
     // 6. CHÚ TIỂU 3D 1M70 CÓ THỂ ĐIỀU KHIỂN ĐI ĐẾN CÁC CỬA, LÊN XUỐNG TẦNG & HỎI "🙏 THÍ CHỦ TÌM AI?"
     monkActor = buildWalkwayMonk170(THREE, personM);
-    if (spawnAtStairs) {
-      walk.x = WAYPOINTS.STAIRS.x;
-      walk.z = WAYPOINTS.STAIRS.z;
-      walk.yaw = Math.PI / 2;
-      walk.targetYaw = Math.PI / 2;
-    } else {
-      walk.x = -1.10;
-      walk.z = -2.05;
-      walk.yaw = 0.25;
-      walk.targetYaw = 0.25;
+    if (!preserveMonkPos) {
+      if (spawnAtStairs) {
+        walk.x = WAYPOINTS.STAIRS.x;
+        walk.z = WAYPOINTS.STAIRS.z;
+        walk.yaw = Math.PI / 2;
+        walk.targetYaw = Math.PI / 2;
+      } else {
+        walk.x = -1.10;
+        walk.z = -2.05;
+        walk.yaw = 0.25;
+        walk.targetYaw = 0.25;
+      }
+      walk.y = 0;
+      walk.queue = [];
+      walk.onArrive = null;
+      walk.climbingDir = 0;
     }
-    walk.y = 0;
-    walk.queue = [];
-    walk.onArrive = null;
-    walk.climbingDir = 0;
     monkActor.outer.position.set(walk.x, walk.y, walk.z);
     monkActor.outer.rotation.y = walk.yaw;
     monkActor.outer.traverse((obj) => {
@@ -1445,7 +1448,7 @@ export function createFloorMap3DController({
     }
   }
 
-  async function openFloor(floor, { forceRefresh = false, spawnAtStairs = false, walkToZone = null } = {}) {
+  async function openFloor(floor, { forceRefresh = false, spawnAtStairs = false, walkToZone = null, autoEnter = false, focusStt = null } = {}) {
     state.floor = String(floor);
     state.sheetName = `Tầng ${state.floor}`;
     renderFloorSelect();
@@ -1474,15 +1477,16 @@ export function createFloorMap3DController({
 
       state.sheetName = data.sheetName || `Tầng ${state.floor}`;
       state.isSpecialFloor = Boolean(data.isSpecialFloor) || appStore.isSpecialFloor(state.floor);
+      state.lastSlots = data.slots || [];
       if (titleEl) titleEl.textContent = `${state.sheetName} • 11 Cửa`;
       if (statusEl) statusEl.hidden = true;
 
-      computeZoneStats(state.sheetName, data.slots || []);
+      computeZoneStats(state.sheetName, state.lastSlots);
       buildFloor3DScene({ spawnAtStairs });
       resetView();
 
       if (walkToZone && WAYPOINTS[walkToZone]) {
-        walkMonkToDoor(walkToZone, { autoEnter: false });
+        walkMonkToDoor(walkToZone, { autoEnter, focusStt });
       }
     } catch {
       if (statusEl) {
@@ -1532,6 +1536,10 @@ export function createFloorMap3DController({
         if (!loc.tang) return;
         state.highlightKeys.add(normalizeSlotKey(loc.tang, rec.stt));
       });
+      if (ready && state.lastSlots && state.lastSlots.length) {
+        computeZoneStats(state.sheetName, state.lastSlots);
+        buildFloor3DScene({ preserveMonkPos: true });
+      }
     }
   };
 }

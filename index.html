@@ -17,9 +17,9 @@
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="css/style.css?v=4.15">
+  <link rel="stylesheet" href="css/style.css?v=4.16">
   <link rel="stylesheet" href="css/tower.css?v=4.14">
-  <link rel="stylesheet" href="css/monk3d.css?v=6.0">
+  <link rel="stylesheet" href="css/monk3d.css?v=6.1">
 </head>
 <body>
   <header class="site-header">
@@ -60,11 +60,17 @@
           <div class="card">
             <form id="searchForm">
               <label for="tuKhoa" id="lblSearch1">Họ Tên</label>
-              <input type="text" id="tuKhoa" placeholder="Nhập tên, mã vị trí hoặc SĐT..." required>
+              <div class="search-input-wrap">
+                <input type="text" id="tuKhoa" placeholder="Nhập tên, mã vị trí hoặc SĐT..." required>
+                <button type="button" class="input-clear-btn" id="btnClearTuKhoa" aria-label="Xóa tên đang tìm" title="Xóa tên để tìm tên khác" hidden>✕</button>
+              </div>
               <div class="hint search-hint-single" id="hintSearch1">Không cần dấu, tìm từ 1 chữ.</div>
 
               <label for="locThem" id="lblSearch2">Lọc thêm</label>
-              <input type="text" id="locThem" placeholder="Năm mất, tầng hoặc SĐT (tùy chọn)...">
+              <div class="search-input-wrap">
+                <input type="text" id="locThem" placeholder="Năm mất, tầng hoặc SĐT (tùy chọn)...">
+                <button type="button" class="input-clear-btn" id="btnClearLocThem" aria-label="Xóa bộ lọc thêm" title="Xóa bộ lọc" hidden>✕</button>
+              </div>
               <div class="hint search-hint-single" id="hintSearch2">Bỏ trống nếu không cần lọc.</div>
 
               <button type="submit" class="btn-primary" id="btnSubmit">Tra cứu thông tin</button>
@@ -916,6 +922,7 @@
           <div class="monk-panel-sub">Tra cứu tên &amp; chỉ đường trên Tháp 3D</div>
         </div>
         <div class="monk-head-btns">
+          <button type="button" class="monk-icon-btn" id="btnMonkClear" title="Xóa kết quả cũ để tìm tên khác" aria-label="Tìm tên khác">🔄</button>
           <button type="button" class="monk-icon-btn" id="btnMonkVoiceToggle" title="Bật/tắt giọng nói">🔊</button>
           <button type="button" class="monk-icon-btn" id="btnMonkPanelClose" aria-label="Thu gọn">✕</button>
         </div>
@@ -948,6 +955,6 @@
   <!-- THÔNG BÁO TRẠNG THÁI NGẮN -->
   <div class="pwa-status-toast" id="pwaStatusToast" role="status" aria-live="polite" hidden></div>
 
-  <script type="module" src="js/main.js?v=6.5"></script></script>
+  <script type="module" src="js/main.js?v=6.6"></script>
 </body>
 </html>

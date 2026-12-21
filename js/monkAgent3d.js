@@ -590,6 +590,7 @@ export function createMonkAgentController({
   bubbleCloseBtn,
   panelEl,
   panelCloseBtn,
+  clearBtnEl,
   voiceToggleBtn,
   messagesEl,
   formEl,
@@ -599,6 +600,8 @@ export function createMonkAgentController({
   appStore,
   onPanelOpen,
   onNavigate,
+  onSearchStart,
+  onClearSearch,
   onSearchResults,
   onGuideToLocation,
   onOpenDetailCard
@@ -610,6 +613,7 @@ export function createMonkAgentController({
   let recognition = null;
   let lastMatchedRecords = [];
   let isSearching = false;
+  let lastSearchWasSingleAutoGuided = false;
 
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
   if (!SpeechRec && micBtnEl) {
@@ -707,7 +711,20 @@ export function createMonkAgentController({
     if (bubbleEl) bubbleEl.hidden = true;
   }
 
+  function resetChatToGreeting() {
+    messagesEl.innerHTML = "";
+    lastMatchedRecords = [];
+    lastSearchWasSingleAutoGuided = false;
+    appendMessage(
+      "bot",
+      `🙏 <strong>A Di Đà Phật! Thí chủ tìm ai?</strong><br>Thí chủ hãy gõ hoặc nhấn <strong>🎤</strong> để nói họ tên, pháp danh, mã vị trí (VD: <code>II.L15</code>) hoặc SĐT. Tiểu tăng sẽ hiển thị thông tin và dẫn đến đúng vị trí trên <strong>Tháp 3D</strong> ạ.`
+    );
+  }
+
   function openPanel({ focusInput = false } = {}) {
+    if (lastSearchWasSingleAutoGuided) {
+      resetChatToGreeting();
+    }
     isOpen = true;
     panelEl.hidden = false;
     hideBubble();
@@ -753,6 +770,7 @@ export function createMonkAgentController({
 
     try {
       if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      if (inputEl) inputEl.value = "";
       recognition = new SpeechRec();
       recognition.lang = "vi-VN";
       recognition.interimResults = true;
@@ -815,10 +833,18 @@ export function createMonkAgentController({
     const text = String(rawText || "").trim();
     if (!text || isSearching) return;
 
+    const intent = analyzeUserMessage(text);
+
+    if (intent.type === "search") {
+      // Xóa sạch lịch sử & kết quả của tên cũ trước khi bắt đầu tìm tên mới
+      messagesEl.innerHTML = "";
+      lastMatchedRecords = [];
+      lastSearchWasSingleAutoGuided = false;
+      if (onSearchStart) onSearchStart();
+    }
+
     openPanel();
     appendMessage("user", escapeHtml(text));
-
-    const intent = analyzeUserMessage(text);
 
     if (intent.type === "greeting") {
       avatar3d.setMood("idle");
@@ -920,6 +946,7 @@ export function createMonkAgentController({
 
         const intro = `🙏 A Di Đà Phật! Đã dẫn tới vị trí trên Tháp 3D:`;
         appendMessage("bot", `<div>${escapeHtml(intro)}</div>${buildRecordMiniCardHtml(rec, 0)}`);
+        lastSearchWasSingleAutoGuided = true;
 
         // Thu gọn hộp thoại & ẩn bong bóng thoại để CHỈ hiện đúng 1 thẻ vị trí duy nhất, không chồng chéo!
         closePanel();
@@ -957,16 +984,23 @@ export function createMonkAgentController({
   }
 
   // Tin nhắn chào mở đầu
-  appendMessage(
-    "bot",
-    `🙏 <strong>A Di Đà Phật! Thí chủ tìm ai?</strong><br>Thí chủ hãy gõ hoặc nhấn <strong>🎤</strong> để nói họ tên, pháp danh, mã vị trí (VD: <code>II.L15</code>) hoặc SĐT. Tiểu tăng sẽ hiển thị thông tin và dẫn đến đúng vị trí trên <strong>Tháp 3D</strong> ạ.`
-  );
+  resetChatToGreeting();
 
   // Sự kiện UI
   avatarBtnEl.addEventListener("click", () => {
     if (isOpen) closePanel();
-    else openPanel({ focusInput: false });
+    else openPanel({ focusInput: window.innerWidth >= 700 });
   });
+
+  if (clearBtnEl) {
+    clearBtnEl.addEventListener("click", () => {
+      stopListening();
+      if (inputEl) inputEl.value = "";
+      resetChatToGreeting();
+      if (onClearSearch) onClearSearch();
+      if (inputEl) inputEl.focus();
+    });
+  }
 
   if (bubbleEl) {
     bubbleEl.addEventListener("click", (e) => {

@@ -42,7 +42,7 @@
     margin-top: 0;
   }
   .workspace-grid.mode-3d .search-column input[type="text"] {
-    padding: 9px 11px;
+    padding: 9px 34px 9px 11px;
     font-size: 14px;
   }
   .workspace-grid.mode-3d .search-column .btn-primary {

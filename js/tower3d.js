@@ -1002,7 +1002,7 @@ export function createTower3DController({
       return;
     }
 
-    // Nhấn lần 2 vào đúng Cửa đang chọn -> mở thẳng tủ chi tiết Cửa đó
+    // Nhấn lần 2 vào đúng Cửa đang chọn -> mở thẳng tủ chi tiết Cửa đó (giữ nguyên ô đang tìm nếu có)
     if (
       info.type === "door" &&
       info.zone &&
@@ -1011,7 +1011,7 @@ export function createTower3DController({
       focusedLocation.zone === info.zone
     ) {
       if (onSelectDoor) {
-        onSelectDoor({ floor: info.floor, zone: info.zone, stt: "" });
+        onSelectDoor({ floor: info.floor, zone: info.zone, stt: focusedLocation.stt || "" });
       }
       return;
     }
@@ -1346,7 +1346,7 @@ export function createTower3DController({
     updateBeaconPosition();
   }
 
-  function setSearchHighlights(records = []) {
+  function setSearchHighlights(records = [], { clearFocus = true } = {}) {
     highlightFloors.clear();
     highlightZones.clear();
     records.forEach((rec) => {
@@ -1357,6 +1357,14 @@ export function createTower3DController({
         highlightZones.add(`${loc.tang}|${loc.cua}`);
       }
     });
+    if (clearFocus) {
+      focusedLocation = null;
+      hudShowZones = false;
+      hudShowMore = false;
+      hudSuppressed = false;
+      if (beaconGroup) beaconGroup.visible = false;
+      renderHud();
+    }
     if (ready) buildPagodaScene();
   }
 
