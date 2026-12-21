@@ -291,7 +291,8 @@ export function createFloorMap3DController({
   statusEl,
   appStore,
   onBackToTower,
-  onSelectDoor
+  onSelectDoor,
+  onClickMonk
 }) {
   let THREE = null;
   let renderer = null;
@@ -311,6 +312,7 @@ export function createFloorMap3DController({
     zoneStats: new Map(), // zone -> { total, g, r, b, y, o, hi, numShelves, maxCol }
     highlightKeys: new Set(),
     clickableZones: [],
+    clickableMonkMeshes: [],
     zoneMeshes: new Map(),
     hoveredZone: null
   };
@@ -400,6 +402,7 @@ export function createFloorMap3DController({
     if (!THREE || !floorGroup) return;
     clearGroup(floorGroup);
     state.clickableZones = [];
+    state.clickableMonkMeshes = [];
     state.zoneMeshes.clear();
     state.hoveredZone = null;
 
@@ -615,10 +618,16 @@ export function createFloorMap3DController({
       floorGroup.add(wm);
     });
 
-    // 6. CHÚ TIỂU 3D CHUẨN CHIỀU CAO 1m70 ĐỨNG TRÊN LỐI ĐI (làm chuẩn tỉ lệ cho toàn bộ 11 Cửa!)
+    // 6. CHÚ TIỂU 3D CHUẨN CHIỀU CAO 1m70 ĐỨNG TRÊN LỐI ĐI (thay thế Chú Tiểu góc phải & nhấn để hỏi!)
     const walkwayMonk = buildWalkwayMonk170(THREE, personM);
     walkwayMonk.position.set(-1.35, 0, -2.05);
     walkwayMonk.rotation.y = 0.55;
+    walkwayMonk.traverse((obj) => {
+      if (obj.isMesh) {
+        obj.userData = { isMonk: true };
+        state.clickableMonkMeshes.push(obj);
+      }
+    });
     floorGroup.add(walkwayMonk);
 
     // 7. 11 KHỐI TỦ CỬA 3D (I -> XI) — CHIỀU CAO MỖI TỦ TÍNH ĐÚNG THEO SỐ KỆ THỰC TẾ SO VỚI CHÚ TIỂU 1m70!
@@ -708,7 +717,7 @@ export function createFloorMap3DController({
     });
   }
 
-  function raycastZone(clientX, clientY) {
+  function raycastTarget(clientX, clientY) {
     if (!ready || !renderer || !camera) return null;
     const rect = renderer.domElement.getBoundingClientRect();
     if (!rect.width || !rect.height) return null;
@@ -718,9 +727,14 @@ export function createFloorMap3DController({
     );
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera(ndc, camera);
+    if (state.clickableMonkMeshes.length) {
+      const mHits = raycaster.intersectObjects(state.clickableMonkMeshes, false);
+      if (mHits.length) return { type: "monk" };
+    }
     const hits = raycaster.intersectObjects(state.clickableZones, false);
     if (!hits.length) return null;
-    return (hits[0].object.userData && hits[0].object.userData.zone) || null;
+    const zone = (hits[0].object.userData && hits[0].object.userData.zone) || null;
+    return zone ? { type: "zone", zone } : null;
   }
 
   function bindPointerControls(canvas) {
@@ -736,9 +750,9 @@ export function createFloorMap3DController({
 
     canvas.addEventListener("pointermove", (e) => {
       if (!orbit.dragging) {
-        const hz = raycastZone(e.clientX, e.clientY);
-        state.hoveredZone = hz;
-        canvas.style.cursor = hz ? "pointer" : "grab";
+        const hit = raycastTarget(e.clientX, e.clientY);
+        state.hoveredZone = hit && hit.type === "zone" ? hit.zone : null;
+        canvas.style.cursor = hit ? "pointer" : "grab";
         return;
       }
       const dx = e.clientX - orbit.lastX;
@@ -760,9 +774,14 @@ export function createFloorMap3DController({
         canvas.releasePointerCapture(e.pointerId);
       } catch {}
       if (!orbit.moved) {
-        const z = raycastZone(e.clientX, e.clientY);
-        if (z && onSelectDoor) {
-          onSelectDoor({ floor: state.floor, zone: z });
+        const hit = raycastTarget(e.clientX, e.clientY);
+        if (!hit) return;
+        if (hit.type === "monk") {
+          if (onClickMonk) onClickMonk();
+          return;
+        }
+        if (hit.type === "zone" && onSelectDoor) {
+          onSelectDoor({ floor: state.floor, zone: hit.zone });
         }
       }
     });

@@ -5,9 +5,9 @@ import { hydrateCardPhotos, renderEmptySlotCard, renderError, renderNews, render
 import { parseLocation } from "./locationParser.js?v=4.14";
 import { createTowerMapController } from "./towerMap.js?v=5.2";
 import { createTower3DController } from "./tower3d.js?v=5.7";
-import { createFloorMap3DController } from "./floorMap3d.js?v=5.8";
-import { createDoorCabinet3DController } from "./doorCabinet3d.js?v=5.8";
-import { createMonkAgentController } from "./monkAgent3d.js?v=5.3";
+import { createFloorMap3DController } from "./floorMap3d.js?v=5.9";
+import { createDoorCabinet3DController } from "./doorCabinet3d.js?v=5.9";
+import { createMonkAgentController } from "./monkAgent3d.js?v=5.9";
 import { createAdminController } from "./admin.js?v=5.1";
 import { createRecordEditorController } from "./recordEditor.js?v=4.14";
 import { initPwaSupport } from "./pwa.js?v=4.15";
@@ -34,12 +34,24 @@ const elements = {
 };
 
 let lastSearchData = null;
+let activeMainTab = "tracuu";
 let towerViewMode = "3d"; // "3d" | "floor3d" | "door3d" | "2d"
 let viewingDetailFrom3D = false;
+let doorHasStandingMonk = false;
 let tower3d = null;
 let floor3d = null;
 let door3d = null;
 let monkAgent = null;
+
+function syncCornerMonkVisibility() {
+  if (!monkAgent) return;
+  const snap = appStore.getSnapshot();
+  const inTracuuWithTower = activeMainTab === "tracuu" && Boolean(snap.showMap2D);
+  const has1m7MonkInScene =
+    inTracuuWithTower &&
+    (towerViewMode === "floor3d" || (towerViewMode === "door3d" && doorHasStandingMonk));
+  monkAgent.setCornerHidden(has1m7MonkInScene);
+}
 
 const appStore = createAppStateStore();
 
@@ -80,6 +92,7 @@ function applyAppUi(snap) {
   elements.workspaceGrid.classList.toggle("mode-3d", Boolean(snap.showMap2D) && towerViewMode === "3d");
   elements.workspaceGrid.classList.toggle("mode-floor3d", Boolean(snap.showMap2D) && towerViewMode === "floor3d");
   elements.workspaceGrid.classList.toggle("mode-door3d", Boolean(snap.showMap2D) && towerViewMode === "door3d");
+  syncCornerMonkVisibility();
 
   renderNews(elements.newsArea, snap.news);
 
@@ -200,6 +213,9 @@ floor3d = createFloorMap3DController({
   },
   onSelectDoor: ({ floor, zone }) => {
     openDoorCabinet3D({ floor, zone, stt: null });
+  },
+  onClickMonk: () => {
+    if (monkAgent) monkAgent.openPanel({ focusInput: false });
   }
 });
 
@@ -218,6 +234,13 @@ door3d = createDoorCabinet3DController({
   },
   onBackToFloor: (floor) => {
     openFloorMap3D(floor);
+  },
+  onClickMonk: () => {
+    if (monkAgent) monkAgent.openPanel({ focusInput: false });
+  },
+  onMonkPresenceChange: (hasMonk) => {
+    doorHasStandingMonk = Boolean(hasMonk);
+    syncCornerMonkVisibility();
   },
   onOpenSlotCard: async ({ floor, sheetName, stt, detail }) => {
     if (detail && detail.record) {
@@ -319,6 +342,7 @@ function setTowerViewMode(mode, { forceOpenDetail = false } = {}) {
   if (tower3d) tower3d.setActive(is3d);
   if (floor3d) floor3d.setActive(isFloor3d);
   if (door3d) door3d.setActive(isDoor3d);
+  syncCornerMonkVisibility();
 }
 
 if (btnMode3D) btnMode3D.addEventListener("click", () => setTowerViewMode("3d"));
@@ -522,8 +546,10 @@ document.addEventListener("click", (e) => {
 });
 
 function activateTab(targetId) {
+  activeMainTab = targetId === "tintuc" ? "tintuc" : "tracuu";
   elements.sections.forEach((sec) => sec.classList.toggle("active", sec.id === targetId));
   elements.tabButtons.forEach((b) => b.classList.toggle("active", b.dataset.tab === targetId));
+  syncCornerMonkVisibility();
 }
 
 elements.tabButtons.forEach((btn) => {
@@ -717,3 +743,5 @@ monkAgent = createMonkAgentController({
     openRecordDetailModal(rec);
   }
 });
+
+syncCornerMonkVisibility();

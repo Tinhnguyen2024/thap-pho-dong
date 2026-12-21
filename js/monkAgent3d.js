@@ -215,6 +215,7 @@ function createMonkAvatar3D(canvasMountEl) {
   let mood = "idle"; // idle | listening | thinking | guiding | meditating
   let moodUntil = 0;
   let blinkNext = 2.5;
+  let paused = false;
   let disposed = false;
 
   function renderFallbackSvg() {
@@ -460,7 +461,7 @@ function createMonkAvatar3D(canvasMountEl) {
   function animate(nowMs) {
     if (disposed) return;
     rafId = requestAnimationFrame(animate);
-    if (document.hidden || !renderer || !scene || !camera || !root) return;
+    if (paused || document.hidden || !renderer || !scene || !camera || !root) return;
 
     const t = nowMs * 0.001;
     if (moodUntil && t > moodUntil && mood !== "listening") {
@@ -541,6 +542,9 @@ function createMonkAvatar3D(canvasMountEl) {
 
   return {
     setMood,
+    setPaused(v) {
+      paused = Boolean(v);
+    },
     dispose() {
       disposed = true;
       cancelAnimationFrame(rafId);
@@ -1005,9 +1009,19 @@ export function createMonkAgentController({
     if (e.key === "Escape" && isOpen) closePanel();
   });
 
+  const launcherEl = widgetEl ? widgetEl.querySelector(".monk-launcher") : null;
+  let cornerHidden = false;
+
+  function setCornerHidden(hidden) {
+    cornerHidden = Boolean(hidden);
+    if (launcherEl) launcherEl.hidden = cornerHidden;
+    avatar3d.setPaused(cornerHidden);
+  }
+
   return {
     openPanel,
     closePanel,
+    setCornerHidden,
     setMood: (m, sec) => avatar3d.setMood(m, sec)
   };
 }

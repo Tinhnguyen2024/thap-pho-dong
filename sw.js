@@ -1,4 +1,4 @@
-const CACHE_NAME = "tpd-pwa-shell-v5.8";
+const CACHE_NAME = "tpd-pwa-shell-v5.9";
 const FONT_CACHE_NAME = "tpd-pwa-fonts-v1";
 const CDN_CACHE_NAME = "tpd-pwa-cdn-v1";
 
@@ -9,13 +9,13 @@ const APP_SHELL_ASSETS = [
   "./css/style.css?v=4.15",
   "./css/tower.css?v=4.14",
   "./css/monk3d.css?v=5.7",
-  "./js/main.js?v=5.8",
+  "./js/main.js?v=5.9",
   "./js/pwa.js?v=4.15",
   "./js/threeLoader.js?v=5.0",
   "./js/tower3d.js?v=5.7",
-  "./js/floorMap3d.js?v=5.8",
-  "./js/doorCabinet3d.js?v=5.8",
-  "./js/monkAgent3d.js?v=5.3",
+  "./js/floorMap3d.js?v=5.9",
+  "./js/doorCabinet3d.js?v=5.9",
+  "./js/monkAgent3d.js?v=5.9",
   "./js/api.js?v=4.14",
   "./js/config.js?v=4.14",
   "./js/localCache.js?v=4.14",

@@ -411,7 +411,9 @@ export function createDoorCabinet3DController({
   appStore,
   onBackToTower,
   onBackToFloor,
-  onOpenSlotCard
+  onOpenSlotCard,
+  onClickMonk,
+  onMonkPresenceChange
 }) {
   let THREE = null;
   let renderer = null;
@@ -435,6 +437,8 @@ export function createDoorCabinet3DController({
     isSpecialFloor: false,
     slotsByKey: new Map(),
     clickableSlots: [],
+    clickableMonkMeshes: [],
+    hasStandingMonk: false,
     highlightKeys: new Set(),
     cabWidth: 2.8,
     cabHeight: 2.3,
@@ -760,6 +764,8 @@ export function createDoorCabinet3DController({
       scene.remove(monkObj.outer);
       monkObj = null;
     }
+    state.clickableMonkMeshes = [];
+    state.hasStandingMonk = false;
 
     if (isVerticalCabinet) {
       // Chuẩn Chú Tiểu 1m70: đỉnh đầu luôn tương ứng đúng cao độ Kệ N (kệ thứ 14 kể từ A)
@@ -771,8 +777,16 @@ export function createDoorCabinet3DController({
       // Đứng bên cạnh trái tủ (ngang mặt phẳng tủ z=0.08 để không bị sai góc phối cảnh và KHÔNG che ô!)
       monkObj.outer.position.set(-cabW / 2 - 0.56, 0, 0.08);
       monkObj.outer.rotation.y = 0.28;
+      monkObj.outer.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.userData = { isMonk: true };
+          state.clickableMonkMeshes.push(obj);
+        }
+      });
       scene.add(monkObj.outer);
+      state.hasStandingMonk = true;
     }
+    if (onMonkPresenceChange) onMonkPresenceChange(state.hasStandingMonk);
 
     // Khung phát sáng mảnh cho ô người cần tìm
     if (!highlightFrame) {
@@ -796,7 +810,7 @@ export function createDoorCabinet3DController({
     }
   }
 
-  function raycastSlot(clientX, clientY) {
+  function raycastTarget(clientX, clientY) {
     if (!ready || !renderer || !camera) return null;
     const rect = renderer.domElement.getBoundingClientRect();
     if (!rect.width || !rect.height) return null;
@@ -806,10 +820,16 @@ export function createDoorCabinet3DController({
     );
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera(ndc, camera);
+
+    if (state.clickableMonkMeshes.length) {
+      const monkHits = raycaster.intersectObjects(state.clickableMonkMeshes, false);
+      if (monkHits.length) return { type: "monk" };
+    }
     const hits = raycaster.intersectObjects(state.clickableSlots, false);
     if (!hits.length) return null;
     const key = hits[0].object.userData && hits[0].object.userData.slotKey;
-    return key ? state.slotsByKey.get(key) : null;
+    const item = key ? state.slotsByKey.get(key) : null;
+    return item ? { type: "slot", item } : null;
   }
 
   function bindPointerControls(canvas) {
@@ -825,7 +845,7 @@ export function createDoorCabinet3DController({
 
     canvas.addEventListener("pointermove", (e) => {
       if (!view.dragging) {
-        const hover = raycastSlot(e.clientX, e.clientY);
+        const hover = raycastTarget(e.clientX, e.clientY);
         canvas.style.cursor = hover ? "pointer" : "grab";
         return;
       }
@@ -850,14 +870,19 @@ export function createDoorCabinet3DController({
         canvas.releasePointerCapture(e.pointerId);
       } catch {}
       if (!view.moved) {
+        const hit = raycastTarget(e.clientX, e.clientY);
+        if (!hit) return;
+        if (hit.type === "monk") {
+          if (onClickMonk) onClickMonk();
+          return;
+        }
         // Nhấn trực tiếp vào bất kỳ ô nào -> mở ngay thẻ chi tiết giống như bản 2D!
-        const hitItem = raycastSlot(e.clientX, e.clientY);
-        if (hitItem && onOpenSlotCard) {
+        if (hit.type === "slot" && hit.item && onOpenSlotCard) {
           onOpenSlotCard({
             floor: state.floor,
             sheetName: state.sheetName,
-            stt: hitItem.stt,
-            detail: hitItem.detail
+            stt: hit.item.stt,
+            detail: hit.item.detail
           });
         }
       }
@@ -1091,6 +1116,7 @@ export function createDoorCabinet3DController({
 
   return {
     openDoor,
+    hasStandingMonk: () => Boolean(state.hasStandingMonk),
     setActive(isActive) {
       active = Boolean(isActive);
       if (active && ready) resize();
