@@ -95,34 +95,35 @@ function unpackCompactSlot(sheetName, isSpecialFloor, row, currentYear) {
   };
 }
 
-function makeCabinetSignTexture(THREE, title, subtitle) {
+function makeCabinetSignTexture(THREE, title, subtitle, maxAniso = 8) {
   const c = document.createElement("canvas");
-  c.width = 768;
-  c.height = 120;
+  c.width = 1280;
+  c.height = 200;
   const ctx = c.getContext("2d");
 
   ctx.fillStyle = "#5c1414";
-  ctx.fillRect(0, 0, 768, 120);
+  ctx.fillRect(0, 0, 1280, 200);
   ctx.strokeStyle = "#f5c542";
-  ctx.lineWidth = 8;
-  ctx.strokeRect(6, 6, 756, 108);
+  ctx.lineWidth = 12;
+  ctx.strokeRect(10, 10, 1260, 180);
 
   ctx.fillStyle = "#fef08a";
-  ctx.font = "bold 44px Georgia, 'Times New Roman', serif";
+  ctx.font = "bold 74px Georgia, 'Times New Roman', serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(title, 384, 46);
+  ctx.fillText(title, 640, 76);
 
   ctx.fillStyle = "#fde68a";
-  ctx.font = "600 22px 'Segoe UI', Roboto, sans-serif";
-  ctx.fillText(subtitle, 384, 88);
+  ctx.font = "600 36px 'Segoe UI', Roboto, sans-serif";
+  ctx.fillText(subtitle, 640, 146);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
   return tex;
 }
 
-function makeSmallLabelTexture(THREE, text, { bg = "#4a1212", fg = "#fef08a", border = "#d99b26", w = 96, h = 64, fontSize = 34 } = {}) {
+function makeSmallLabelTexture(THREE, text, { bg = "#4a1212", fg = "#fef08a", border = "#d99b26", w = 160, h = 112, fontSize = 62, maxAniso = 8 } = {}) {
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
@@ -131,28 +132,29 @@ function makeSmallLabelTexture(THREE, text, { bg = "#4a1212", fg = "#fef08a", bo
   ctx.fillRect(0, 0, w, h);
   if (border) {
     ctx.strokeStyle = border;
-    ctx.lineWidth = 4;
-    ctx.strokeRect(2, 2, w - 4, h - 4);
+    ctx.lineWidth = 7;
+    ctx.strokeRect(4, 4, w - 8, h - 8);
   }
   ctx.fillStyle = fg;
   ctx.font = `bold ${fontSize}px 'Segoe UI', Roboto, sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(text, w / 2, h / 2 + 1);
+  ctx.fillText(text, w / 2, h / 2 + 2);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
   return tex;
 }
 
 /**
- * Vẽ toàn bộ mặt lưới các ô (A1..S15) sắc nét y hệt sơ đồ 2D trên 1 texture độ phân giải cao (60fps!)
+ * Vẽ toàn bộ mặt lưới các ô (A1..S19) siêu sắc nét (2x HiDPI)
  */
-function buildCabinetGridFaceTexture(THREE, { activeShelves, maxCol, shelfMap, floor, highlightKeys, focusNorm }) {
-  const cellPxW = maxCol > 24 ? 56 : 74;
-  const cellPxH = 52;
-  const gapPx = 4;
-  const padPx = 6;
+function buildCabinetGridFaceTexture(THREE, { activeShelves, maxCol, shelfMap, floor, highlightKeys, focusNorm, maxAniso = 8 }) {
+  const cellPxW = maxCol > 24 ? 92 : 128;
+  const cellPxH = 88;
+  const gapPx = 6;
+  const padPx = 10;
   const numShelves = activeShelves.length;
 
   const canvasW = padPx * 2 + maxCol * cellPxW + (maxCol - 1) * gapPx;
@@ -166,11 +168,9 @@ function buildCabinetGridFaceTexture(THREE, { activeShelves, maxCol, shelfMap, f
   const ctx = c.getContext("2d");
   ctx.scale(scaleX, scaleY);
 
-  // Nền gỗ trầm giữa các ô
   ctx.fillStyle = "#3b120e";
   ctx.fillRect(0, 0, canvasW, canvasH);
 
-  // Vẽ từ hàng trên cùng xuống đáy (activeShelves là A dưới -> S trên)
   for (let shelfIdx = 0; shelfIdx < numShelves; shelfIdx++) {
     const ke = activeShelves[shelfIdx];
     const rowFromTop = numShelves - 1 - shelfIdx;
@@ -192,108 +192,106 @@ function buildCabinetGridFaceTexture(THREE, { activeShelves, maxCol, shelfMap, f
 
       ctx.fillStyle = isFocus ? "#facc15" : st.fill;
       ctx.beginPath();
-      ctx.roundRect(px, py, cellPxW, cellPxH, 5);
+      ctx.roundRect(px, py, cellPxW, cellPxH, 9);
       ctx.fill();
 
       ctx.strokeStyle = isFocus ? "#fffbeb" : st.border;
-      ctx.lineWidth = isFocus ? 4 : 2;
+      ctx.lineWidth = isFocus ? 7 : 3;
       ctx.stroke();
 
-      // Chữ mã ô (VD: A1, F7, N12) giống hệt sơ đồ 2D
       ctx.fillStyle = isFocus ? "#7c1414" : st.text;
       const label = `${ke}${col}`;
-      ctx.font = `bold ${label.length >= 4 ? 19 : 22}px 'Segoe UI', Roboto, sans-serif`;
+      ctx.font = `bold ${label.length >= 4 ? 32 : 38}px 'Segoe UI', Roboto, sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(label, px + cellPxW / 2, py + cellPxH / 2 + 1);
+      ctx.fillText(label, px + cellPxW / 2, py + cellPxH / 2 + 2);
     }
   }
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = maxAniso;
   return tex;
 }
 
 /**
- * Thẻ tên nhỏ gọn nổi trên đúng ô người cần tìm (KHÔNG ghi số chiều cao rườm rà)
+ * Thẻ tên nhỏ gọn nổi trên đúng ô người cần tìm (độ phân giải cao sắc nét)
  */
 function makeCompactNameTagTexture(THREE, { stt, hoTen, phapDanh }) {
   const c = document.createElement("canvas");
-  c.width = 560;
-  c.height = 176;
+  c.width = 960;
+  c.height = 300;
   const ctx = c.getContext("2d");
 
-  ctx.clearRect(0, 0, 560, 176);
+  ctx.clearRect(0, 0, 960, 300);
 
-  ctx.fillStyle = "rgba(255, 253, 245, 0.97)";
+  ctx.fillStyle = "#fffdf5";
   ctx.strokeStyle = "#eab308";
-  ctx.lineWidth = 7;
+  ctx.lineWidth = 12;
   ctx.beginPath();
-  ctx.roundRect(10, 8, 540, 134, 20);
+  ctx.roundRect(14, 12, 932, 232, 34);
   ctx.fill();
   ctx.stroke();
 
-  // Mũi tên chỉ xuống đúng ô
   ctx.fillStyle = "#eab308";
   ctx.beginPath();
-  ctx.moveTo(262, 142);
-  ctx.lineTo(298, 142);
-  ctx.lineTo(280, 170);
+  ctx.moveTo(450, 244);
+  ctx.lineTo(510, 244);
+  ctx.lineTo(480, 290);
   ctx.closePath();
   ctx.fill();
 
   const title = (hoTen || phapDanh || stt).toUpperCase();
   ctx.fillStyle = "#7c1414";
-  const fontSz = title.length > 24 ? 26 : title.length > 18 ? 30 : 34;
+  const fontSz = title.length > 24 ? 44 : title.length > 18 ? 50 : 58;
   ctx.font = `bold ${fontSz}px Georgia, 'Times New Roman', serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(title.slice(0, 30), 280, 56);
+  ctx.fillText(title.slice(0, 30), 480, 96);
 
   const subParts = [`Ô ${stt}`];
   if (phapDanh && hoTen) subParts.push(`PD: ${phapDanh}`);
   ctx.fillStyle = "#4a3f38";
-  ctx.font = "600 22px 'Segoe UI', Roboto, sans-serif";
-  ctx.fillText(subParts.join(" • ").slice(0, 38), 280, 106);
+  ctx.font = "700 38px 'Segoe UI', Roboto, sans-serif";
+  ctx.fillText(subParts.join(" • ").slice(0, 38), 480, 182);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
-function makeMonkBubbleTexture(THREE, title = "🙏 Thí chủ tìm ai?", sub = "Nhấn để gõ hoặc nói tên") {
+function makeMonkBubbleTexture(THREE, title = "🙏 Thí chủ tìm ai?", sub = "Chạm để gõ hoặc nói tên") {
   const c = document.createElement("canvas");
-  c.width = 440;
-  c.height = 140;
+  c.width = 880;
+  c.height = 280;
   const ctx = c.getContext("2d");
-  ctx.clearRect(0, 0, 440, 140);
+  ctx.clearRect(0, 0, 880, 280);
 
-  ctx.fillStyle = "rgba(255, 253, 245, 0.97)";
+  ctx.fillStyle = "#fffdf5";
   ctx.strokeStyle = "#eab308";
-  ctx.lineWidth = 7;
+  ctx.lineWidth = 14;
   ctx.beginPath();
-  ctx.roundRect(10, 8, 420, 102, 22);
+  ctx.roundRect(16, 14, 848, 206, 44);
   ctx.fill();
   ctx.stroke();
 
   ctx.fillStyle = "#eab308";
   ctx.beginPath();
-  ctx.moveTo(204, 110);
-  ctx.lineTo(236, 110);
-  ctx.lineTo(220, 134);
+  ctx.moveTo(408, 220);
+  ctx.lineTo(472, 220);
+  ctx.lineTo(440, 268);
   ctx.closePath();
   ctx.fill();
 
   ctx.fillStyle = "#7c1414";
-  ctx.font = "bold 32px 'Segoe UI', Roboto, sans-serif";
+  ctx.font = "bold 62px 'Segoe UI', Roboto, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(title, 220, 44);
+  ctx.fillText(title, 440, 88);
 
-  ctx.fillStyle = "#6b5344";
-  ctx.font = "600 20px 'Segoe UI', Roboto, sans-serif";
-  ctx.fillText(sub, 220, 84);
+  ctx.fillStyle = "#5c4434";
+  ctx.font = "700 40px 'Segoe UI', Roboto, sans-serif";
+  ctx.fillText(sub, 440, 166);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -434,13 +432,13 @@ function buildStandingMonk3D(THREE, targetTopY) {
   const scaleFactor = targetTopY / 1.70;
   rig.scale.setScalar(scaleFactor);
 
-  // Bong bóng thoại "🙏 Thí chủ tìm ai?" nổi phía trên đầu Chú Tiểu 1m7 (bấm trực tiếp để hỏi!)
+  // Bong bóng thoại "🙏 Thí chủ tìm ai?" gọn sắc nét, KHÔNG chạm vào trụ kệ S/R/Q và không bị cắt mép trái
   const bubbleTex = makeMonkBubbleTexture(THREE, "🙏 Thí chủ tìm ai?", "Chạm để gõ hoặc nói tên");
   const bubbleSprite = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: bubbleTex, transparent: true, depthTest: false })
+    new THREE.SpriteMaterial({ map: bubbleTex, transparent: true, depthTest: false, toneMapped: false })
   );
-  bubbleSprite.scale.set(0.86, 0.27, 1);
-  bubbleSprite.position.set(0, targetTopY + 0.24, 0.08);
+  bubbleSprite.scale.set(0.76, 0.245, 1);
+  bubbleSprite.position.set(0, targetTopY + 0.25, 0.08);
   bubbleSprite.renderOrder = 22;
   outer.add(bubbleSprite);
 
@@ -570,7 +568,7 @@ export function createDoorCabinet3DController({
         phapDanh: rec.phapDanh
       });
       infoSprite = new THREE.Sprite(
-        new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false })
+        new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, toneMapped: false })
       );
       infoSprite.scale.set(0.92, 0.29, 1);
       infoSprite.position.set(item.x, item.y + 0.24, 0.22);
@@ -582,13 +580,13 @@ export function createDoorCabinet3DController({
   }
 
   function resetCameraToFullCabinet() {
-    // Dịch nhẹ sang trái một chút để lấy trọn cả Chú Tiểu 1m7 đứng bên cạnh trái lẫn toàn bộ tủ
-    view.goalX = state.isSpecialFloor ? 0 : -0.26;
+    // Căn chỉnh gọn đủ cả Chú Tiểu 1m7 + bong bóng thoại bên trái lẫn toàn bộ tủ không cắt mép
+    view.goalX = state.isSpecialFloor ? 0 : -0.36;
     view.goalY = clamp(state.cabHeight * 0.54, 0.95, 2.2);
-    const totalW = state.cabWidth + (state.isSpecialFloor ? 1.0 : 1.55);
-    const fitW = totalW * 0.88;
-    const fitH = (state.cabHeight + 0.65) * 1.44;
-    view.goalZ = clamp(Math.max(fitW, fitH), 2.8, 7.8);
+    const totalW = state.cabWidth + (state.isSpecialFloor ? 1.0 : 2.15);
+    const fitW = totalW * 0.90;
+    const fitH = (state.cabHeight + 0.72) * 1.44;
+    view.goalZ = clamp(Math.max(fitW, fitH), 2.9, 8.2);
   }
 
   function buildCabinet3D(slots, focusStt = null) {
@@ -704,6 +702,8 @@ export function createDoorCabinet3DController({
     topGold.position.set(0, cabH + 0.13, 0.03);
     cabinetGroup.add(topGold);
 
+    const maxAniso = renderer ? Math.min(16, renderer.capabilities.getMaxAnisotropy()) : 8;
+
     // Bảng tên Cửa phía trên tủ
     const signW = clamp(cabW * 0.70, 1.45, 3.1);
     const signTex = makeCabinetSignTexture(
@@ -711,29 +711,31 @@ export function createDoorCabinet3DController({
       `CỬA ${state.zone} • ${state.sheetName.toUpperCase()}`,
       isVerticalCabinet
         ? `Kệ A (dưới) ➔ Kệ ${activeShelves[numShelves - 1]} (trên) • Nhấn vào ô để xem chi tiết`
-        : `${state.sheetName} • Cửa ${state.zone} • Nhấn vào ô để xem chi tiết`
+        : `${state.sheetName} • Cửa ${state.zone} • Nhấn vào ô để xem chi tiết`,
+      maxAniso
     );
     const signMesh = new THREE.Mesh(
       new THREE.BoxGeometry(signW, 0.32, 0.055),
-      new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.38 })
+      new THREE.MeshBasicMaterial({ map: signTex, toneMapped: false })
     );
     signMesh.position.set(0, cabH + 0.34, 0.06);
     cabinetGroup.add(signMesh);
 
     const focusNorm = focusStt ? normalizeSlotKey(state.floor, focusStt) : null;
 
-    // Mặt lưới ô 2D sắc nét gắn trực tiếp lên mặt tủ 3D (có chữ A1..S15 rõ ràng như bản 2D!)
+    // Mặt lưới ô siêu sắc nét (toneMapped: false để màu & chữ luôn trong trẻo)
     const gridTex = buildCabinetGridFaceTexture(THREE, {
       activeShelves,
       maxCol,
       shelfMap,
       floor: state.floor,
       highlightKeys: state.highlightKeys,
-      focusNorm
+      focusNorm,
+      maxAniso
     });
     const gridPlane = new THREE.Mesh(
       new THREE.PlaneGeometry(gridW, gridH),
-      new THREE.MeshBasicMaterial({ map: gridTex })
+      new THREE.MeshBasicMaterial({ map: gridTex, toneMapped: false })
     );
     gridPlane.position.set(0, baseM + gridH / 2, 0.018);
     cabinetGroup.add(gridPlane);
@@ -748,10 +750,10 @@ export function createDoorCabinet3DController({
     activeShelves.forEach((ke, shelfIdx) => {
       const y = baseM + (shelfIdx + 0.5) * shelfM;
 
-      const keTex = makeSmallLabelTexture(THREE, ke, { w: 64, h: 64, fontSize: 38 });
+      const keTex = makeSmallLabelTexture(THREE, ke, { w: 128, h: 128, fontSize: 74, maxAniso });
       const kePlane = new THREE.Mesh(
         new THREE.PlaneGeometry(0.105, Math.min(0.105, shelfM * 0.92)),
-        new THREE.MeshBasicMaterial({ map: keTex })
+        new THREE.MeshBasicMaterial({ map: keTex, toneMapped: false })
       );
       kePlane.position.set(-cabW / 2 - 0.04, y, 0.135);
       cabinetGroup.add(kePlane);
@@ -798,13 +800,14 @@ export function createDoorCabinet3DController({
         bg: "#3b120e",
         fg: "#fde68a",
         border: null,
-        w: 64,
-        h: 48,
-        fontSize: 30
+        w: 128,
+        h: 96,
+        fontSize: 60,
+        maxAniso
       });
       const numMesh = new THREE.Mesh(
         new THREE.PlaneGeometry(cellW * 0.82, 0.082),
-        new THREE.MeshBasicMaterial({ map: numTex })
+        new THREE.MeshBasicMaterial({ map: numTex, toneMapped: false })
       );
       numMesh.position.set(x, Math.max(0.045, baseM * 0.5), 0.125);
       cabinetGroup.add(numMesh);
@@ -826,9 +829,9 @@ export function createDoorCabinet3DController({
       state.monkTopY = targetTopY;
 
       monkObj = buildStandingMonk3D(THREE, targetTopY);
-      // Đứng bên cạnh trái tủ (ngang mặt phẳng tủ z=0.08 để không bị sai góc phối cảnh và KHÔNG che ô!)
-      monkObj.outer.position.set(-cabW / 2 - 0.56, 0, 0.08);
-      monkObj.outer.rotation.y = 0.28;
+      // Đứng cách trụ trái đủ thoáng để bong bóng thoại không chạm chữ kệ S/R/Q và không bị cắt mép
+      monkObj.outer.position.set(-cabW / 2 - 0.72, 0, 0.08);
+      monkObj.outer.rotation.y = 0.25;
       monkObj.outer.traverse((obj) => {
         if (obj.isMesh || obj.isSprite) {
           obj.userData = { isMonk: true };
@@ -1041,19 +1044,18 @@ export function createDoorCabinet3DController({
 
       scene = new THREE.Scene();
       scene.background = new THREE.Color(0xf6efe2);
-      scene.fog = new THREE.Fog(0xf6efe2, 10, 22);
 
       const w = Math.max(260, mountEl.clientWidth || 400);
       const h = Math.max(360, mountEl.clientHeight || 480);
       camera = new THREE.PerspectiveCamera(42, w / h, 0.05, 40);
 
       renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
       renderer.setSize(w, h, false);
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.08;
+      renderer.toneMappingExposure = 1.06;
 
       mountEl.innerHTML = "";
       renderer.domElement.className = "t3d-canvas";
@@ -1097,6 +1099,9 @@ export function createDoorCabinet3DController({
     renderZoneSelect();
     if (titleEl) {
       titleEl.textContent = `Tầng ${state.floor} • Cửa ${state.zone}`;
+    }
+    if (backFloorBtnEl) {
+      backFloorBtnEl.textContent = `🏛️ Tầng ${state.floor}`;
     }
 
     active = true;

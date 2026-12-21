@@ -370,13 +370,13 @@ export function createTower3DController({
 
     const openDetailLabel = zone
       ? `🚪 Vào Cửa 3D (${escapeHtml(zone)})`
-      : `🗺️ Vào Sơ đồ 3D Tầng ${escapeHtml(floor)}`;
+      : `🏛️ Vào Tầng ${escapeHtml(floor)}`;
 
     const actionBtns = isLocked
       ? `<button type="button" class="t3d-hud-btn secondary" data-t3d-reset="true">🔄 Toàn cảnh</button>`
       : `
         <button type="button" class="t3d-hud-btn primary" data-t3d-open-door="true">${openDetailLabel}</button>
-        ${zone ? `<button type="button" class="t3d-hud-btn secondary" data-t3d-open-floor3d="true">🗺️ Sơ đồ Tầng ${escapeHtml(floor)}</button>` : ""}
+        ${zone ? `<button type="button" class="t3d-hud-btn secondary" data-t3d-open-floor3d="true">🏛️ Xem Tầng ${escapeHtml(floor)}</button>` : ""}
         ${record ? `<button type="button" class="t3d-hud-btn secondary" data-t3d-open-card="true">📋 Xem thẻ</button>` : ""}
         ${!showZoneStrip ? `<button type="button" class="t3d-hud-btn ghost" data-t3d-toggle-zones="true">🔄 Đổi Cửa</button>` : ""}
         <button type="button" class="t3d-hud-btn ghost" data-t3d-reset="true">🏯 Toàn cảnh</button>
@@ -1201,7 +1201,7 @@ export function createTower3DController({
       camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 100);
 
       renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
       renderer.setSize(w, h, false);
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;

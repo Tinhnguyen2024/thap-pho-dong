@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Tháp Phổ Đồng - Tra Cứu & Sơ Đồ 2D",
+  "name": "Tháp Phổ Đồng - Tra Cứu & Tháp 3D",
   "short_name": "Tháp Phổ Đồng",
-  "description": "Cổng Thông Tin, Tra Cứu vị trí Tầng - Cửa - Kệ - Số và Sơ Đồ 2D Tháp Phổ Đồng trực tuyến.",
+  "description": "Cổng Thông Tin, Tra Cứu vị trí Tầng - Cửa - Kệ - Số trên Tháp Phổ Đồng 3D trực tuyến.",
   "lang": "vi",
   "dir": "ltr",
   "start_url": "./",
@@ -35,9 +35,9 @@
   ],
   "shortcuts": [
     {
-      "name": "Tra cứu & Sơ đồ 2D",
+      "name": "Tra cứu & Tháp 3D",
       "short_name": "Tra cứu",
-      "description": "Mở nhanh ô tra cứu và sơ đồ Tháp 2D",
+      "description": "Mở nhanh ô tra cứu và Tháp Phổ Đồng 3D",
       "url": "./?tab=tracuu",
       "icons": [
         {

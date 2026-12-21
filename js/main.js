@@ -4,9 +4,9 @@ import { createAppStateStore } from "./settings.js?v=5.1";
 import { hydrateCardPhotos, renderEmptySlotCard, renderError, renderNews, renderResults, renderUrnCard } from "./ui.js?v=4.14";
 import { parseLocation } from "./locationParser.js?v=4.14";
 import { createTowerMapController } from "./towerMap.js?v=5.2";
-import { createTower3DController } from "./tower3d.js?v=5.7";
-import { createFloorMap3DController } from "./floorMap3d.js?v=6.0";
-import { createDoorCabinet3DController } from "./doorCabinet3d.js?v=6.0";
+import { createTower3DController } from "./tower3d.js?v=6.1";
+import { createFloorMap3DController } from "./floorMap3d.js?v=6.1";
+import { createDoorCabinet3DController } from "./doorCabinet3d.js?v=6.1";
 import { createMonkAgentController } from "./monkAgent3d.js?v=6.0";
 import { createAdminController } from "./admin.js?v=5.1";
 import { createRecordEditorController } from "./recordEditor.js?v=4.14";
@@ -73,11 +73,11 @@ function applyAppUi(snap) {
   elements.hintSearch2.title = h2;
   elements.hintSearch2.hidden = !h2;
   document.title = snap.showMap2D
-    ? `${snap.siteTitle} - Tra Cứu & ${snap.allowMap2D ? "Sơ Đồ 3D/2D" : "Tháp 3D"}`
+    ? `${snap.siteTitle} - Tra Cứu & ${snap.allowMap2D ? "Tháp 3D/2D" : "Tháp 3D"}`
     : `${snap.siteTitle} - Tra Cứu Hồ Sơ`;
 
   elements.tabTraCuuBtn.textContent = snap.showMap2D
-    ? (snap.allowMap2D ? "Tra cứu & Sơ đồ 3D/2D" : "Tra cứu & Tháp 3D")
+    ? (snap.allowMap2D ? "Tra cứu & Tháp 3D/2D" : "Tra cứu & Tháp 3D")
     : "Tra cứu hồ sơ";
   elements.towerPanel.hidden = !snap.showMap2D;
   elements.workspaceGrid.classList.toggle("single-col", !snap.showMap2D);
@@ -338,7 +338,7 @@ function setTowerViewMode(mode, { forceOpenDetail = false } = {}) {
   }
   if (towerModeTipEl) {
     towerModeTipEl.textContent = is3d
-      ? "Kéo xoay 360° • Chạm Tầng để vào Sơ đồ 3D"
+      ? "Kéo xoay 360° • Chạm Tầng để bước vào"
       : "Nhấn Tầng → Cửa → Ô để xem thẻ chi tiết";
   }
   elements.workspaceGrid.classList.toggle("mode-3d", Boolean(snap.showMap2D) && is3d);

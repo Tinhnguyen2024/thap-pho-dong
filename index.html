@@ -3,16 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Tháp Phổ Đồng - Tra Cứu &amp; Sơ Đồ 2D</title>
-  <meta name="description" content="Tra cứu nhanh vị trí Tầng - Cửa - Kệ - Số và xem sơ đồ Tháp Phổ Đồng trực tuyến.">
+  <title>Tháp Phổ Đồng - Tra Cứu &amp; Tháp 3D</title>
+  <meta name="description" content="Tra cứu nhanh vị trí Tầng - Cửa - Kệ - Số trên Tháp Phổ Đồng 3D trực tuyến.">
   <meta name="theme-color" content="#8b1e1e">
   <meta name="application-name" content="Tháp Phổ Đồng">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Tháp Phổ Đồng">
-  <meta property="og:title" content="Cổng Thông Tin, Tra Cứu &amp; Sơ Đồ 2D Tháp Phổ Đồng">
-  <meta property="og:description" content="Tra cứu nhanh vị trí Tầng - Cửa - Kệ - Số và xem sơ đồ Tháp trực tuyến.">
+  <meta property="og:title" content="Cổng Thông Tin, Tra Cứu &amp; Tháp 3D Tháp Phổ Đồng">
+  <meta property="og:description" content="Tra cứu nhanh vị trí Tầng - Cửa - Kệ - Số trên Tháp 3D trực tuyến.">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
@@ -24,18 +24,18 @@
 <body>
   <header class="site-header">
     <h1 id="siteTitle" class="site-title-trigger">THÁP PHỔ ĐỒNG</h1>
-    <p id="siteSubtitle">Cổng Thông Tin, Tra Cứu &amp; Sơ Đồ 2D Trực Tuyến</p>
+    <p id="siteSubtitle">Cổng Thông Tin, Tra Cứu &amp; Tháp 3D Trực Tuyến</p>
   </header>
 
   <nav class="tabs" aria-label="Điều hướng chính">
-    <button type="button" class="tab-btn active" data-tab="tracuu" id="tabTraCuuBtn">Tra cứu &amp; Sơ đồ 2D</button>
+    <button type="button" class="tab-btn active" data-tab="tracuu" id="tabTraCuuBtn">Tra cứu &amp; Tháp 3D</button>
     <button type="button" class="tab-btn" data-tab="tintuc">Thông báo</button>
     <button type="button" class="tab-install-btn" id="btnPwaInstall" hidden>📲 Cài app</button>
     <button type="button" class="tab-admin-btn" id="btnOpenAdminPanel" hidden>🛡️ Quản trị</button>
   </nav>
 
   <div class="pwa-offline-bar" id="pwaOfflineBar" role="status" hidden>
-    📡 Thiết bị đang ngoại tuyến — Tra cứu &amp; Sơ đồ cần kết nối mạng.
+    📡 Thiết bị đang ngoại tuyến — Tra cứu &amp; Tháp 3D cần kết nối mạng.
   </div>
 
   <div class="pwa-install-banner-wrap" id="pwaInstallBanner" hidden>
@@ -81,7 +81,7 @@
             <div class="tower-mode-bar" id="towerModeBar" hidden>
               <div class="tower-mode-switch" role="tablist" aria-label="Chế độ xem Tháp">
                 <button type="button" class="tower-mode-btn active" id="btnMode3D" data-tower-mode="3d" role="tab" aria-selected="true">🗿 Tháp 3D</button>
-                <button type="button" class="tower-mode-btn" id="btnMode2D" data-tower-mode="2d" role="tab" aria-selected="false">🏯 Sơ đồ 2D</button>
+                <button type="button" class="tower-mode-btn" id="btnMode2D" data-tower-mode="2d" role="tab" aria-selected="false">🏯 Bản 2D</button>
               </div>
               <span class="tower-mode-tip" id="towerModeTip">Kéo xoay 360° • Chạm Tầng/Cửa để định vị</span>
             </div>
@@ -99,7 +99,7 @@
               <div class="d3d-toolbar">
                 <div class="d3d-toolbar-left">
                   <button type="button" class="d3d-back-btn" id="btnFloor3dBack">⬅ Tháp 3D</button>
-                  <span class="d3d-title" id="floor3dTitle">Sơ đồ 3D • Tầng 1</span>
+                  <span class="d3d-title" id="floor3dTitle">Tầng 1 • 11 Cửa</span>
                 </div>
                 <div class="d3d-toolbar-right">
                   <select class="tool-select" id="floor3dSelect" aria-label="Đổi nhanh Tầng"></select>
@@ -138,7 +138,7 @@
               <div class="d3d-toolbar">
                 <div class="d3d-toolbar-left">
                   <button type="button" class="d3d-back-btn" id="btnDoor3dBack">⬅ Tháp 3D</button>
-                  <button type="button" class="d3d-back-floor-btn" id="btnDoor3dBackFloor">🗺️ Sơ đồ Tầng</button>
+                  <button type="button" class="d3d-back-floor-btn" id="btnDoor3dBackFloor">🏛️ Tầng 1</button>
                   <span class="d3d-title" id="door3dTitle">Tầng 1 • Cửa I</span>
                 </div>
                 <div class="d3d-toolbar-right">
@@ -939,6 +939,6 @@
   <!-- THÔNG BÁO TRẠNG THÁI NGẮN -->
   <div class="pwa-status-toast" id="pwaStatusToast" role="status" aria-live="polite" hidden></div>
 
-  <script type="module" src="js/main.js?v=6.0"></script></script>
+  <script type="module" src="js/main.js?v=6.1"></script></script>
 </body>
 </html>

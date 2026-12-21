@@ -111,52 +111,51 @@ function isWalkablePoint(x, z) {
 
 function makeSpeechBubbleTexture(THREE, title, sub = "Nhấn để nói hoặc gõ tên") {
   const c = document.createElement("canvas");
-  c.width = 460;
-  c.height = 148;
+  c.width = 920;
+  c.height = 296;
   const ctx = c.getContext("2d");
-  ctx.clearRect(0, 0, 460, 148);
+  ctx.clearRect(0, 0, 920, 296);
 
-  ctx.fillStyle = "rgba(255, 253, 245, 0.97)";
+  ctx.fillStyle = "#fffdf5";
   ctx.strokeStyle = "#eab308";
-  ctx.lineWidth = 7;
+  ctx.lineWidth = 14;
   ctx.beginPath();
-  ctx.roundRect(10, 8, 440, 108, 24);
+  ctx.roundRect(16, 14, 888, 218, 48);
   ctx.fill();
   ctx.stroke();
 
-  // Đuôi bong bóng chỉ xuống đầu Chú Tiểu
   ctx.fillStyle = "#eab308";
   ctx.beginPath();
-  ctx.moveTo(214, 116);
-  ctx.lineTo(246, 116);
-  ctx.lineTo(230, 142);
+  ctx.moveTo(426, 232);
+  ctx.lineTo(494, 232);
+  ctx.lineTo(460, 284);
   ctx.closePath();
   ctx.fill();
 
   ctx.fillStyle = "#7c1414";
-  ctx.font = "bold 32px 'Segoe UI', Roboto, sans-serif";
+  ctx.font = "bold 64px 'Segoe UI', Roboto, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(title.slice(0, 28), 230, 46);
+  ctx.fillText(title.slice(0, 28), 460, 92);
 
-  ctx.fillStyle = "#6b5344";
-  ctx.font = "600 21px 'Segoe UI', Roboto, sans-serif";
-  ctx.fillText(sub.slice(0, 34), 230, 88);
+  ctx.fillStyle = "#5c4434";
+  ctx.font = "700 42px 'Segoe UI', Roboto, sans-serif";
+  ctx.fillText(sub.slice(0, 34), 460, 174);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
-function makeCabinetTopTexture(THREE, zone, stats, { worldW, worldD }) {
+function makeCabinetTopTexture(THREE, zone, stats, { worldW, worldD, maxAniso = 8 }) {
   const aspect = worldW / Math.max(0.1, worldD);
   const c = document.createElement("canvas");
   if (aspect >= 1) {
-    c.width = 440;
-    c.height = Math.max(200, Math.round(440 / aspect));
+    c.width = 880;
+    c.height = Math.max(400, Math.round(880 / aspect));
   } else {
-    c.height = 440;
-    c.width = Math.max(220, Math.round(440 * aspect));
+    c.height = 880;
+    c.width = Math.max(440, Math.round(880 * aspect));
   }
   const W = c.width;
   const H = c.height;
@@ -167,25 +166,25 @@ function makeCabinetTopTexture(THREE, zone, stats, { worldW, worldD }) {
   ctx.fillRect(0, 0, W, H);
 
   ctx.strokeStyle = isHi ? "#fde047" : "#d99b26";
-  ctx.lineWidth = isHi ? 12 : 8;
-  ctx.strokeRect(5, 5, W - 10, H - 10);
+  ctx.lineWidth = isHi ? 22 : 14;
+  ctx.strokeRect(10, 10, W - 20, H - 20);
 
   if (zone === "I") {
     ctx.fillStyle = "#ffd700";
-    ctx.font = "italic bold 22px Georgia, serif";
+    ctx.font = "italic bold 42px Georgia, serif";
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
-    ctx.fillText("Cửa", 18, 14);
+    ctx.fillText("Cửa", 34, 26);
   }
 
-  const titleSize = Math.round(Math.min(W * 0.28, H * 0.34, 72));
+  const titleSize = Math.round(Math.min(W * 0.28, H * 0.34, 144));
   ctx.fillStyle = "#ffffff";
   ctx.font = `bold ${titleSize}px Georgia, 'Times New Roman', serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(zone, W / 2, H * 0.34);
 
-  const subSize = Math.round(Math.min(W * 0.095, H * 0.135, 26));
+  const subSize = Math.round(Math.min(W * 0.095, H * 0.135, 52));
   ctx.fillStyle = isHi ? "#fef08a" : "#ffeaa7";
   ctx.font = `bold ${subSize}px 'Segoe UI', Roboto, sans-serif`;
   const subTxt = isHi
@@ -196,7 +195,7 @@ function makeCabinetTopTexture(THREE, zone, stats, { worldW, worldD }) {
   if (stats.total > 0) {
     const padX = Math.round(W * 0.08);
     const barW = W - padX * 2;
-    const barH = Math.max(18, Math.round(H * 0.11));
+    const barH = Math.max(34, Math.round(H * 0.11));
     const barY = Math.round(H * 0.77);
 
     ctx.fillStyle = "#26140c";
@@ -218,14 +217,14 @@ function makeCabinetTopTexture(THREE, zone, stats, { worldW, worldD }) {
       curX += sw;
     });
 
-    ctx.strokeStyle = "rgba(255,255,255,0.45)";
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = "rgba(255,255,255,0.5)";
+    ctx.lineWidth = 4;
     ctx.strokeRect(padX, barY, barW, barH);
   }
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = maxAniso;
   return tex;
 }
 
@@ -410,7 +409,7 @@ function buildWalkwayMonk170(THREE, heightM = 1.70) {
   // Bong bóng thoại "🙏 Thí chủ tìm ai?" nổi ngay trên đầu Chú Tiểu 1m7 (bấm được!)
   const bubbleTex = makeSpeechBubbleTexture(THREE, "🙏 Thí chủ tìm ai?");
   const bubbleSprite = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: bubbleTex, transparent: true, depthTest: false })
+    new THREE.SpriteMaterial({ map: bubbleTex, transparent: true, depthTest: false, toneMapped: false })
   );
   bubbleSprite.scale.set(2.35, 0.76, 1);
   bubbleSprite.position.set(0, heightM + 0.56, 0);
@@ -939,10 +938,11 @@ export function createFloorMap3DController({
       zGroup.add(cabMesh);
       state.clickableZones.push(cabMesh);
 
-      const topTex = makeCabinetTopTexture(THREE, zone, stats, { worldW, worldD });
+      const maxAniso = renderer ? Math.min(16, renderer.capabilities.getMaxAnisotropy()) : 8;
+      const topTex = makeCabinetTopTexture(THREE, zone, stats, { worldW, worldD, maxAniso });
       const topPlane = new THREE.Mesh(
         new THREE.PlaneGeometry(worldW - 0.04, worldD - 0.04),
-        new THREE.MeshBasicMaterial({ map: topTex })
+        new THREE.MeshBasicMaterial({ map: topTex, toneMapped: false })
       );
       topPlane.rotation.x = -Math.PI / 2;
       topPlane.position.y = cabH + 0.015;
@@ -1356,7 +1356,7 @@ export function createFloorMap3DController({
       return;
     }
 
-    mountEl.innerHTML = `<div class="stage-loading">🗺️ Đang dựng Sơ đồ Tầng 3D...</div>`;
+    mountEl.innerHTML = `<div class="stage-loading">🏛️ Đang dựng không gian Tầng 3D...</div>`;
 
     try {
       THREE = await loadThree();
@@ -1370,7 +1370,7 @@ export function createFloorMap3DController({
       camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 80);
 
       renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
       renderer.setSize(w, h, false);
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1414,7 +1414,7 @@ export function createFloorMap3DController({
     state.floor = String(floor);
     state.sheetName = `Tầng ${state.floor}`;
     renderFloorSelect();
-    if (titleEl) titleEl.textContent = `Sơ đồ 3D • ${state.sheetName}`;
+    if (titleEl) titleEl.textContent = `${state.sheetName} • 11 Cửa`;
 
     active = true;
     await ensureInitialized();
@@ -1439,7 +1439,7 @@ export function createFloorMap3DController({
 
       state.sheetName = data.sheetName || `Tầng ${state.floor}`;
       state.isSpecialFloor = Boolean(data.isSpecialFloor) || appStore.isSpecialFloor(state.floor);
-      if (titleEl) titleEl.textContent = `Sơ đồ 3D • ${state.sheetName}`;
+      if (titleEl) titleEl.textContent = `${state.sheetName} • 11 Cửa`;
       if (statusEl) statusEl.hidden = true;
 
       computeZoneStats(state.sheetName, data.slots || []);
