@@ -762,11 +762,9 @@ export function createDoorCabinet3DController({
     }
 
     if (isVerticalCabinet) {
-      const idxN = activeShelves.indexOf("N");
-      const targetTopY =
-        idxN >= 0
-          ? baseM + (idxN + 0.92) * shelfM // Đỉnh đầu Chú Tiểu ngang chính xác Kệ N
-          : Math.min(cabH * 0.78, 1.70);
+      // Chuẩn Chú Tiểu 1m70: đỉnh đầu luôn tương ứng đúng cao độ Kệ N (kệ thứ 14 kể từ A)
+      // kể cả khi cửa đó ít hơn 14 kệ (tủ thấp hơn Chú Tiểu) hay đủ 19 kệ A..S (tủ cao hơn Chú Tiểu)!
+      const targetTopY = baseM + 13.92 * shelfM;
       state.monkTopY = targetTopY;
 
       monkObj = buildStandingMonk3D(THREE, targetTopY);
