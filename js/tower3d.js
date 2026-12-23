@@ -25,17 +25,17 @@ function makeDoorPlaqueTexture(THREE, label, { highlight = false, locked = false
   c.height = 160;
   const ctx = c.getContext("2d");
 
-  // Khung cửa vòm gỗ sơn son thếp vàng
-  ctx.fillStyle = highlight ? "#7c2d12" : locked ? "#374151" : "#4a1212";
+  // Khung cửa vòm gỗ sơn son thếp vàng (giữ đồng bộ màu sơn son thếp vàng kể cả tầng khóa)
+  ctx.fillStyle = highlight ? "#7c2d12" : "#4a1212";
   ctx.fillRect(0, 0, 128, 160);
 
   // Viền vàng
-  ctx.strokeStyle = highlight ? "#fde047" : locked ? "#9ca3af" : "#d99b26";
+  ctx.strokeStyle = highlight ? "#fde047" : "#d99b26";
   ctx.lineWidth = highlight ? 9 : 6;
   ctx.strokeRect(7, 7, 114, 146);
 
   // Ô vòm cửa bên trong
-  ctx.fillStyle = highlight ? "#fef08a" : locked ? "#4b5563" : "#6d1818";
+  ctx.fillStyle = highlight ? "#fef08a" : "#6d1818";
   ctx.beginPath();
   ctx.moveTo(22, 142);
   ctx.lineTo(22, 66);
@@ -49,11 +49,15 @@ function makeDoorPlaqueTexture(THREE, label, { highlight = false, locked = false
   ctx.font = "bold 46px Georgia, serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(label, 64, subLabel && !locked ? 84 : 92);
+  ctx.fillText(label, 64, subLabel || locked ? 82 : 92);
 
-  if (locked) {
-    ctx.font = "26px sans-serif";
-    ctx.fillText("🔒", 64, 130);
+  if (subLabel && locked) {
+    ctx.fillStyle = highlight ? "#9a3412" : "#fde68a";
+    ctx.font = "bold 16px 'Segoe UI', Roboto, sans-serif";
+    ctx.fillText(`${subLabel} 🔒`, 64, 126);
+  } else if (locked) {
+    ctx.font = "22px sans-serif";
+    ctx.fillText("🔒", 64, 128);
   } else if (subLabel) {
     ctx.fillStyle = highlight ? "#9a3412" : "#fde68a";
     ctx.font = "bold 20px 'Segoe UI', Roboto, sans-serif";
@@ -525,7 +529,8 @@ export function createTower3DController({
       emissiveIntensity: 0.25,
       roughness: 0.55
     });
-    const wallLockMat = new THREE.MeshStandardMaterial({ color: 0xd6cfc4, roughness: 0.85 });
+    const wallLockMat = new THREE.MeshStandardMaterial({ color: 0xfdf3dc, roughness: 0.72, metalness: 0.05 });
+    const doorBackingMat = new THREE.MeshStandardMaterial({ color: 0x4a1212, roughness: 0.55, metalness: 0.12 });
     const roofMat = new THREE.MeshStandardMaterial({ color: 0x8b1e1e, roughness: 0.48, metalness: 0.18 });
     const roofHiMat = new THREE.MeshStandardMaterial({
       color: 0xb91c1c,
@@ -757,11 +762,15 @@ export function createTower3DController({
 
       const doorsMap = new Map();
       const roofBaseY = curY + thisTierH;
+      // Cắm chân tường & trụ các tầng trên sâu 0.24 vào mặt mái tầng dưới để KHÔNG BAO GIỜ bị khe hở khi nhìn từ dưới lên
+      const sinkIntoLowerRoof = idx > 0 ? 0.24 : 0;
+      const wallH = thisTierH + sinkIntoLowerRoof;
+      const wallCenterY = yCenter - sinkIntoLowerRoof * 0.5;
       let badgeOffsetR = roofRadius;
       let metaRadius = radius;
 
       if (isSpecialFloor) {
-        // Tầng 6: nền tròn, tường bao quanh tròn đồng bộ hoàn toàn với Tầng 1–5, thu nhỏ hơn Tầng 5 và bố trí đúng 4 Cửa (4 Dãi)
+        // Tầng 6: nền & tường tròn đồng bộ hoàn toàn với Tầng 1–5, cắm khít vào mái Tầng 5 (không khe hở), bố trí đúng 4 Cửa (4 Dãi)
         const f6Radius = radius * 0.96; // ~2.08 < Tầng 5 là 2.41
         const f6RoofRadius = f6Radius + 0.72; // ~2.80 < mái Tầng 5 là 3.19
         const f6Segs = 24;
@@ -769,33 +778,25 @@ export function createTower3DController({
         metaRadius = f6Radius;
         badgeOffsetR = f6RoofRadius;
 
-        // Nền tròn nhỏ gọn đồng bộ với các tầng dưới
-        const roundBase = new THREE.Mesh(
-          new THREE.CylinderGeometry(f6Radius + 0.04, f6Radius + 0.08, 0.08, f6Segs),
-          stoneTrimMat
-        );
-        roundBase.position.y = curY + 0.04;
-        tierGroup.add(roundBase);
-
-        // Thân tường tròn thu nhẹ lên trên giống Tầng 1–5
+        // Thân tường tròn thu nhẹ lên trên, cắm khít xuống mặt mái Tầng 5
         const bodyMesh = new THREE.Mesh(
-          new THREE.CylinderGeometry(f6Radius * 0.98, f6Radius, thisTierH, f6Segs),
+          new THREE.CylinderGeometry(f6Radius * 0.98, f6Radius, wallH, f6Segs),
           hiCount > 0 ? wallHiMat : isLockedPublic ? wallLockMat : wallMat
         );
-        bodyMesh.position.y = yCenter;
+        bodyMesh.position.y = wallCenterY;
         bodyMesh.castShadow = true;
         bodyMesh.receiveShadow = true;
         bodyMesh.userData = { type: "tier", floor: floorStr };
         tierGroup.add(bodyMesh);
         clickableMeshes.push(bodyMesh);
 
-        // 8 cột trụ đỏ chia đều quanh tường tròn (mỗi cửa có 2 cột trụ ôm cân đối hai bên)
+        // 8 cột trụ đỏ chia đều quanh tường tròn, cắm khít xuống mái Tầng 5
         for (let p = 0; p < 8; p++) {
           const pAng = ((p + 0.5) / 8) * Math.PI * 2;
-          const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, thisTierH, 8), pillarMat);
+          const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, wallH, 8), pillarMat);
           pillar.position.set(
             Math.sin(pAng) * (f6Radius + 0.01),
-            yCenter,
+            wallCenterY,
             Math.cos(pAng) * (f6Radius + 0.01)
           );
           tierGroup.add(pillar);
@@ -810,18 +811,18 @@ export function createTower3DController({
             highlightZones.has(`${floorStr}|${zone}`) ||
             (focusedLocation && String(focusedLocation.floor) === floorStr && focusedLocation.zone === zone);
 
-          const doorW = clamp(f6Radius * 0.44, 0.72, 0.96);
-          const doorH = thisTierH * 0.74;
+          const doorW = clamp(f6Radius * 0.42, 0.70, 0.92);
+          const doorH = thisTierH * 0.72;
 
-          // Khung cửa gỗ ăn sâu nhẹ vào tường tròn để không hở mép hai bên
+          // Khung cửa gỗ sơn son ôm sát vào tường tròn để không hở mép hai bên
           const frameMesh = new THREE.Mesh(
-            new THREE.BoxGeometry(doorW + 0.08, doorH + 0.06, 0.12),
-            pillarMat
+            new THREE.BoxGeometry(doorW + 0.03, doorH + 0.03, 0.10),
+            doorBackingMat
           );
           frameMesh.position.set(
-            Math.sin(faceAngle) * (f6Radius - 0.02),
+            Math.sin(faceAngle) * (f6Radius - 0.018),
             yCenter - 0.03,
-            Math.cos(faceAngle) * (f6Radius - 0.02)
+            Math.cos(faceAngle) * (f6Radius - 0.018)
           );
           frameMesh.rotation.y = faceAngle;
           tierGroup.add(frameMesh);
@@ -839,7 +840,7 @@ export function createTower3DController({
             emissiveIntensity: isZoneHi ? 0.45 : 0
           });
           const doorMesh = new THREE.Mesh(new THREE.PlaneGeometry(doorW, doorH), doorMat);
-          const distOut = f6Radius + 0.045;
+          const distOut = f6Radius + 0.035;
           doorMesh.position.set(Math.sin(faceAngle) * distOut, yCenter - 0.03, Math.cos(faceAngle) * distOut);
           doorMesh.rotation.y = faceAngle;
           doorMesh.userData = { type: "door", floor: floorStr, zone };
@@ -881,13 +882,13 @@ export function createTower3DController({
           tierGroup.add(tip);
         }
       } else {
-        // Thân tầng 11 cạnh (khớp 11 Cửa I..XI cho Tầng 1–5)
-        const bodyGeo = new THREE.CylinderGeometry(radius * 0.98, radius, tierH, sides);
+        // Thân tầng 11 cạnh (khớp 11 Cửa I..XI cho Tầng 1–5), chân tường cắm khít xuống mái tầng dưới
+        const bodyGeo = new THREE.CylinderGeometry(radius * 0.98, radius, wallH, sides);
         const bodyMesh = new THREE.Mesh(
           bodyGeo,
           hiCount > 0 ? wallHiMat : isLockedPublic ? wallLockMat : wallMat
         );
-        bodyMesh.position.y = yCenter;
+        bodyMesh.position.y = wallCenterY;
         bodyMesh.castShadow = true;
         bodyMesh.receiveShadow = true;
         bodyMesh.userData = { type: "tier", floor: floorStr };
@@ -899,10 +900,10 @@ export function createTower3DController({
 
         for (let i = 0; i < sides; i++) {
           const cornerAngle = (i / sides) * Math.PI * 2;
-          const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, tierH, 8), pillarMat);
+          const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, wallH, 8), pillarMat);
           pillar.position.set(
             Math.sin(cornerAngle) * (radius + 0.01),
-            yCenter,
+            wallCenterY,
             Math.cos(cornerAngle) * (radius + 0.01)
           );
           tierGroup.add(pillar);
