@@ -383,13 +383,12 @@ export function createTower3DController({
           </div>`
         : "";
 
-    const openDetailLabel = zone
-      ? `🚪 Vào Cửa 3D (${escapeHtml(zone)})`
-      : `🏛️ Vào Tầng ${escapeHtml(floor)}`;
+    const targetDoorZone = zone || "I";
+    const openDoorBtn = `<button type="button" class="t3d-hud-btn ${zone ? "primary" : "secondary"}" data-t3d-open-door="true">🚪 Vào Cửa ${escapeHtml(targetDoorZone)}</button>`;
+    const openFloorBtn = `<button type="button" class="t3d-hud-btn ${zone ? "secondary" : "primary"}" data-t3d-open-floor3d="true">🏛️ Vào Tầng ${escapeHtml(floor)}</button>`;
 
     const extraBtnsHtml = hudShowMore
       ? `
-        ${zone ? `<button type="button" class="t3d-hud-btn secondary" data-t3d-open-floor3d="true">🏛️ Xem Tầng ${escapeHtml(floor)}</button>` : ""}
         ${!showZoneStrip ? `<button type="button" class="t3d-hud-btn ghost" data-t3d-toggle-zones="true">🔄 Đổi Cửa</button>` : ""}
         <button type="button" class="t3d-hud-btn ghost" data-t3d-reset="true">🏯 Toàn cảnh</button>
       `
@@ -398,7 +397,8 @@ export function createTower3DController({
     const actionBtns = isLocked
       ? `<button type="button" class="t3d-hud-btn secondary" data-t3d-reset="true">🔄 Toàn cảnh</button>`
       : `
-        <button type="button" class="t3d-hud-btn primary" data-t3d-open-door="true">${openDetailLabel}</button>
+        ${openDoorBtn}
+        ${openFloorBtn}
         ${record ? `<button type="button" class="t3d-hud-btn secondary" data-t3d-open-card="true">📋 Xem thẻ</button>` : ""}
         <button type="button" class="t3d-hud-btn ghost" data-t3d-toggle-more="true">${hudShowMore ? "▲ Thu gọn" : "⋯ Tùy chọn"}</button>
         ${extraBtnsHtml}
@@ -456,14 +456,12 @@ export function createTower3DController({
         return;
       }
       if (e.target.closest("[data-t3d-open-door]") && focusedLocation) {
-        if (focusedLocation.zone && onSelectDoor) {
+        if (onSelectDoor) {
           onSelectDoor({
             floor: focusedLocation.floor,
-            zone: focusedLocation.zone,
-            stt: focusedLocation.stt
+            zone: focusedLocation.zone || "I",
+            stt: focusedLocation.stt || ""
           });
-        } else if (onOpenFloorDetail) {
-          onOpenFloorDetail(focusedLocation.floor);
         }
         return;
       }
