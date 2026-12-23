@@ -1,4 +1,4 @@
-import * as ConfigModule from "./config.js?v=4.14";
+import * as ConfigModule from "./config.js?v=4.15";
 import { fetchFloorMap } from "./api.js?v=4.14";
 import { normalizeSlotKey, parseLocation } from "./locationParser.js?v=4.14";
 import { escapeHtml } from "./ui.js?v=4.14";
@@ -7,6 +7,8 @@ import { loadThree, supportsWebGL } from "./threeLoader.js?v=5.0";
 const ALL_ZONES = ConfigModule.ALL_ZONES || [
   "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"
 ];
+const FLOOR6_ZONES = ConfigModule.FLOOR6_ZONES || ["I", "II", "III", "IV"];
+const FLOOR6_DAI_BY_ZONE = ConfigModule.FLOOR6_DAI_BY_ZONE || { I: "A", II: "B", III: "C", IV: "D" };
 const SHELVES_BOTTOM_TO_TOP = [
   "A", "B", "C", "D", "E", "F", "G", "H", "I", "J",
   "K", "L", "M", "N", "O", "P", "Q", "R", "S"
@@ -540,11 +542,28 @@ export function createDoorCabinet3DController({
     targetPos: null,
     onArrive: null,
     runningToSlot: false,
+    arrivedAtSlot: false,
     focusItem: null,
     camZoom: 0, // 0 = toàn cảnh tủ, 1 = phóng sát rõ từng ô
     followActive: false,
     keys: { up: false, down: false, left: false, right: false }
   };
+
+  function getActiveZones(floorVal = state.floor) {
+    const isSpec = state.isSpecialFloor || appStore.isSpecialFloor(floorVal);
+    return isSpec ? FLOOR6_ZONES : ALL_ZONES;
+  }
+
+  function getZoneTitleLabel(zone = state.zone, floorVal = state.floor) {
+    const isSpec = state.isSpecialFloor || appStore.isSpecialFloor(floorVal);
+    const dai = isSpec ? FLOOR6_DAI_BY_ZONE[zone] : "";
+    return dai ? `Cửa ${zone} (Dãi ${dai})` : `Cửa ${zone}`;
+  }
+
+  function setMonkBubbleVisible(visible) {
+    if (!monkObj || !monkObj.bubbleSprite) return;
+    monkObj.bubbleSprite.visible = Boolean(visible);
+  }
 
   function setMonkBubble(title = "🙏 Thí chủ tìm ai?", sub = "Chạm để gõ hoặc nói tên") {
     if (!THREE || !monkObj || !monkObj.bubbleSprite) return;
@@ -552,6 +571,18 @@ export function createDoorCabinet3DController({
     if (mat.map) mat.map.dispose();
     mat.map = makeMonkBubbleTexture(THREE, title, sub);
     mat.needsUpdate = true;
+  }
+
+  function syncMonkBubbleForFoundState() {
+    if (!monkObj || !monkObj.bubbleSprite) return;
+    if (!monkWalk.arrivedAtSlot) return;
+    const silent = appStore.getSnapshot().monkSilentAfterFound !== false;
+    if (silent) {
+      setMonkBubbleVisible(false);
+    } else {
+      setMonkBubble("🙏 Thí chủ tìm ai?", "Chạm để tìm tên khác");
+      setMonkBubbleVisible(true);
+    }
   }
 
   function refreshCabinetGridTexture(focusNorm = null) {
@@ -597,9 +628,14 @@ export function createDoorCabinet3DController({
 
   function renderZoneSelect() {
     if (!zoneSelectEl) return;
-    zoneSelectEl.innerHTML = ALL_ZONES.map(
-      (z) => `<option value="${z}"${z === state.zone ? " selected" : ""}>Cửa ${z}</option>`
-    ).join("");
+    const zones = getActiveZones();
+    const isSpec = state.isSpecialFloor || appStore.isSpecialFloor(state.floor);
+    zoneSelectEl.innerHTML = zones
+      .map((z) => {
+        const dai = isSpec && FLOOR6_DAI_BY_ZONE[z] ? ` (Dãi ${FLOOR6_DAI_BY_ZONE[z]})` : "";
+        return `<option value="${z}"${z === state.zone ? " selected" : ""}>Cửa ${z}${dai}</option>`;
+      })
+      .join("");
   }
 
   function clearFocusTag() {
@@ -611,11 +647,13 @@ export function createDoorCabinet3DController({
     }
     if (highlightFrame) highlightFrame.visible = false;
     monkWalk.runningToSlot = false;
+    monkWalk.arrivedAtSlot = false;
     monkWalk.focusItem = null;
     monkWalk.onArrive = null;
     monkWalk.arriveYaw = null;
     monkWalk.lookAtY = null;
     setMonkBubble("🙏 Thí chủ tìm ai?", "Chạm để gõ hoặc nói tên");
+    setMonkBubbleVisible(true);
   }
 
   function getFullCabinetDist() {
@@ -690,8 +728,9 @@ export function createDoorCabinet3DController({
       return;
     }
 
-    // Nếu ô nằm gần ngang đỉnh đầu Chú Tiểu thì đứng nhích ra thêm để bong bóng thoại không đè thẻ tên
-    const nearHeadHeight = Math.abs(item.y + 0.24 - (state.monkTopY + 0.25)) < 0.38;
+    // Nếu bật im lặng sau khi tìm thấy thì bong bóng sẽ ẩn đi nên đứng gọn gần ô; nếu giữ bong bóng thì nhích ra thêm khi ngang đầu
+    const silentAfterFound = appStore.getSnapshot().monkSilentAfterFound !== false;
+    const nearHeadHeight = !silentAfterFound && Math.abs(item.y + 0.24 - (state.monkTopY + 0.25)) < 0.38;
     const sideOffset = nearHeadHeight ? 0.72 : 0.54;
     const minX = -state.cabWidth / 2 - 0.88;
     const maxX = state.cabWidth / 2 + 0.78;
@@ -705,6 +744,7 @@ export function createDoorCabinet3DController({
     const arriveYaw = standSide < 0 ? 0.58 : -0.58;
 
     monkWalk.runningToSlot = true;
+    monkWalk.arrivedAtSlot = false;
     monkWalk.focusItem = item;
     monkWalk.followActive = false;
     monkWalk.arriveYaw = arriveYaw;
@@ -713,6 +753,7 @@ export function createDoorCabinet3DController({
 
     const shortLabel = `${item.ke}${item.soNum}`;
     setMonkBubble(`🏃 Đang chạy tới ô ${shortLabel}...`, "Vui lòng chờ giây lát");
+    setMonkBubbleVisible(true);
 
     // Nếu camera đang phóng quá sát chỗ cũ thì hơi lùi nhẹ để nhìn rõ Chú Tiểu chạy sang ô mới
     const fullDist = getFullCabinetDist();
@@ -724,8 +765,9 @@ export function createDoorCabinet3DController({
 
     monkWalk.onArrive = () => {
       monkWalk.runningToSlot = false;
+      monkWalk.arrivedAtSlot = true;
       monkWalk.targetYaw = arriveYaw;
-      setMonkBubble("🙏 Thí chủ tìm ai?", "Chạm để tìm tên khác");
+      syncMonkBubbleForFoundState();
       showSearchedSlotTag(item);
       zoomCameraToSlot(item, standX);
     };
@@ -734,6 +776,7 @@ export function createDoorCabinet3DController({
   function resetCameraToFullCabinet({ snapImmediate = false } = {}) {
     monkWalk.followActive = false;
     monkWalk.runningToSlot = false;
+    monkWalk.arrivedAtSlot = false;
     monkWalk.focusItem = null;
     monkWalk.onArrive = null;
     monkWalk.arriveYaw = null;
@@ -747,6 +790,7 @@ export function createDoorCabinet3DController({
       monkObj.outer.position.set(monkWalk.x, 0, monkWalk.z);
     }
     setMonkBubble("🙏 Thí chủ tìm ai?", "Chạm để gõ hoặc nói tên");
+    setMonkBubbleVisible(true);
     // Căn chỉnh gọn đủ cả Chú Tiểu 1m7 + bong bóng thoại bên trái lẫn toàn bộ tủ không cắt mép
     view.goalX = state.isSpecialFloor ? 0 : -0.36;
     view.goalY = clamp(state.cabHeight * 0.54, 0.95, 2.2);
@@ -877,12 +921,17 @@ export function createDoorCabinet3DController({
 
     // Bảng tên Cửa phía trên tủ
     const signW = clamp(cabW * 0.70, 1.45, 3.1);
+    const daiTitle = !isVerticalCabinet && activeShelves.length
+      ? `DÃI ${activeShelves.join("/")}`
+      : (state.isSpecialFloor && FLOOR6_DAI_BY_ZONE[state.zone] ? `DÃI ${FLOOR6_DAI_BY_ZONE[state.zone]}` : "");
     const signTex = makeCabinetSignTexture(
       THREE,
-      `CỬA ${state.zone} • ${state.sheetName.toUpperCase()}`,
+      daiTitle
+        ? `CỬA ${state.zone} (${daiTitle}) • ${state.sheetName.toUpperCase()}`
+        : `CỬA ${state.zone} • ${state.sheetName.toUpperCase()}`,
       isVerticalCabinet
         ? `Kệ A (dưới) ➔ Kệ ${activeShelves[numShelves - 1]} (trên) • Nhấn vào ô để xem chi tiết`
-        : `${state.sheetName} • Cửa ${state.zone} • Nhấn vào ô để xem chi tiết`,
+        : `${state.sheetName} • Cửa ${state.zone}${daiTitle ? ` (${daiTitle})` : ""} • Nhấn vào ô để xem chi tiết`,
       maxAniso
     );
     const signMesh = new THREE.Mesh(
@@ -1062,7 +1111,8 @@ export function createDoorCabinet3DController({
     raycaster.setFromCamera(ndc, camera);
 
     if (state.clickableMonkMeshes.length) {
-      const monkHits = raycaster.intersectObjects(state.clickableMonkMeshes, false);
+      const visibleMonkMeshes = state.clickableMonkMeshes.filter((obj) => obj.visible);
+      const monkHits = visibleMonkMeshes.length ? raycaster.intersectObjects(visibleMonkMeshes, false) : [];
       if (monkHits.length) return { type: "monk" };
     }
     const hits = raycaster.intersectObjects(state.clickableSlots, false);
@@ -1473,9 +1523,10 @@ export function createDoorCabinet3DController({
 
   async function openDoor({ floor, zone = "I", focusStt = null, forceRefresh = false } = {}) {
     const nextFloor = String(floor);
-    const nextZone = ALL_ZONES.includes(String(zone || "").toUpperCase())
-      ? String(zone).toUpperCase()
-      : "I";
+    const isSpecNext = appStore.isSpecialFloor(nextFloor);
+    const validZones = isSpecNext ? FLOOR6_ZONES : ALL_ZONES;
+    const rawZone = String(zone || "").toUpperCase();
+    const nextZone = validZones.includes(rawZone) ? rawZone : "I";
 
     // Nếu đang đứng sẵn trước ĐÚNG Cửa & Tầng này và tìm ô mới: không dựng lại cả tủ,
     // chỉ xóa dấu cũ rồi cho Chú Tiểu chạy thẳng từ vị trí hiện tại tới ô mới và phóng to!
@@ -1490,9 +1541,10 @@ export function createDoorCabinet3DController({
 
     state.floor = nextFloor;
     state.zone = nextZone;
+    state.isSpecialFloor = isSpecNext;
     renderZoneSelect();
     if (titleEl) {
-      titleEl.textContent = `${state.sheetName || "Tầng " + state.floor} • Cửa ${state.zone}`;
+      titleEl.textContent = `${state.sheetName || "Tầng " + state.floor} • ${getZoneTitleLabel(state.zone, state.floor)}`;
     }
     if (backFloorBtnEl) {
       backFloorBtnEl.textContent = `🏛️ Tầng ${state.floor}`;
@@ -1531,7 +1583,7 @@ export function createDoorCabinet3DController({
 
     state.sheetName = `Tầng ${state.floor}`;
     if (titleEl) {
-      titleEl.textContent = `Tầng ${state.floor} • Cửa ${state.zone}`;
+      titleEl.textContent = `Tầng ${state.floor} • ${getZoneTitleLabel(state.zone, state.floor)}`;
     }
 
     if (hudEl) {
@@ -1552,8 +1604,9 @@ export function createDoorCabinet3DController({
       cachedFloorData = data;
       state.sheetName = data.sheetName || `Tầng ${state.floor}`;
       state.isSpecialFloor = Boolean(data.isSpecialFloor) || appStore.isSpecialFloor(state.floor);
+      renderZoneSelect();
       if (titleEl) {
-        titleEl.textContent = `${state.sheetName} • Cửa ${state.zone}`;
+        titleEl.textContent = `${state.sheetName} • ${getZoneTitleLabel(state.zone, state.floor)}`;
       }
       buildCabinet3D(data.slots || [], focusStt);
     } catch {
@@ -1582,11 +1635,12 @@ export function createDoorCabinet3DController({
   }
 
   function stepZone(delta) {
-    const idx = ALL_ZONES.indexOf(state.zone);
-    const nextIdx = (idx + delta + ALL_ZONES.length) % ALL_ZONES.length;
-    state.zone = ALL_ZONES[nextIdx];
+    const zones = getActiveZones();
+    const idx = Math.max(0, zones.indexOf(state.zone));
+    const nextIdx = (idx + delta + zones.length) % zones.length;
+    state.zone = zones[nextIdx];
     renderZoneSelect();
-    if (titleEl) titleEl.textContent = `${state.sheetName || "Tầng " + state.floor} • Cửa ${state.zone}`;
+    if (titleEl) titleEl.textContent = `${state.sheetName || "Tầng " + state.floor} • ${getZoneTitleLabel(state.zone, state.floor)}`;
     if (cachedFloorData && cachedFloorData.ok) {
       buildCabinet3D(cachedFloorData.slots || [], null);
     } else if (state.floor) {
@@ -1600,7 +1654,9 @@ export function createDoorCabinet3DController({
     let next = (parseInt(state.floor, 10) || 1) + delta;
     while (next >= 1 && next <= total) {
       if (appStore.canEnterFloor(next)) {
-        openDoor({ floor: String(next), zone: state.zone });
+        const nextZones = appStore.isSpecialFloor(next) ? FLOOR6_ZONES : ALL_ZONES;
+        const targetZone = nextZones.includes(state.zone) ? state.zone : "I";
+        openDoor({ floor: String(next), zone: targetZone });
         return;
       }
       next += delta;
@@ -1620,7 +1676,7 @@ export function createDoorCabinet3DController({
     zoneSelectEl.addEventListener("change", () => {
       state.zone = zoneSelectEl.value;
       if (titleEl) {
-        titleEl.textContent = `${state.sheetName || "Tầng " + state.floor} • Cửa ${state.zone}`;
+        titleEl.textContent = `${state.sheetName || "Tầng " + state.floor} • ${getZoneTitleLabel(state.zone, state.floor)}`;
       }
       if (cachedFloorData && cachedFloorData.ok) {
         buildCabinet3D(cachedFloorData.slots || [], null);
@@ -1629,6 +1685,12 @@ export function createDoorCabinet3DController({
       }
     });
   }
+
+  appStore.subscribe(() => {
+    if (monkWalk.arrivedAtSlot) {
+      syncMonkBubbleForFoundState();
+    }
+  });
 
   return {
     openDoor,

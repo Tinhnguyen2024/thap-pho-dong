@@ -24,6 +24,7 @@ function normalizeFloorArray(arr) {
 }
 
 const ALLOW_MAP_2D_STORAGE_KEY = "thapPhoDong_allowMap2D_v1";
+const MONK_SILENT_AFTER_FOUND_KEY = "thapPhoDong_monkSilentAfterFound_v1";
 
 function loadLocalAllowMap2D() {
   try {
@@ -39,6 +40,22 @@ function saveLocalAllowMap2D(val) {
   } catch {}
 }
 
+function loadLocalMonkSilentAfterFound() {
+  try {
+    const raw = localStorage.getItem(MONK_SILENT_AFTER_FOUND_KEY);
+    if (raw === null) return true; // Mặc định im lặng (không hiện bong bóng) sau khi đã tìm thấy & phóng to ô
+    return raw === "1";
+  } catch {
+    return true;
+  }
+}
+
+function saveLocalMonkSilentAfterFound(val) {
+  try {
+    localStorage.setItem(MONK_SILENT_AFTER_FOUND_KEY, val ? "1" : "0");
+  } catch {}
+}
+
 export function createAppStateStore() {
   const listeners = new Set();
 
@@ -51,6 +68,7 @@ export function createAppStateStore() {
     showFeeVisit: true,
     showMap2D: true,
     allowMap2D: loadLocalAllowMap2D(),
+    monkSilentAfterFound: loadLocalMonkSilentAfterFound(),
     hiddenFloors: [],
     lockedFloors: [],
     lockedDisplayMode: "POPUP",
@@ -117,6 +135,11 @@ export function createAppStateStore() {
       const nextAllow2D = Boolean(srvSettings.allowMap2D);
       saveLocalAllowMap2D(nextAllow2D);
       assign("allowMap2D", nextAllow2D);
+    }
+    if (srvSettings.monkSilentAfterFound !== undefined) {
+      const nextSilent = Boolean(srvSettings.monkSilentAfterFound);
+      saveLocalMonkSilentAfterFound(nextSilent);
+      assign("monkSilentAfterFound", nextSilent);
     }
     assign("maxResults", srvSettings.maxResults);
     assign("totalFloors", srvSettings.totalFloors);
@@ -252,6 +275,15 @@ export function createAppStateStore() {
     }
   }
 
+  function setMonkSilentAfterFound(enabled) {
+    const val = Boolean(enabled);
+    saveLocalMonkSilentAfterFound(val);
+    if (state.monkSilentAfterFound !== val) {
+      state.monkSilentAfterFound = val;
+      notify();
+    }
+  }
+
   return {
     getSnapshot,
     applyServerSettings,
@@ -260,6 +292,7 @@ export function createAppStateStore() {
     setAdminLoggedIn,
     setAdminPreviewHidden,
     setAllowMap2D,
+    setMonkSilentAfterFound,
     isSpecialFloor,
     isFloorHiddenForPublic,
     isFloorLockedForPublic,

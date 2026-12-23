@@ -1,4 +1,4 @@
-import * as ConfigModule from "./config.js?v=4.14";
+import * as ConfigModule from "./config.js?v=4.15";
 import { parseLocation } from "./locationParser.js?v=4.14";
 import { escapeHtml } from "./ui.js?v=4.14";
 import { loadThree, supportsWebGL } from "./threeLoader.js?v=5.0";
@@ -6,6 +6,8 @@ import { loadThree, supportsWebGL } from "./threeLoader.js?v=5.0";
 const ALL_ZONES = ConfigModule.ALL_ZONES || [
   "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"
 ];
+const FLOOR6_ZONES = ConfigModule.FLOOR6_ZONES || ["I", "II", "III", "IV"];
+const FLOOR6_DAI_BY_ZONE = ConfigModule.FLOOR6_DAI_BY_ZONE || { I: "A", II: "B", III: "C", IV: "D" };
 
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
@@ -17,7 +19,7 @@ function shortestAngleDiff(from, to) {
   return diff - Math.PI;
 }
 
-function makeDoorPlaqueTexture(THREE, label, { highlight = false, locked = false } = {}) {
+function makeDoorPlaqueTexture(THREE, label, { highlight = false, locked = false, subLabel = "" } = {}) {
   const c = document.createElement("canvas");
   c.width = 128;
   c.height = 160;
@@ -42,16 +44,20 @@ function makeDoorPlaqueTexture(THREE, label, { highlight = false, locked = false
   ctx.closePath();
   ctx.fill();
 
-  // Chữ số La Mã Cửa I..XI
+  // Chữ số La Mã Cửa I..XI (hoặc I..IV cho Tầng 6)
   ctx.fillStyle = highlight ? "#7c1414" : "#fef3c7";
   ctx.font = "bold 46px Georgia, serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(label, 64, 92);
+  ctx.fillText(label, 64, subLabel && !locked ? 84 : 92);
 
   if (locked) {
     ctx.font = "26px sans-serif";
     ctx.fillText("🔒", 64, 130);
+  } else if (subLabel) {
+    ctx.fillStyle = highlight ? "#9a3412" : "#fde68a";
+    ctx.font = "bold 20px 'Segoe UI', Roboto, sans-serif";
+    ctx.fillText(subLabel, 64, 126);
   }
 
   const tex = new THREE.CanvasTexture(c);
@@ -341,10 +347,15 @@ export function createTower3DController({
     }
 
     const { floor, zone, stt, hoTen, phapDanh, sheetName, isLocked, record } = focusedLocation;
+    const isSpecialFloor = appStore.isSpecialFloor(floor);
+    const floorZones = isSpecialFloor ? FLOOR6_ZONES : ALL_ZONES;
     const locObj = parseLocation(sheetName || `Tầng ${floor}`, stt || "");
     const posParts = [`Tầng ${floor}`];
-    if (zone) posParts.push(`Cửa ${zone}`);
-    if (locObj.isParsed && locObj.ke) posParts.push(`Kệ ${locObj.ke}`);
+    if (zone) {
+      const daiTag = isSpecialFloor && FLOOR6_DAI_BY_ZONE[zone] ? ` (Dãi ${FLOOR6_DAI_BY_ZONE[zone]})` : "";
+      posParts.push(`Cửa ${zone}${daiTag}`);
+    }
+    if (locObj.isParsed && locObj.ke) posParts.push(`${isSpecialFloor ? "Dãi" : "Kệ"} ${locObj.ke}`);
     if (locObj.isParsed && locObj.so) posParts.push(`Ô ${locObj.so}`);
     else if (stt) posParts.push(stt);
 
@@ -355,16 +366,19 @@ export function createTower3DController({
     const snap = appStore.getSnapshot();
     const lockMsg = String(snap.lockedNoticeMsg || "").trim() || "Tăng Chúng Chùa mới được xem.";
 
-    // Chỉ hiện dải 11 Cửa khi người dùng chọn trực tiếp 1 tầng (chưa có hồ sơ) hoặc tự bấm "Đổi Cửa"
+    // Chỉ hiện dải Cửa khi người dùng chọn trực tiếp 1 tầng (chưa có hồ sơ) hoặc tự bấm "Đổi Cửa"
     const showZoneStrip = !isLocked && (hudShowZones || (!hoTen && !zone));
     const zonePillsHtml = isLocked
       ? `<div class="t3d-hud-lock-msg">🔒 ${escapeHtml(lockMsg)}</div>`
       : showZoneStrip
         ? `<div class="t3d-zone-strip" aria-label="Chọn Cửa Tầng ${escapeHtml(floor)}">
-            ${ALL_ZONES.map((z) => {
+            ${floorZones.map((z) => {
               const activeCls = zone === z ? " active" : "";
               const hiCls = highlightZones.has(`${floor}|${z}`) ? " is-hi" : "";
-              return `<button type="button" class="t3d-zone-pill${activeCls}${hiCls}" data-t3d-pick-zone="${z}" title="Xoay tới Cửa ${z}">${z}</button>`;
+              const daiLetter = isSpecialFloor ? FLOOR6_DAI_BY_ZONE[z] : "";
+              const lbl = daiLetter ? `${z} · Dãi ${daiLetter}` : z;
+              const title = daiLetter ? `Xoay tới Cửa ${z} (Dãi ${daiLetter})` : `Xoay tới Cửa ${z}`;
+              return `<button type="button" class="t3d-zone-pill${activeCls}${hiCls}" data-t3d-pick-zone="${z}" title="${title}">${lbl}</button>`;
             }).join("")}
           </div>`
         : "";
@@ -728,6 +742,7 @@ export function createTower3DController({
 
     visibleFloors.forEach((floorNum, idx) => {
       const floorStr = String(floorNum);
+      const isSpecialFloor = appStore.isSpecialFloor(floorNum);
       const t = count > 1 ? idx / (count - 1) : 0;
       const radius = 3.35 - t * 1.18; // Tầng 1 rộng 3.35 -> Tầng trên gọn 2.17
       const roofRadius = radius + 0.88 - t * 0.12;
@@ -738,96 +753,203 @@ export function createTower3DController({
       const tierGroup = new THREE.Group();
       towerGroup.add(tierGroup);
 
-      // Thân tầng 11 cạnh (khớp 11 Cửa I..XI)
-      const bodyGeo = new THREE.CylinderGeometry(radius * 0.98, radius, tierH, sides);
-      const bodyMesh = new THREE.Mesh(
-        bodyGeo,
-        hiCount > 0 ? wallHiMat : isLockedPublic ? wallLockMat : wallMat
-      );
-      bodyMesh.position.y = yCenter;
-      bodyMesh.castShadow = true;
-      bodyMesh.receiveShadow = true;
-      bodyMesh.userData = { type: "tier", floor: floorStr };
-      tierGroup.add(bodyMesh);
-      clickableMeshes.push(bodyMesh);
-
-      // 11 Cột trụ đỏ ở các góc và 11 Cửa I..XI nằm chính giữa 11 mặt
       const doorsMap = new Map();
-      const apothem = radius * Math.cos(Math.PI / sides);
-
-      for (let i = 0; i < sides; i++) {
-        // Góc của đỉnh trụ
-        const cornerAngle = (i / sides) * Math.PI * 2;
-        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, tierH, 8), pillarMat);
-        pillar.position.set(
-          Math.sin(cornerAngle) * (radius + 0.01),
-          yCenter,
-          Math.cos(cornerAngle) * (radius + 0.01)
-        );
-        tierGroup.add(pillar);
-
-        // Mặt cửa nằm giữa 2 góc trụ (tâm mặt phẳng)
-        const faceAngle = ((i + 0.5) / sides) * Math.PI * 2;
-        const zone = ALL_ZONES[i] || String(i + 1);
-        const isZoneHi =
-          highlightZones.has(`${floorStr}|${zone}`) ||
-          (focusedLocation && String(focusedLocation.floor) === floorStr && focusedLocation.zone === zone);
-
-        const doorW = clamp((2 * radius * Math.sin(Math.PI / sides)) * 0.64, 0.52, 1.05);
-        const doorH = tierH * 0.72;
-        const doorTex = makeDoorPlaqueTexture(THREE, zone, {
-          highlight: isZoneHi,
-          locked: isLockedPublic
-        });
-        const doorMat = new THREE.MeshStandardMaterial({
-          map: doorTex,
-          roughness: 0.42,
-          metalness: 0.12,
-          emissive: isZoneHi ? new THREE.Color(0xf59e0b) : new THREE.Color(0x000000),
-          emissiveIntensity: isZoneHi ? 0.45 : 0
-        });
-        const doorMesh = new THREE.Mesh(new THREE.PlaneGeometry(doorW, doorH), doorMat);
-        const distOut = apothem + 0.03;
-        const dx = Math.sin(faceAngle) * distOut;
-        const dz = Math.cos(faceAngle) * distOut;
-        doorMesh.position.set(dx, yCenter - 0.04, dz);
-        doorMesh.rotation.y = faceAngle;
-        doorMesh.userData = { type: "door", floor: floorStr, zone };
-        tierGroup.add(doorMesh);
-        clickableMeshes.push(doorMesh);
-
-        doorsMap.set(zone, {
-          angle: faceAngle,
-          worldPos: new THREE.Vector3(Math.sin(faceAngle) * (apothem + 0.45), yCenter, Math.cos(faceAngle) * (apothem + 0.45)),
-          mesh: doorMesh
-        });
-      }
-
-      // Mái đao cong đỏ son viền vàng
       const roofBaseY = curY + tierH;
-      const roofMesh = new THREE.Mesh(
-        new THREE.ConeGeometry(roofRadius, roofH, sides, 1, false),
-        hiCount > 0 ? roofHiMat : roofMat
-      );
-      roofMesh.position.y = roofBaseY + roofH * 0.45;
-      roofMesh.castShadow = true;
-      roofMesh.userData = { type: "tier", floor: floorStr };
-      tierGroup.add(roofMesh);
-      clickableMeshes.push(roofMesh);
 
-      // Viền vàng mái ngói
-      const trimRing = new THREE.Mesh(new THREE.TorusGeometry(roofRadius * 0.99, 0.052, 8, sides), goldMat);
-      trimRing.rotation.x = Math.PI / 2;
-      trimRing.rotation.z = Math.PI / sides;
-      trimRing.position.y = roofBaseY + 0.04;
-      tierGroup.add(trimRing);
+      if (isSpecialFloor) {
+        // Tầng 6 (cấu trúc đặc biệt): 4 mặt vuông ứng với 4 Cửa I–IV (4 Dãi A–D), không phải 11 cửa
+        const apothem = radius * 0.86;
+        const sideLen = apothem * 2;
+        const bodyMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(sideLen, tierH, sideLen),
+          hiCount > 0 ? wallHiMat : isLockedPublic ? wallLockMat : wallMat
+        );
+        bodyMesh.position.y = yCenter;
+        bodyMesh.castShadow = true;
+        bodyMesh.receiveShadow = true;
+        bodyMesh.userData = { type: "tier", floor: floorStr };
+        tierGroup.add(bodyMesh);
+        clickableMeshes.push(bodyMesh);
 
-      // Đao góc mái uốn nhẹ ánh vàng
-      for (let i = 0; i < sides; i++) {
-        const a = (i / sides) * Math.PI * 2;
-        const tip = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), goldMat);
-        tip.position.set(Math.sin(a) * roofRadius, roofBaseY + 0.07, Math.cos(a) * roofRadius);
-        tierGroup.add(tip);
+        // 4 cột trụ đỏ ở 4 góc
+        [
+          [-apothem, -apothem],
+          [apothem, -apothem],
+          [apothem, apothem],
+          [-apothem, apothem]
+        ].forEach(([cx, cz]) => {
+          const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.095, tierH, 10), pillarMat);
+          pillar.position.set(cx, yCenter, cz);
+          tierGroup.add(pillar);
+        });
+
+        // 4 Cửa I, II, III, IV ứng với 4 Dãi A, B, C, D ở 4 mặt
+        for (let i = 0; i < FLOOR6_ZONES.length; i++) {
+          const faceAngle = i * (Math.PI / 2);
+          const zone = FLOOR6_ZONES[i];
+          const daiLetter = FLOOR6_DAI_BY_ZONE[zone] || "";
+          const isZoneHi =
+            highlightZones.has(`${floorStr}|${zone}`) ||
+            (focusedLocation && String(focusedLocation.floor) === floorStr && focusedLocation.zone === zone);
+
+          const doorW = clamp(sideLen * 0.34, 0.72, 1.18);
+          const doorH = tierH * 0.74;
+          const doorTex = makeDoorPlaqueTexture(THREE, zone, {
+            highlight: isZoneHi,
+            locked: isLockedPublic,
+            subLabel: daiLetter ? `DÃI ${daiLetter}` : ""
+          });
+          const doorMat = new THREE.MeshStandardMaterial({
+            map: doorTex,
+            roughness: 0.42,
+            metalness: 0.12,
+            emissive: isZoneHi ? new THREE.Color(0xf59e0b) : new THREE.Color(0x000000),
+            emissiveIntensity: isZoneHi ? 0.45 : 0
+          });
+          const doorMesh = new THREE.Mesh(new THREE.PlaneGeometry(doorW, doorH), doorMat);
+          const distOut = apothem + 0.03;
+          doorMesh.position.set(Math.sin(faceAngle) * distOut, yCenter - 0.04, Math.cos(faceAngle) * distOut);
+          doorMesh.rotation.y = faceAngle;
+          doorMesh.userData = { type: "door", floor: floorStr, zone };
+          tierGroup.add(doorMesh);
+          clickableMeshes.push(doorMesh);
+
+          doorsMap.set(zone, {
+            angle: faceAngle,
+            worldPos: new THREE.Vector3(
+              Math.sin(faceAngle) * (apothem + 0.45),
+              yCenter,
+              Math.cos(faceAngle) * (apothem + 0.45)
+            ),
+            mesh: doorMesh
+          });
+        }
+
+        // Mái đao 4 góc vuông đỏ son viền vàng
+        const roofEdgeHalf = apothem + 0.70;
+        const coneR = roofEdgeHalf * Math.SQRT2;
+        const roofMesh = new THREE.Mesh(
+          new THREE.ConeGeometry(coneR, roofH, 4, 1, false),
+          hiCount > 0 ? roofHiMat : roofMat
+        );
+        roofMesh.rotation.y = Math.PI / 4;
+        roofMesh.position.y = roofBaseY + roofH * 0.45;
+        roofMesh.castShadow = true;
+        roofMesh.userData = { type: "tier", floor: floorStr };
+        tierGroup.add(roofMesh);
+        clickableMeshes.push(roofMesh);
+
+        const edgeBarGeo = new THREE.BoxGeometry(roofEdgeHalf * 2 + 0.06, 0.075, 0.09);
+        [
+          [0, roofBaseY + 0.03, roofEdgeHalf, 0],
+          [0, roofBaseY + 0.03, -roofEdgeHalf, 0],
+          [roofEdgeHalf, roofBaseY + 0.03, 0, Math.PI / 2],
+          [-roofEdgeHalf, roofBaseY + 0.03, 0, Math.PI / 2]
+        ].forEach(([tx, ty, tz, ry]) => {
+          const bar = new THREE.Mesh(edgeBarGeo, goldMat);
+          bar.position.set(tx, ty, tz);
+          bar.rotation.y = ry;
+          tierGroup.add(bar);
+        });
+
+        [
+          [-roofEdgeHalf, -roofEdgeHalf],
+          [roofEdgeHalf, -roofEdgeHalf],
+          [roofEdgeHalf, roofEdgeHalf],
+          [-roofEdgeHalf, roofEdgeHalf]
+        ].forEach(([cx, cz]) => {
+          const tip = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 8), goldMat);
+          tip.position.set(cx, roofBaseY + 0.08, cz);
+          tierGroup.add(tip);
+        });
+      } else {
+        // Thân tầng 11 cạnh (khớp 11 Cửa I..XI cho Tầng 1–5)
+        const bodyGeo = new THREE.CylinderGeometry(radius * 0.98, radius, tierH, sides);
+        const bodyMesh = new THREE.Mesh(
+          bodyGeo,
+          hiCount > 0 ? wallHiMat : isLockedPublic ? wallLockMat : wallMat
+        );
+        bodyMesh.position.y = yCenter;
+        bodyMesh.castShadow = true;
+        bodyMesh.receiveShadow = true;
+        bodyMesh.userData = { type: "tier", floor: floorStr };
+        tierGroup.add(bodyMesh);
+        clickableMeshes.push(bodyMesh);
+
+        // 11 Cột trụ đỏ ở các góc và 11 Cửa I..XI nằm chính giữa 11 mặt
+        const apothem = radius * Math.cos(Math.PI / sides);
+
+        for (let i = 0; i < sides; i++) {
+          const cornerAngle = (i / sides) * Math.PI * 2;
+          const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, tierH, 8), pillarMat);
+          pillar.position.set(
+            Math.sin(cornerAngle) * (radius + 0.01),
+            yCenter,
+            Math.cos(cornerAngle) * (radius + 0.01)
+          );
+          tierGroup.add(pillar);
+
+          const faceAngle = ((i + 0.5) / sides) * Math.PI * 2;
+          const zone = ALL_ZONES[i] || String(i + 1);
+          const isZoneHi =
+            highlightZones.has(`${floorStr}|${zone}`) ||
+            (focusedLocation && String(focusedLocation.floor) === floorStr && focusedLocation.zone === zone);
+
+          const doorW = clamp((2 * radius * Math.sin(Math.PI / sides)) * 0.64, 0.52, 1.05);
+          const doorH = tierH * 0.72;
+          const doorTex = makeDoorPlaqueTexture(THREE, zone, {
+            highlight: isZoneHi,
+            locked: isLockedPublic
+          });
+          const doorMat = new THREE.MeshStandardMaterial({
+            map: doorTex,
+            roughness: 0.42,
+            metalness: 0.12,
+            emissive: isZoneHi ? new THREE.Color(0xf59e0b) : new THREE.Color(0x000000),
+            emissiveIntensity: isZoneHi ? 0.45 : 0
+          });
+          const doorMesh = new THREE.Mesh(new THREE.PlaneGeometry(doorW, doorH), doorMat);
+          const distOut = apothem + 0.03;
+          const dx = Math.sin(faceAngle) * distOut;
+          const dz = Math.cos(faceAngle) * distOut;
+          doorMesh.position.set(dx, yCenter - 0.04, dz);
+          doorMesh.rotation.y = faceAngle;
+          doorMesh.userData = { type: "door", floor: floorStr, zone };
+          tierGroup.add(doorMesh);
+          clickableMeshes.push(doorMesh);
+
+          doorsMap.set(zone, {
+            angle: faceAngle,
+            worldPos: new THREE.Vector3(Math.sin(faceAngle) * (apothem + 0.45), yCenter, Math.cos(faceAngle) * (apothem + 0.45)),
+            mesh: doorMesh
+          });
+        }
+
+        // Mái đao cong đỏ son viền vàng
+        const roofMesh = new THREE.Mesh(
+          new THREE.ConeGeometry(roofRadius, roofH, sides, 1, false),
+          hiCount > 0 ? roofHiMat : roofMat
+        );
+        roofMesh.position.y = roofBaseY + roofH * 0.45;
+        roofMesh.castShadow = true;
+        roofMesh.userData = { type: "tier", floor: floorStr };
+        tierGroup.add(roofMesh);
+        clickableMeshes.push(roofMesh);
+
+        // Viền vàng mái ngói
+        const trimRing = new THREE.Mesh(new THREE.TorusGeometry(roofRadius * 0.99, 0.052, 8, sides), goldMat);
+        trimRing.rotation.x = Math.PI / 2;
+        trimRing.rotation.z = Math.PI / sides;
+        trimRing.position.y = roofBaseY + 0.04;
+        tierGroup.add(trimRing);
+
+        // Đao góc mái uốn nhẹ ánh vàng
+        for (let i = 0; i < sides; i++) {
+          const a = (i / sides) * Math.PI * 2;
+          const tip = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), goldMat);
+          tip.position.set(Math.sin(a) * roofRadius, roofBaseY + 0.07, Math.cos(a) * roofRadius);
+          tierGroup.add(tip);
+        }
       }
 
       // Bảng tên tầng nổi bên cạnh (nhấn được trực tiếp!)

@@ -1,4 +1,4 @@
-import * as ConfigModule from "./config.js?v=4.14";
+import * as ConfigModule from "./config.js?v=4.15";
 import { clearAllCaches, fetchFloorMap } from "./api.js?v=4.14";
 import { normalizeSlotKey, parseLocation } from "./locationParser.js?v=4.14";
 import { loadThree, supportsWebGL } from "./threeLoader.js?v=5.0";
@@ -6,6 +6,8 @@ import { loadThree, supportsWebGL } from "./threeLoader.js?v=5.0";
 const ALL_ZONES = ConfigModule.ALL_ZONES || [
   "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"
 ];
+const FLOOR6_ZONES = ConfigModule.FLOOR6_ZONES || ["I", "II", "III", "IV"];
+const FLOOR6_DAI_BY_ZONE = ConfigModule.FLOOR6_DAI_BY_ZONE || { I: "A", II: "B", III: "C", IV: "D" };
 
 // Tọa độ phần trăm khớp 100% với ZONE_COORDS bản 2D (khung 640x445 -> 12.8m x 8.9m)
 const ZONE_RECTS = {
@@ -22,10 +24,18 @@ const ZONE_RECTS = {
   XI:   { l: 2.4,  t: 40.4, w: 21.8, h: 16.0, faceDir: "E" }
 };
 
+// Tầng 6: 4 Cửa tương ứng 4 Dãi (I-A, II-B, III-C, IV-D)
+const ZONE_RECTS_F6 = {
+  I:   { l: 20.5, t: 2.7,  w: 59.0, h: 15.2, faceDir: "S" },
+  II:  { l: 80.8, t: 19.0, w: 16.8, h: 61.0, faceDir: "W" },
+  III: { l: 20.5, t: 74.0, w: 59.0, h: 15.2, faceDir: "N" },
+  IV:  { l: 2.4,  t: 40.4, w: 16.5, h: 48.0, faceDir: "E" }
+};
+
 const BOARD_W = 12.8;
 const BOARD_D = 8.9;
 
-// Đồ thị điểm đi bộ thực tế trên Lối Đi (tránh hoàn toàn Giếng Trời, Vách Tường và 11 tủ Cửa)
+// Đồ thị điểm đi bộ thực tế trên Lối Đi (tránh hoàn toàn Giếng Trời, Vách Tường và các tủ Cửa)
 const WAYPOINTS = {
   STAIRS: { x: -4.25, z: -2.05, next: ["I"] },
   I:      { x: -3.85, z: -2.05, next: ["STAIRS", "II"], zone: "I", faceYaw: Math.PI },
@@ -41,6 +51,17 @@ const WAYPOINTS = {
   IX:     { x: -3.25, z:  2.05, next: ["VIII", "X"], zone: "IX", faceYaw: 0 },
   X:      { x: -3.25, z:  1.45, next: ["IX", "XI"], zone: "X", faceYaw: -Math.PI / 2 },
   XI:     { x: -3.25, z:  0.85, next: ["X"], zone: "XI", faceYaw: -Math.PI / 2 }
+};
+
+const WAYPOINTS_F6 = {
+  STAIRS: { x: -4.25, z: -2.05, next: ["I"] },
+  I:      { x:  0.00, z: -2.05, next: ["STAIRS", "NE"], zone: "I",   faceYaw: Math.PI },
+  NE:     { x:  3.32, z: -2.05, next: ["I", "II"] },
+  II:     { x:  3.32, z:  0.00, next: ["NE", "SE"],     zone: "II",  faceYaw: Math.PI / 2 },
+  SE:     { x:  3.32, z:  2.05, next: ["II", "III"] },
+  III:    { x:  0.00, z:  2.05, next: ["SE", "SW"],     zone: "III", faceYaw: 0 },
+  SW:     { x: -3.48, z:  2.05, next: ["III", "IV"] },
+  IV:     { x: -3.48, z:  1.05, next: ["SW"],           zone: "IV",  faceYaw: -Math.PI / 2 }
 };
 
 function clamp(v, min, max) {
@@ -61,10 +82,10 @@ function pctRectToWorld({ l, t, w, h }) {
   return { cx, cz, worldW, worldD };
 }
 
-function findNearestWaypointId(x, z) {
-  let best = "II";
+function findNearestWaypointId(x, z, wpMap = WAYPOINTS) {
+  let best = wpMap.I ? "I" : Object.keys(wpMap)[0];
   let bestD = Infinity;
-  Object.entries(WAYPOINTS).forEach(([id, pt]) => {
+  Object.entries(wpMap).forEach(([id, pt]) => {
     const d = Math.hypot(pt.x - x, pt.z - z);
     if (d < bestD) {
       bestD = d;
@@ -74,18 +95,18 @@ function findNearestWaypointId(x, z) {
   return best;
 }
 
-function findWaypointPath(startId, goalId) {
-  if (startId === goalId) return [WAYPOINTS[goalId]];
+function findWaypointPath(startId, goalId, wpMap = WAYPOINTS) {
+  if (startId === goalId) return [wpMap[goalId]];
   const queue = [[startId]];
   const visited = new Set([startId]);
   while (queue.length) {
     const path = queue.shift();
     const cur = path[path.length - 1];
-    const node = WAYPOINTS[cur];
+    const node = wpMap[cur];
     if (!node) continue;
     for (const nxt of node.next) {
       if (nxt === goalId) {
-        return [...path, nxt].map((id) => WAYPOINTS[id]);
+        return [...path, nxt].map((id) => wpMap[id]);
       }
       if (!visited.has(nxt)) {
         visited.add(nxt);
@@ -93,7 +114,7 @@ function findWaypointPath(startId, goalId) {
       }
     }
   }
-  return [WAYPOINTS[goalId]];
+  return [wpMap[goalId]];
 }
 
 /**
@@ -147,15 +168,15 @@ function makeSpeechBubbleTexture(THREE, title, sub = "Nhấn để nói hoặc g
   return tex;
 }
 
-function makeCabinetTopTexture(THREE, zone, stats, { worldW, worldD, maxAniso = 8 }) {
+function makeCabinetTopTexture(THREE, zone, stats, { worldW, worldD, maxAniso = 8, daiLabel = "" }) {
   const aspect = worldW / Math.max(0.1, worldD);
   const c = document.createElement("canvas");
   if (aspect >= 1) {
     c.width = 880;
-    c.height = Math.max(400, Math.round(880 / aspect));
+    c.height = Math.max(360, Math.round(880 / aspect));
   } else {
     c.height = 880;
-    c.width = Math.max(440, Math.round(880 * aspect));
+    c.width = Math.max(400, Math.round(880 * aspect));
   }
   const W = c.width;
   const H = c.height;
@@ -169,7 +190,7 @@ function makeCabinetTopTexture(THREE, zone, stats, { worldW, worldD, maxAniso = 
   ctx.lineWidth = isHi ? 22 : 14;
   ctx.strokeRect(10, 10, W - 20, H - 20);
 
-  if (zone === "I") {
+  if (zone === "I" && !daiLabel) {
     ctx.fillStyle = "#ffd700";
     ctx.font = "italic bold 42px Georgia, serif";
     ctx.textAlign = "left";
@@ -177,12 +198,26 @@ function makeCabinetTopTexture(THREE, zone, stats, { worldW, worldD, maxAniso = 
     ctx.fillText("Cửa", 34, 26);
   }
 
-  const titleSize = Math.round(Math.min(W * 0.28, H * 0.34, 144));
-  ctx.fillStyle = "#ffffff";
-  ctx.font = `bold ${titleSize}px Georgia, 'Times New Roman', serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(zone, W / 2, H * 0.34);
+  if (daiLabel) {
+    const titleSize = Math.round(Math.min(W * 0.16, H * 0.24, 104));
+    ctx.fillStyle = "#ffffff";
+    ctx.font = `bold ${titleSize}px Georgia, 'Times New Roman', serif`;
+    if (aspect >= 1.2) {
+      ctx.fillText(`Cửa ${zone} • ${daiLabel}`, W / 2, H * 0.32);
+    } else {
+      ctx.fillText(`Cửa ${zone}`, W / 2, H * 0.26);
+      ctx.fillStyle = "#fde68a";
+      ctx.font = `bold ${Math.round(titleSize * 0.72)}px 'Segoe UI', Roboto, sans-serif`;
+      ctx.fillText(daiLabel, W / 2, H * 0.43);
+    }
+  } else {
+    const titleSize = Math.round(Math.min(W * 0.28, H * 0.34, 144));
+    ctx.fillStyle = "#ffffff";
+    ctx.font = `bold ${titleSize}px Georgia, 'Times New Roman', serif`;
+    ctx.fillText(zone, W / 2, H * 0.34);
+  }
 
   const subSize = Math.round(Math.min(W * 0.095, H * 0.135, 52));
   ctx.fillStyle = isHi ? "#fef08a" : "#ffeaa7";
@@ -519,6 +554,25 @@ export function createFloorMap3DController({
     return null;
   }
 
+  function getActiveZones() {
+    return state.isSpecialFloor ? FLOOR6_ZONES : ALL_ZONES;
+  }
+
+  function getActiveZoneRects() {
+    return state.isSpecialFloor ? ZONE_RECTS_F6 : ZONE_RECTS;
+  }
+
+  function getActiveWaypoints() {
+    return state.isSpecialFloor ? WAYPOINTS_F6 : WAYPOINTS;
+  }
+
+  function getZoneDaiLabel(zone, stats) {
+    if (!state.isSpecialFloor) return "";
+    const keys = stats && stats.shelves && stats.shelves.size ? Array.from(stats.shelves) : [];
+    const letter = keys.length ? keys.join("/") : (FLOOR6_DAI_BY_ZONE[zone] || "");
+    return letter ? `Dãi ${letter}` : "";
+  }
+
   function updateControlsUi() {
     if (!controlsEl) return;
     const upFloor = getAdjacentAccessibleFloor(1);
@@ -530,7 +584,10 @@ export function createFloorMap3DController({
     if (nearBtn) {
       if (state.nearZone) {
         nearBtn.hidden = false;
-        nearBtn.textContent = `🚪 Vào Cửa ${state.nearZone}`;
+        const daiLbl = getZoneDaiLabel(state.nearZone, state.zoneStats.get(state.nearZone));
+        nearBtn.textContent = daiLbl
+          ? `🚪 Vào Cửa ${state.nearZone} (${daiLbl})`
+          : `🚪 Vào Cửa ${state.nearZone}`;
       } else {
         nearBtn.hidden = true;
       }
@@ -545,8 +602,9 @@ export function createFloorMap3DController({
   }
 
   function walkMonkToWaypoint(goalId, onArrive = null) {
-    const startId = findNearestWaypointId(walk.x, walk.z);
-    const pts = findWaypointPath(startId, goalId);
+    const wpMap = getActiveWaypoints();
+    const startId = findNearestWaypointId(walk.x, walk.z, wpMap);
+    const pts = findWaypointPath(startId, goalId, wpMap);
     walk.queue = pts.map((p) => ({ x: p.x, z: p.z, faceYaw: p.faceYaw }));
     walk.onArrive = onArrive;
     walk.climbingDir = 0;
@@ -554,11 +612,13 @@ export function createFloorMap3DController({
   }
 
   function walkMonkToDoor(zone, { autoEnter = true, focusStt = null } = {}) {
-    if (!WAYPOINTS[zone]) {
+    const wpMap = getActiveWaypoints();
+    if (!wpMap[zone]) {
       if (autoEnter && onSelectDoor) onSelectDoor({ floor: state.floor, zone, stt: focusStt });
       return;
     }
-    setMonkBubble(`🚶 Đang đến Cửa ${zone}...`, "Vui lòng chờ giây lát");
+    const daiLbl = getZoneDaiLabel(zone, state.zoneStats.get(zone));
+    setMonkBubble(`🚶 Đang đến Cửa ${zone}${daiLbl ? ` (${daiLbl})` : ""}...`, "Vui lòng chờ giây lát");
     walkMonkToWaypoint(zone, () => {
       setMonkBubble("🙏 Thí chủ tìm ai?", "Nhấn để nói hoặc gõ tên");
       if (autoEnter && onSelectDoor) {
@@ -632,7 +692,8 @@ export function createFloorMap3DController({
 
   function computeZoneStats(sheetName, slots) {
     const map = new Map();
-    ALL_ZONES.forEach((z) =>
+    const zones = getActiveZones();
+    zones.forEach((z) =>
       map.set(z, { total: 0, g: 0, r: 0, b: 0, y: 0, o: 0, hi: 0, shelves: new Set(), maxCol: 0 })
     );
 
@@ -883,15 +944,16 @@ export function createFloorMap3DController({
     });
 
     // 6. CHÚ TIỂU 3D 1M70 CÓ THỂ ĐIỀU KHIỂN ĐI ĐẾN CÁC CỬA, LÊN XUỐNG TẦNG & HỎI "🙏 THÍ CHỦ TÌM AI?"
+    const wpMap = getActiveWaypoints();
     monkActor = buildWalkwayMonk170(THREE, personM);
     if (!preserveMonkPos) {
       if (spawnAtStairs) {
-        walk.x = WAYPOINTS.STAIRS.x;
-        walk.z = WAYPOINTS.STAIRS.z;
+        walk.x = wpMap.STAIRS.x;
+        walk.z = wpMap.STAIRS.z;
         walk.yaw = Math.PI / 2;
         walk.targetYaw = Math.PI / 2;
       } else {
-        walk.x = -1.10;
+        walk.x = state.isSpecialFloor ? 0.0 : -1.10;
         walk.z = -2.05;
         walk.yaw = 0.25;
         walk.targetYaw = 0.25;
@@ -911,15 +973,18 @@ export function createFloorMap3DController({
     });
     floorGroup.add(monkActor.outer);
 
-    // 7. 11 KHỐI TỦ CỬA 3D (I -> XI)
-    ALL_ZONES.forEach((zone) => {
-      const rect = ZONE_RECTS[zone];
+    // 7. CÁC KHỐI TỦ CỬA 3D (Tầng 1–5: 11 Cửa I–XI • Tầng 6: 4 Cửa I–IV tương ứng 4 Dãi A–D)
+    const activeZones = getActiveZones();
+    const rectMap = getActiveZoneRects();
+    activeZones.forEach((zone) => {
+      const rect = rectMap[zone];
       if (!rect) return;
       const { cx, cz, worldW, worldD } = pctRectToWorld(rect);
       const stats = state.zoneStats.get(zone) || {
         total: 0, g: 0, r: 0, b: 0, y: 0, o: 0, hi: 0, numShelves: 0, maxCol: 0
       };
       const isHi = stats.hi > 0;
+      const daiLabel = getZoneDaiLabel(zone, stats);
 
       const shelvesCount = stats.numShelves || (state.isSpecialFloor ? 1 : 19);
       const unitShelfM = state.isSpecialFloor ? 0.34 : (shelfCm / 100);
@@ -950,7 +1015,7 @@ export function createFloorMap3DController({
       state.clickableZones.push(cabMesh);
 
       const maxAniso = renderer ? Math.min(16, renderer.capabilities.getMaxAnisotropy()) : 8;
-      const topTex = makeCabinetTopTexture(THREE, zone, stats, { worldW, worldD, maxAniso });
+      const topTex = makeCabinetTopTexture(THREE, zone, stats, { worldW, worldD, maxAniso, daiLabel });
       const topPlane = new THREE.Mesh(
         new THREE.PlaneGeometry(worldW - 0.04, worldD - 0.04),
         new THREE.MeshBasicMaterial({ map: topTex, toneMapped: false })
@@ -1357,8 +1422,8 @@ export function createFloorMap3DController({
 
       // Phát hiện Chú Tiểu đang đứng gần Cửa nào nhất để hiện nút "🚪 Vào Cửa X"
       let closestZone = null;
-      let closestDist = 1.45;
-      Object.values(WAYPOINTS).forEach((wp) => {
+      let closestDist = state.isSpecialFloor ? 2.1 : 1.45;
+      Object.values(getActiveWaypoints()).forEach((wp) => {
         if (!wp.zone) return;
         const d = Math.hypot(wp.x - walk.x, wp.z - walk.z);
         if (d < closestDist) {
@@ -1448,11 +1513,24 @@ export function createFloorMap3DController({
     }
   }
 
+  function syncFloorHeaderLabels() {
+    const doorDesc = state.isSpecialFloor ? "4 Cửa (4 Dãi)" : "11 Cửa";
+    if (titleEl) titleEl.textContent = `${state.sheetName} • ${doorDesc}`;
+    const stageRoot = mountEl && mountEl.closest(".floor-3d-stage");
+    const tipEl = stageRoot && stageRoot.querySelector(".d3d-legend-tip");
+    if (tipEl) {
+      tipEl.textContent = state.isSpecialFloor
+        ? "Kéo xoay 3D • Chạm trực tiếp vào 4 Cửa (I – IV / 4 Dãi) để bước vào tủ 3D"
+        : "Kéo xoay 3D • Chạm trực tiếp vào Cửa I – XI để bước vào tủ 3D";
+    }
+  }
+
   async function openFloor(floor, { forceRefresh = false, spawnAtStairs = false, walkToZone = null, autoEnter = false, focusStt = null } = {}) {
     state.floor = String(floor);
     state.sheetName = `Tầng ${state.floor}`;
+    state.isSpecialFloor = appStore.isSpecialFloor(state.floor);
     renderFloorSelect();
-    if (titleEl) titleEl.textContent = `${state.sheetName} • 11 Cửa`;
+    syncFloorHeaderLabels();
 
     active = true;
     await ensureInitialized();
@@ -1478,14 +1556,15 @@ export function createFloorMap3DController({
       state.sheetName = data.sheetName || `Tầng ${state.floor}`;
       state.isSpecialFloor = Boolean(data.isSpecialFloor) || appStore.isSpecialFloor(state.floor);
       state.lastSlots = data.slots || [];
-      if (titleEl) titleEl.textContent = `${state.sheetName} • 11 Cửa`;
+      syncFloorHeaderLabels();
       if (statusEl) statusEl.hidden = true;
 
       computeZoneStats(state.sheetName, state.lastSlots);
       buildFloor3DScene({ spawnAtStairs });
       resetView();
 
-      if (walkToZone && WAYPOINTS[walkToZone]) {
+      const wpMap = getActiveWaypoints();
+      if (walkToZone && wpMap[walkToZone]) {
         walkMonkToDoor(walkToZone, { autoEnter, focusStt });
       }
     } catch {

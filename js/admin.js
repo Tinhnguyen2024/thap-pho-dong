@@ -32,6 +32,7 @@ export function createAdminController({
   showFeeVisitChk,
   showMap2DChk,
   allowMap2DChk,
+  monkSilentAfterFoundChk,
   totalFloorsInput,
   maxResultsInput,
   mapDisplayModeSelect,
@@ -266,6 +267,12 @@ export function createAdminController({
       allowMap2DChk.checked =
         adm.allowMap2D !== undefined ? Boolean(adm.allowMap2D) : Boolean(appStore.getSnapshot().allowMap2D);
     }
+    if (monkSilentAfterFoundChk) {
+      monkSilentAfterFoundChk.checked =
+        adm.monkSilentAfterFound !== undefined
+          ? Boolean(adm.monkSilentAfterFound)
+          : appStore.getSnapshot().monkSilentAfterFound !== false;
+    }
     totalFloorsInput.value = adm.totalFloors || 6;
     maxResultsInput.value = adm.maxResults || 15;
     mapDisplayModeSelect.value = adm.mapDisplayMode || "FIT";
@@ -419,6 +426,7 @@ export function createAdminController({
       showFeeVisit: showFeeVisitChk.checked,
       showMap2D: showMap2DChk.checked,
       allowMap2D: allowMap2DChk ? allowMap2DChk.checked : false,
+      monkSilentAfterFound: monkSilentAfterFoundChk ? monkSilentAfterFoundChk.checked : true,
       hiddenFloors,
       lockedFloors,
       lockedDisplayMode: lockedDisplayModeSelect.value === "ICON_ONLY" ? "ICON_ONLY" : "POPUP",
@@ -495,6 +503,7 @@ export function createAdminController({
 
       clearAllCaches(undefined, { includePhotos: true });
       if (allowMap2DChk) appStore.setAllowMap2D(allowMap2DChk.checked);
+      if (monkSilentAfterFoundChk) appStore.setMonkSilentAfterFound(monkSilentAfterFoundChk.checked);
       appStore.applyServerSettings(res.settings);
       if (Array.isArray(res.news)) appStore.applyServerNews(res.news);
       populateForm(res.settings, res.adminSettings, res.news, res.stats);

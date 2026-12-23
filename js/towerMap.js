@@ -1,9 +1,11 @@
-import * as ConfigModule from "./config.js?v=4.14";
+import * as ConfigModule from "./config.js?v=4.15";
 import { clearAllCaches, fetchFloorMap, fetchSlotDetail } from "./api.js?v=4.14";
 import { COLOR_MAP, normalizeSlotKey, parseLocation } from "./locationParser.js?v=4.14";
 import { escapeHtml, hydrateCardPhotos, renderEmptySlotCard, renderUrnCard } from "./ui.js?v=4.14";
 
 const ALL_ZONES = ConfigModule.ALL_ZONES || ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
+const FLOOR6_ZONES = ConfigModule.FLOOR6_ZONES || ["I", "II", "III", "IV"];
+const FLOOR6_DAI_BY_ZONE = ConfigModule.FLOOR6_DAI_BY_ZONE || { I: "A", II: "B", III: "C", IV: "D" };
 // Sắp xếp từ TRÊN xuống DƯỚI giống MapRenderer.ahk: S -> R -> ... -> B -> A (Kệ A nằm dưới cùng, mũi tên ↑)
 const SHELVES_TOP_TO_BOTTOM = [
   "S", "R", "Q", "P", "O", "N", "M", "L", "K", "J",
@@ -23,6 +25,14 @@ const ZONE_COORDS = {
   IX:   "left:2.4%; top:74.0%; width:25.5%; height:14.8%;",
   X:    "left:2.4%; top:57.4%; width:18.2%; height:15.6%;",
   XI:   "left:2.4%; top:40.4%; width:21.8%; height:16.0%;"
+};
+
+// Tầng 6: 4 Cửa tương ứng 4 Dãi (I–IV / A–D)
+const ZONE_COORDS_F6 = {
+  I:   "left:20.5%; top:2.7%; width:59.0%; height:15.2%;",
+  II:  "left:80.8%; top:19.0%; width:16.8%; height:61.0%;",
+  III: "left:20.5%; top:74.0%; width:59.0%; height:15.2%;",
+  IV:  "left:2.4%; top:40.4%; width:16.5%; height:48.0%;"
 };
 
 function formatCmToMeters(cmVal) {
@@ -411,7 +421,8 @@ export function createTowerMapController({
     const zMap = new Map();
     const detailsMap = new Map();
     const currentYear = new Date().getFullYear();
-    ALL_ZONES.forEach((z) => zMap.set(z, { maxCol: 0, shelves: new Map() }));
+    const baseZones = isSpecialFloor ? FLOOR6_ZONES : ALL_ZONES;
+    baseZones.forEach((z) => zMap.set(z, { maxCol: 0, shelves: new Map() }));
 
     slots.forEach((slot) => {
       const isCompact = Array.isArray(slot);
@@ -420,7 +431,11 @@ export function createTowerMapController({
       if (!stt) return;
 
       const loc = parseLocation(sheetName, stt);
-      if (!loc.isParsed || !zMap.has(loc.cua) || !loc.soNum) return;
+      if (!loc.isParsed || !loc.cua || !loc.soNum) return;
+      if (!zMap.has(loc.cua)) {
+        if (!ALL_ZONES.includes(loc.cua)) return;
+        zMap.set(loc.cua, { maxCol: 0, shelves: new Map() });
+      }
 
       const zEntry = zMap.get(loc.cua);
       if (loc.soNum > zEntry.maxCol) zEntry.maxCol = loc.soNum;
@@ -490,9 +505,14 @@ export function createTowerMapController({
     } else {
       const mode = getActiveDisplayMode();
       const curZoneVal = state.view === "DOOR" && state.zone ? state.zone : "OVERVIEW";
+      const isSpecial = appStore.isSpecialFloor(state.floor);
+      const floorZones = isSpecial ? FLOOR6_ZONES : ALL_ZONES;
       const zoneOpts = [
         `<option value="OVERVIEW"${curZoneVal === "OVERVIEW" ? " selected" : ""}>Tổng quan</option>`,
-        ...ALL_ZONES.map((z) => `<option value="${z}"${curZoneVal === z ? " selected" : ""}>Cửa ${z}</option>`)
+        ...floorZones.map((z) => {
+          const dai = isSpecial && FLOOR6_DAI_BY_ZONE[z] ? ` (Dãi ${FLOOR6_DAI_BY_ZONE[z]})` : "";
+          return `<option value="${z}"${curZoneVal === z ? " selected" : ""}>Cửa ${z}${dai}</option>`;
+        })
       ].join("");
 
       legendEl.hidden = false;
@@ -539,7 +559,8 @@ export function createTowerMapController({
       const isIconOnlyMode = snap.lockedDisplayMode === "ICON_ONLY";
       const customTierLbl = String(snap.lockedTierLabel || "").trim();
 
-      let subHtml = `<div class="tier-sub">11 Cửa (I – XI) • Nhấn để xem</div>`;
+      const isSpecialF = appStore.isSpecialFloor(f);
+      let subHtml = `<div class="tier-sub">${isSpecialF ? "4 Cửa (4 Dãi)" : "11 Cửa (I – XI)"} • Nhấn để xem</div>`;
       if (hiCount > 0) {
         subHtml = `<div class="tier-badge-hi">★ ${hiCount} hồ sơ tìm thấy</div>`;
       } else if (isLockedPublic && !isAdmin) {
@@ -611,8 +632,15 @@ export function createTowerMapController({
     const baseOvW = 640;
     const baseOvH = 445;
 
-    const zonesHtml = ALL_ZONES.map((z) => {
+    const isSpecialFloor = appStore.isSpecialFloor(state.floor);
+    const floorZones = isSpecialFloor ? FLOOR6_ZONES : ALL_ZONES;
+    const coordMap = isSpecialFloor ? ZONE_COORDS_F6 : ZONE_COORDS;
+
+    const zonesHtml = floorZones.map((z) => {
       const st = getZoneStats(z);
+      const zEntry = state.zoneMap.get(z);
+      const daiKeys = zEntry && zEntry.shelves && zEntry.shelves.size ? Array.from(zEntry.shelves.keys()) : [];
+      const daiTag = isSpecialFloor ? `Dãi ${daiKeys.length ? daiKeys.join("/") : (FLOOR6_DAI_BY_ZONE[z] || "")}` : "";
       const hiClass = st.hi > 0 ? " zone-hi" : "";
       const subTxt = st.hi > 0
         ? `★ ${st.hi} | Trống: ${st.g}`
@@ -637,15 +665,26 @@ export function createTowerMapController({
         `;
       }
 
+      const titleTxt = isSpecialFloor
+        ? `Click để mở Cửa ${z} (${daiTag})`
+        : `Click để mở hình tủ Cửa ${z} (Kệ A dưới → S trên)`;
+      const zoneTitleHtml = isSpecialFloor
+        ? `<div class="zone-title" style="font-size:18px;">Cửa ${z} • ${escapeHtml(daiTag)}</div>`
+        : `<div class="zone-title" style="font-size:19px;">${z}</div>`;
+
       return `
-        <button type="button" class="zone-btn${hiClass}" style="${ZONE_COORDS[z]}" data-open-zone="${z}" title="Click để mở hình tủ Cửa ${z} (Kệ A dưới → S trên)">
+        <button type="button" class="zone-btn${hiClass}" style="${coordMap[z]}" data-open-zone="${z}" title="${escapeHtml(titleTxt)}">
           ${cuaTag}
-          <div class="zone-title" style="font-size:19px;">${z}</div>
+          ${zoneTitleHtml}
           <div class="zone-sub" style="font-size:10.5px;">${subTxt}</div>
           ${barHtml}
         </button>
       `;
     }).join("");
+
+    const floorFooterText = isSpecialFloor
+      ? `SƠ ĐỒ ${escapeHtml(state.sheetName || ("TẦNG " + state.floor))} — 4 CỬA (4 DÃI)`
+      : `SƠ ĐỒ ${escapeHtml(state.sheetName || ("TẦNG " + state.floor))} (Click vào từng Cửa để xem tủ Kệ A ➔ S)`;
 
     stageEl.innerHTML = `
       <div class="map-stage-scroll">
@@ -659,7 +698,7 @@ export function createTowerMapController({
               <div class="walk" style="left:41%; top:21.5%; width:23%; font-size:17px;">LỐI ĐI</div>
               <div class="walk" style="left:71%; top:43%; width:9%; font-size:14.5px;">LỐI<br>ĐI</div>
               <div class="walk" style="left:41%; top:66.5%; width:23%; font-size:17px;">LỐI ĐI</div>
-              <div class="map-footer" style="font-size:13.5px;">SƠ ĐỒ ${escapeHtml(state.sheetName || ("TẦNG " + state.floor))} (Click vào từng Cửa để xem tủ Kệ A ➔ S)</div>
+              <div class="map-footer" style="font-size:13.5px;">${floorFooterText}</div>
             </div>
           </div>
         </div>

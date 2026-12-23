@@ -620,6 +620,57 @@ export function createMonkAgentController({
     micBtnEl.title = "Trình duyệt chưa hỗ trợ nhận diện giọng nói";
   }
 
+  let cachedVoices = [];
+  function refreshVoicesCache() {
+    if (!("speechSynthesis" in window)) return [];
+    try {
+      const list = window.speechSynthesis.getVoices() || [];
+      if (list.length) cachedVoices = list;
+    } catch {}
+    return cachedVoices;
+  }
+  if ("speechSynthesis" in window) {
+    refreshVoicesCache();
+    try {
+      window.speechSynthesis.addEventListener("voiceschanged", refreshVoicesCache);
+    } catch {
+      window.speechSynthesis.onvoiceschanged = refreshVoicesCache;
+    }
+  }
+
+  function pickWarmMaleVietnameseVoice() {
+    const voices = refreshVoicesCache();
+    const viVoices = voices.filter(
+      (v) => /^vi\b/i.test(String(v.lang || "").trim()) || /vietnam/i.test(String(v.name || ""))
+    );
+    if (!viVoices.length) return { voice: null, isMale: false };
+
+    const maleRegex =
+      /\b(namminh|nam\s*minh|microsoft\s+an|an|minh|hung|duy|tuan|hoang|nam|male|man|boy)\b|vi-vn-x-(vid|vif)/i;
+    const femaleRegex =
+      /\b(hoaimy|hoai\s*my|linh|mai|lan|chi|huong|thao|ngoc|trang|female|woman|girl|nu)\b|vi-vn-x-(gft|vic|vie)/i;
+
+    const scoreVoice = (v) => {
+      const combined = `${v.name || ""} ${v.voiceURI || ""}`;
+      let score = 0;
+      if (/namminh|nam\s*minh/i.test(combined)) score += 130;
+      else if (/vi-vn-x-(vid|vif)/i.test(combined)) score += 120;
+      else if (/microsoft\s+an\b/i.test(combined)) score += 110;
+      else if (maleRegex.test(combined) && !femaleRegex.test(combined)) score += 95;
+
+      if (/natural|neural|wavenet|studio/i.test(combined)) score += 22;
+      if (/online/i.test(combined)) score += 8;
+      if (femaleRegex.test(combined)) score -= 90;
+      return score;
+    };
+
+    const ranked = [...viVoices].sort((a, b) => scoreVoice(b) - scoreVoice(a));
+    const best = ranked[0];
+    const bestCombined = `${best.name || ""} ${best.voiceURI || ""}`;
+    const isMale = maleRegex.test(bestCombined) && !femaleRegex.test(bestCombined);
+    return { voice: best, isMale };
+  }
+
   function speakVietnamese(text) {
     if (!voiceReplyEnabled || !("speechSynthesis" in window)) return;
     try {
@@ -631,11 +682,12 @@ export function createMonkAgentController({
       if (!clean) return;
       const utter = new SpeechSynthesisUtterance(clean);
       utter.lang = "vi-VN";
-      utter.rate = 1.0;
-      utter.pitch = 1.08;
-      const voices = window.speechSynthesis.getVoices() || [];
-      const viVoice = voices.find((v) => /^vi/i.test(v.lang));
-      if (viVoice) utter.voice = viVoice;
+      const { voice, isMale } = pickWarmMaleVietnameseVoice();
+      if (voice) utter.voice = voice;
+      // Giọng nam rõ và ấm (nếu máy chỉ có sẵn giọng nữ thì hạ trầm pitch xuống ấm hơn)
+      utter.rate = isMale ? 0.96 : 0.94;
+      utter.pitch = isMale ? 0.94 : 0.78;
+      utter.volume = 1.0;
       window.speechSynthesis.speak(utter);
     } catch {
       // Bỏ qua nếu trình duyệt chặn TTS
@@ -661,10 +713,11 @@ export function createMonkAgentController({
 
   function buildRecordMiniCardHtml(rec, idx) {
     const loc = parseLocation(rec.khuVuc, rec.stt);
+    const isSpecialF = Boolean(rec.isSpecialFloor) || (loc.tang && appStore.isSpecialFloor(loc.tang));
     const locParts = [];
     if (loc.tang) locParts.push(`Tầng ${loc.tang}`);
     if (loc.cua) locParts.push(`Cửa ${loc.cua}`);
-    if (loc.ke) locParts.push(`Kệ ${loc.ke}`);
+    if (loc.ke) locParts.push(`${isSpecialF ? "Dãi" : "Kệ"} ${loc.ke}`);
     if (loc.so) locParts.push(`Ô ${loc.so}`);
     const locText = locParts.length ? locParts.join(" • ") : `${rec.khuVuc || ""} ${rec.stt || ""}`.trim();
 
@@ -935,10 +988,11 @@ export function createMonkAgentController({
       if (visibleRecords.length === 1) {
         const rec = visibleRecords[0];
         const loc = parseLocation(rec.khuVuc, rec.stt);
+        const isSpecialF = Boolean(rec.isSpecialFloor) || (loc.tang && appStore.isSpecialFloor(loc.tang));
         const locSpoken = [
           loc.tang ? `Tầng ${loc.tang}` : rec.khuVuc,
           loc.cua ? `Cửa ${loc.cua}` : "",
-          loc.ke ? `Kệ ${loc.ke}` : "",
+          loc.ke ? `${isSpecialF ? "Dãi" : "Kệ"} ${loc.ke}` : "",
           loc.so ? `Ô số ${loc.so}` : ""
         ]
           .filter(Boolean)

@@ -1,14 +1,14 @@
 import { fetchServerConfig, fetchSlotDetail, searchRecords } from "./api.js?v=4.14";
 import { loadCachedSiteConfig, saveCachedSiteConfig } from "./localCache.js?v=4.14";
-import { createAppStateStore } from "./settings.js?v=5.1";
+import { createAppStateStore } from "./settings.js?v=5.2";
 import { hydrateCardPhotos, renderEmptySlotCard, renderError, renderNews, renderResults, renderUrnCard } from "./ui.js?v=4.14";
 import { parseLocation } from "./locationParser.js?v=4.14";
-import { createTowerMapController } from "./towerMap.js?v=5.2";
-import { createTower3DController } from "./tower3d.js?v=6.4";
-import { createFloorMap3DController } from "./floorMap3d.js?v=6.5";
-import { createDoorCabinet3DController } from "./doorCabinet3d.js?v=6.6";
-import { createMonkAgentController } from "./monkAgent3d.js?v=6.4";
-import { createAdminController } from "./admin.js?v=5.1";
+import { createTowerMapController } from "./towerMap.js?v=5.3";
+import { createTower3DController } from "./tower3d.js?v=6.5";
+import { createFloorMap3DController } from "./floorMap3d.js?v=6.6";
+import { createDoorCabinet3DController } from "./doorCabinet3d.js?v=6.7";
+import { createMonkAgentController } from "./monkAgent3d.js?v=6.5";
+import { createAdminController } from "./admin.js?v=5.2";
 import { createRecordEditorController } from "./recordEditor.js?v=4.14";
 import { initPwaSupport } from "./pwa.js?v=4.15";
 
@@ -381,6 +381,7 @@ const adminCtrl = createAdminController({
   showFeeVisitChk: document.getElementById("admShowFeeVisit"),
   showMap2DChk: document.getElementById("admShowMap2D"),
   allowMap2DChk: document.getElementById("admAllowMap2D"),
+  monkSilentAfterFoundChk: document.getElementById("admMonkSilentAfterFound"),
   totalFloorsInput: document.getElementById("admTotalFloors"),
   maxResultsInput: document.getElementById("admMaxResults"),
   mapDisplayModeSelect: document.getElementById("admMapDisplayMode"),

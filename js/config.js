@@ -13,6 +13,15 @@ export const CONFIG = {
 
 export const ALL_ZONES = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
 
+// Tầng 6 (tầng cấu trúc đặc biệt) chỉ có 4 Cửa tương ứng 4 Dãi (I-A, II-B, III-C, IV-D)
+export const FLOOR6_ZONES = ["I", "II", "III", "IV"];
+export const FLOOR6_DAI_BY_ZONE = {
+  I: "A",
+  II: "B",
+  III: "C",
+  IV: "D"
+};
+
 export const DEFAULT_SHELVES = [
   "A", "B", "C", "D", "E", "F", "G", "H", "I", "J",
   "K", "L", "M", "N", "O", "P", "Q", "R", "S"
