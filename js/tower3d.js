@@ -739,29 +739,47 @@ export function createTower3DController({
 
     let curY = upperBaseY;
     const count = Math.max(1, visibleFloors.length);
+    let topFloorIsSpecial = false;
 
     visibleFloors.forEach((floorNum, idx) => {
       const floorStr = String(floorNum);
       const isSpecialFloor = appStore.isSpecialFloor(floorNum);
+      topFloorIsSpecial = isSpecialFloor;
       const t = count > 1 ? idx / (count - 1) : 0;
-      const radius = 3.35 - t * 1.18; // Tầng 1 rộng 3.35 -> Tầng trên gọn 2.17
+      const radius = 3.35 - t * 1.18; // Tầng 1 rộng 3.35 -> Tầng trên thu nhỏ dần
       const roofRadius = radius + 0.88 - t * 0.12;
+      const thisTierH = isSpecialFloor ? tierH * 0.88 : tierH;
+      const thisRoofH = isSpecialFloor ? roofH * 0.92 : roofH;
       const hiCount = highlightFloors.get(floorStr) || 0;
       const isLockedPublic = appStore.isFloorLockedForPublic(floorNum) && !isAdmin;
 
-      const yCenter = curY + tierH * 0.5;
+      const yCenter = curY + thisTierH * 0.5;
       const tierGroup = new THREE.Group();
       towerGroup.add(tierGroup);
 
       const doorsMap = new Map();
-      const roofBaseY = curY + tierH;
+      const roofBaseY = curY + thisTierH;
+      let badgeOffsetR = roofRadius;
+      let metaRadius = radius;
 
       if (isSpecialFloor) {
-        // Tầng 6 (cấu trúc đặc biệt): 4 mặt vuông ứng với 4 Cửa I–IV (4 Dãi A–D), không phải 11 cửa
-        const apothem = radius * 0.86;
+        // Tầng 6 (đỉnh tháp, 4 Cửa I–IV / 4 Dãi A–D): thu gọn NHỎ HƠN HẲN Tầng 5 cả thân lẫn mái đao (kể cả góc chéo)
+        // Bán kính đường chéo thân vuông = radius * 0.88 (~1.91 < Tầng 5 là 2.41)
+        const bodyCornerR = radius * 0.88;
+        const apothem = bodyCornerR / Math.SQRT2;
         const sideLen = apothem * 2;
+        metaRadius = bodyCornerR;
+
+        // Bệ thắt cổ bồng chuyển tiếp từ Tầng 5 lên Tầng 6
+        const neckBase = new THREE.Mesh(
+          new THREE.BoxGeometry(sideLen + 0.24, 0.14, sideLen + 0.24),
+          stoneTrimMat
+        );
+        neckBase.position.y = curY + 0.05;
+        tierGroup.add(neckBase);
+
         const bodyMesh = new THREE.Mesh(
-          new THREE.BoxGeometry(sideLen, tierH, sideLen),
+          new THREE.BoxGeometry(sideLen, thisTierH, sideLen),
           hiCount > 0 ? wallHiMat : isLockedPublic ? wallLockMat : wallMat
         );
         bodyMesh.position.y = yCenter;
@@ -771,14 +789,14 @@ export function createTower3DController({
         tierGroup.add(bodyMesh);
         clickableMeshes.push(bodyMesh);
 
-        // 4 cột trụ đỏ ở 4 góc
+        // 4 cột trụ đỏ gọn gàng ở 4 góc
         [
           [-apothem, -apothem],
           [apothem, -apothem],
           [apothem, apothem],
           [-apothem, apothem]
         ].forEach(([cx, cz]) => {
-          const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.095, tierH, 10), pillarMat);
+          const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.08, thisTierH, 10), pillarMat);
           pillar.position.set(cx, yCenter, cz);
           tierGroup.add(pillar);
         });
@@ -792,8 +810,8 @@ export function createTower3DController({
             highlightZones.has(`${floorStr}|${zone}`) ||
             (focusedLocation && String(focusedLocation.floor) === floorStr && focusedLocation.zone === zone);
 
-          const doorW = clamp(sideLen * 0.34, 0.72, 1.18);
-          const doorH = tierH * 0.74;
+          const doorW = clamp(sideLen * 0.36, 0.68, 0.98);
+          const doorH = thisTierH * 0.74;
           const doorTex = makeDoorPlaqueTexture(THREE, zone, {
             highlight: isZoneHi,
             locked: isLockedPublic,
@@ -808,7 +826,7 @@ export function createTower3DController({
           });
           const doorMesh = new THREE.Mesh(new THREE.PlaneGeometry(doorW, doorH), doorMat);
           const distOut = apothem + 0.03;
-          doorMesh.position.set(Math.sin(faceAngle) * distOut, yCenter - 0.04, Math.cos(faceAngle) * distOut);
+          doorMesh.position.set(Math.sin(faceAngle) * distOut, yCenter - 0.03, Math.cos(faceAngle) * distOut);
           doorMesh.rotation.y = faceAngle;
           doorMesh.userData = { type: "door", floor: floorStr, zone };
           tierGroup.add(doorMesh);
@@ -817,29 +835,31 @@ export function createTower3DController({
           doorsMap.set(zone, {
             angle: faceAngle,
             worldPos: new THREE.Vector3(
-              Math.sin(faceAngle) * (apothem + 0.45),
+              Math.sin(faceAngle) * (apothem + 0.42),
               yCenter,
-              Math.cos(faceAngle) * (apothem + 0.45)
+              Math.cos(faceAngle) * (apothem + 0.42)
             ),
             mesh: doorMesh
           });
         }
 
-        // Mái đao 4 góc vuông đỏ son viền vàng
-        const roofEdgeHalf = apothem + 0.70;
-        const coneR = roofEdgeHalf * Math.SQRT2;
+        // Mái đao 4 góc nhỏ gọn hơn mái Tầng 5 cả ở 4 góc chéo (coneR ~2.64 < mái Tầng 5 là 3.19)
+        const coneR = roofRadius * 0.90;
+        const roofEdgeHalf = coneR / Math.SQRT2;
+        badgeOffsetR = roofEdgeHalf + 0.25;
+
         const roofMesh = new THREE.Mesh(
-          new THREE.ConeGeometry(coneR, roofH, 4, 1, false),
+          new THREE.ConeGeometry(coneR, thisRoofH, 4, 1, false),
           hiCount > 0 ? roofHiMat : roofMat
         );
         roofMesh.rotation.y = Math.PI / 4;
-        roofMesh.position.y = roofBaseY + roofH * 0.45;
+        roofMesh.position.y = roofBaseY + thisRoofH * 0.45;
         roofMesh.castShadow = true;
         roofMesh.userData = { type: "tier", floor: floorStr };
         tierGroup.add(roofMesh);
         clickableMeshes.push(roofMesh);
 
-        const edgeBarGeo = new THREE.BoxGeometry(roofEdgeHalf * 2 + 0.06, 0.075, 0.09);
+        const edgeBarGeo = new THREE.BoxGeometry(roofEdgeHalf * 2 + 0.05, 0.068, 0.08);
         [
           [0, roofBaseY + 0.03, roofEdgeHalf, 0],
           [0, roofBaseY + 0.03, -roofEdgeHalf, 0],
@@ -858,8 +878,8 @@ export function createTower3DController({
           [roofEdgeHalf, roofEdgeHalf],
           [-roofEdgeHalf, roofEdgeHalf]
         ].forEach(([cx, cz]) => {
-          const tip = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 8), goldMat);
-          tip.position.set(cx, roofBaseY + 0.08, cz);
+          const tip = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), goldMat);
+          tip.position.set(cx, roofBaseY + 0.075, cz);
           tierGroup.add(tip);
         });
       } else {
@@ -958,7 +978,7 @@ export function createTower3DController({
         new THREE.SpriteMaterial({ map: badgeTex, transparent: true, depthTest: false })
       );
       badgeSprite.scale.set(1.55, 0.56, 1);
-      badgeSprite.position.set(-(roofRadius + 0.72), yCenter + 0.12, 0);
+      badgeSprite.position.set(-(badgeOffsetR + 0.72), yCenter + 0.12, 0);
       badgeSprite.userData = { type: "tier", floor: floorStr };
       tierGroup.add(badgeSprite);
       clickableMeshes.push(badgeSprite);
@@ -966,17 +986,21 @@ export function createTower3DController({
       tierMetaMap.set(floorStr, {
         floor: floorStr,
         yCenter,
-        radius,
-        roofY: roofBaseY + roofH,
+        radius: metaRadius,
+        roofY: roofBaseY + thisRoofH,
         doors: doorsMap
       });
 
-      curY += tierH + roofH * 0.62;
+      curY += thisTierH + thisRoofH * 0.62;
     });
 
-    // Đỉnh tháp búp sen vàng (Spire)
-    const topCap = new THREE.Mesh(new THREE.ConeGeometry(1.45, 0.9, sides), roofMat);
-    topCap.position.y = curY + 0.35;
+    // Đỉnh tháp búp sen vàng (Spire) — ăn khớp theo dáng 4 góc nếu tầng trên cùng là Tầng 6
+    const topCap = new THREE.Mesh(
+      new THREE.ConeGeometry(topFloorIsSpecial ? 1.38 : 1.45, 0.85, topFloorIsSpecial ? 4 : sides),
+      roofMat
+    );
+    if (topFloorIsSpecial) topCap.rotation.y = Math.PI / 4;
+    topCap.position.y = curY + 0.34;
     towerGroup.add(topCap);
 
     const spireBase = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 0.3, 16), goldMat);
